@@ -98,6 +98,30 @@ final class PaymentReceivedTest extends TestCase
         $this->pay(['currency' => 'USD', 'account_id' => $eur, 'amount' => '1', 'account_amount' => '1'])->assertUnprocessable()->assertJsonValidationErrors('account_id');
     }
 
+    public function test_through_the_birr_bank_the_rate_alone_works_out_what_the_bank_received_and_the_bank_amount_wins_over_it(): void
+    {
+        // 100 USD invoiced at 134.523333 (13,452.33 receivable). Only the rate is typed, 140.123456: the bank received
+        // 100 × 140.123456 = 14,012.35 (to the cent, half up), the gain is 560.02, and the rate stays as it was typed.
+        $usd = $this->postedInvoice('100', 'USD');
+        $id = $this->pay(['currency' => 'USD', 'amount' => '100', 'fx_rate' => '140.123456', 'allocations' => [['invoice_id' => $usd, 'amount' => '100']]])
+            ->assertCreated()->assertJsonPath('account_amount', '14012.35')->assertJsonPath('fx_rate', '140.123456')->json('id');
+        $entry = $this->owner()->table('payments')->where('id', $id)->value('journal_entry_id');
+        $lines = $this->owner()->table('journal_lines')->where('journal_entry_id', $entry)->get()->keyBy('account_id');
+        $this->assertSame('14012.35', (string) $lines[$this->c['bank']]->debit);
+        $this->assertSame('560.02', (string) $lines[$this->accountId('fx_gain_loss')]->credit);   // 14,012.35 - 13,452.33
+        // Its page: what it came to in birr, what the bank received, and the gain its entry booked.
+        $this->getJson("/api/v1/payments-received/{$id}", $this->h)->assertOk()
+            ->assertJsonPath('in_base', ['base_currency' => 'ETB', 'base_amount' => '14012.35', 'account_amount' => '14012.35', 'exchange_difference' => '560.02']);
+
+        // Both typed: what the bank moved is the truth, and the rate is worked out from it.
+        $second = $this->postedInvoice('100', 'USD');
+        $this->pay(['currency' => 'USD', 'amount' => '100', 'fx_rate' => '140.123456', 'account_amount' => '14000', 'allocations' => [['invoice_id' => $second, 'amount' => '100']]])
+            ->assertCreated()->assertJsonPath('account_amount', '14000.00')->assertJsonPath('fx_rate', '140.000000');
+        // A payment in the company's currency has nothing to show in it.
+        $etb = $this->pay(['amount' => '10'])->assertCreated()->json('id');
+        $this->getJson("/api/v1/payments-received/{$etb}", $this->h)->assertOk()->assertJsonPath('in_base', null);
+    }
+
     public function test_what_a_payment_may_not_do(): void
     {
         $draft = $this->c['draft'];
@@ -139,7 +163,7 @@ final class PaymentReceivedTest extends TestCase
     {
         return $this->postJson('/api/v1/payments-received', [
             'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10', 'method' => 'bank_transfer',
-            'reference' => 'TRF-1', 'currency' => 'ETB', 'amount' => '100', ...$over,
+            'reference' => 'TRF-1', 'currency' => 'ETB', 'amount' => '100', 'acknowledge' => ['unallocated'], ...$over,
         ], $this->h);
     }
 

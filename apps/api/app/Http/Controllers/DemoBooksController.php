@@ -86,6 +86,10 @@ final class DemoBooksController extends Controller
             return response()->json(['message' => 'Set the conversion date under Settings, Accounting first: the sample books start from it.',
                 'type' => 'NoConversionDate', 'errors' => ['conversion_date' => ['Required before filling with sample data.']]], 422);
         }
+        // 168: the sample's opening balances are dated at the conversion date, which a lock has closed.
+        if ($this->current->get()->opening_locked_at !== null) {
+            return response()->json(['message' => 'The opening balances of these books are locked: start fresh first, then fill the new books.', 'type' => 'OpeningLocked'], 422);
+        }
         FillDemoData::dispatch($company, (string) $request->user()->getKey())->afterCommit();
         $this->audit->record($company, 'sample_data_requested', 'company', $company, null, ['kind' => $kind], null, (string) $request->user()->getKey());
 

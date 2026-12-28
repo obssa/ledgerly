@@ -11,7 +11,8 @@ import { Pill } from "@/components/ui";
 import { useActionState, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { timeZoneGroups, zoneLabel, zoneOffset } from "@/lib/timezones";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
-import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm, RateFigure } from "@/lib/api";
+import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentMethod, PaymentMethodList, PaymentTerm, RateFigure } from "@/lib/api";
+import { KINDS as METHOD_KINDS, KIND_NAMES, WORKS_LIKE } from "@/lib/paymentMethods";
 import { describeTerm } from "@/lib/terms";
 import { DATE_PARTS, exampleNumber, type DatePart } from "@/lib/numbering";
 import { INDUSTRIES, dialOf, taxIdOf } from "@/lib/countries";
@@ -20,7 +21,7 @@ import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS, CHECKS_SHOWN, QUESTIONS_SHOWN } from "@/lib/settings";
-import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
+import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentMethod, addPaymentTerm, savePaymentMethod, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
 
@@ -264,7 +265,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
         </Select>
         <FiscalStartFields calendars={settings.options.calendars} defaultCalendar={settings.calendar} defaultMonth={settings.fiscal_year_start_month}
           calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired today={today} />
-        {field("conversion_date", "Conversion date", { type: "date", hint: "Last bank statement date before Evenbooks" })}
+        {field("conversion_date", "Conversion date", { type: "date", hint: settings.opening_locked_at ? "Locked with the opening balances" : "Last bank statement date before Evenbooks" })}
         <Select name="accounting_basis" label="Profit and loss defaults to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
           <option value="accrual">Accrual basis</option>
           <option value="cash">Cash basis (a view of the same books)</option>
@@ -851,7 +852,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
         </div>
         <p className="mt-2 text-[13px] text-muted">
           <strong>On each line</strong>: every line of an invoice, bill or expense gets its own class or location, so one sale for two
-          departments, or goods from two branches, is split right in the reports. Each column has <strong>Set for all lines</strong>.{" "}
+          departments, or goods from two branches, is split right in the reports. One choice beside <strong>+ Add line</strong> sets every line at once.{" "}
           <strong>One for the whole transaction</strong>: one choice at the top of the form for all its lines.{" "}
           <strong>Off</strong>: not asked. Changing this keeps what was recorded: a line without its own takes its document&apos;s.
         </p>
@@ -927,6 +928,58 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
         </label>
       )}
       {manage && <button type="submit" className="btn mt-3" disabled={pending}>{pending ? "Saving…" : term ? "Save" : "Add term"}</button>}
+    </ActionForm>
+  );
+}
+
+/**
+ * 173: the company's payment methods. The six built-in ones (Bank transfer, Cash, Cheque, Mobile money, Card, Other) keep
+ * their names; the company's own ("Telebirr business") are named as it likes and renamed at any time. Each works like
+ * one kind for good: its rules are that kind's (a cheque needs its number, a bank transfer goes in the bank file, cash
+ * counts toward the cash limit). Switched off, never deleted: the payments that have it keep it.
+ */
+export function PaymentMethodsPanel({ settings, methods }: { settings: Settings; methods: PaymentMethodList }) {
+  const manage = methods.can.manage && !settings.demo;
+  const add = methods.can.add && !settings.demo;
+  return (
+    <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-4">
+      {methods.data.map((m) => <PaymentMethodRow key={m.id} method={m} manage={manage} />)}
+      {add && <PaymentMethodRow manage />}
+    </div>
+  );
+}
+
+function PaymentMethodRow({ method, manage }: { method?: PaymentMethod; manage: boolean }) {
+  const [state, action, pending] = useActionState(method ? savePaymentMethod : addPaymentMethod, undefined);
+  const bad = (name: string) => Boolean(state?.fields?.[name]);
+  return (
+    <ActionForm action={action} state={state} pending={pending} className="border-t border-line pt-3">
+      {method && <input type="hidden" name="id" value={method.id} />}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-[15px] font-bold">{method ? method.name : "Add a payment method"}</h3>
+        {method && <span className="text-[13px] text-muted">{!method.active ? "Switched off" : method.built_in ? "Built in" : `Works like ${KIND_NAMES[method.works_like].toLowerCase()}`}</span>}
+      </div>
+      <Message state={state} />
+      <fieldset disabled={!manage} className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
+        <legend className="sr-only">{method ? `Payment method ${method.name}` : "New payment method"}</legend>
+        {/* A built-in method keeps its name: the list's six kinds read the same in every company. */}
+        <TextField name="name" label="Name" defaultValue={method?.name ?? ""} required disabled={method?.built_in} invalid={bad("name")}
+          hint={method?.built_in ? "A built-in method keeps its name. Add one of your own instead." : undefined} />
+        {method
+          ? <TextField name="works_like_shown" label="Works like" defaultValue={WORKS_LIKE[method.works_like]} disabled hint="Fixed once added" />
+          : (
+            <Select name="works_like" label="Works like" defaultValue="mobile_money" required>
+              {METHOD_KINDS.map((k) => <option key={k} value={k}>{WORKS_LIKE[k]}</option>)}
+            </Select>
+          )}
+      </fieldset>
+      {method && (
+        <label className="mt-2 flex items-center gap-2.5 text-sm">
+          <input type="checkbox" name="active" defaultChecked={method.active} disabled={!manage} className="size-4" />
+          In use (switched off, it stays on the payments that have it)
+        </label>
+      )}
+      {(method ? manage : true) && <button type="submit" className="btn mt-3" disabled={pending}>{pending ? "Saving…" : method ? "Save" : "Add method"}</button>}
     </ActionForm>
   );
 }

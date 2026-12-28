@@ -1,12 +1,14 @@
 ---
 title: Opening balances
-summary: Enter your trial balance at the conversion date by hand, and bring in single open invoices, bills, credits and advances from the old books.
+summary: Enter your trial balance at the conversion date by hand, bring in single open invoices, bills, credits and advances from the old books, then finish and lock them.
 ---
 
 The opening balances are where your books stood on the conversion date: the balance of each bank and cash account,
 each loan, your capital, and so on. You can import them from a file (see
 [Import balances and open items](guide:moving-your-books/import-balances-and-open-items#opening-balances)), or type
-them on the **Opening balances** page, which is easier for a short trial balance and for checking an import.
+them on the **Opening balances** page, which is easier for a short trial balance and for checking an import. When
+everything is in and checked, an owner or admin [finishes and locks them](#finish-and-lock): from then on they never
+change.
 
 ## Before you start
 
@@ -147,6 +149,77 @@ Each one appears in the table above the form with its journal number, the amount
 **What it posts:** one journal entry on the conversion date. A customer's credit debits Opening balance equity and
 credits Accounts receivable; a supplier's advance debits Accounts payable and credits Opening balance equity. A mistake
 is corrected on the journal entry: open it from the table and reverse or edit it.
+
+## Finish and lock
+
+Opening balances are set once. When everything from the old books is in, lock them, so the figures your books start
+from stay as they are. Locking also closes the old books at the conversion date: nothing dated on or before it can be
+posted, changed or voided afterwards, by anyone.
+
+Each time you post the balances, the message reminds you: "When everything from the old books is in, finish and lock
+them." Until they are locked, **Getting started** on the Overview reads "Your opening balances are in. Check them and
+lock them to finish", and the checklist on [Close the books](guide:accounting/close-the-books) shows **Opening
+balances finished and locked** as **To do**.
+
+Only an owner or admin locks them. Anyone else sees "An owner or admin locks them once they are complete."
+
+1. On **Accounting › Opening balances**, go to the **Finish and lock** card at the foot of the page and click
+   **Finish and lock…**. A pop-up opens: **Lock the opening balances as at** the conversion date.
+2. Check each part it lists against the old books: **Account balances**, **Open invoices**, **Open bills**,
+   **Customer credits and supplier advances**, **Stock on hand** and **Fixed assets in use**. Click a part to go to
+   where it is entered.
+3. Click **Compare with your old trial balance**. Evenbooks' trial balance as at the conversion date should read as the
+   old one did.
+4. If **Opening balance equity** is not zero, choose what happens to it (see below).
+5. Tick **I have entered everything from the old books as at** the conversion date **and checked it against the old
+   trial balance.** The **Lock opening balances** button works only once this is ticked.
+6. Click **Lock opening balances**.
+
+> [!WARNING]
+> Locking cannot be undone, by you, an admin or support. "Once locked they can never be changed, by anyone, and nothing
+> can be posted, edited or voided on or before" the conversion date. Check first.
+
+### Opening balance equity
+
+Opening balance equity holds whatever the balances entered did not explain. Once everything is in, what is left is
+usually what the owners have in the business. The pop-up shows the amount and offers:
+
+- **Move it to** an equity account, **Retained earnings** first (recommended). One journal entry on the conversion
+  date, **Opening balance equity moved**, brings Opening balance equity to zero against the account you choose. If the
+  books are closed through the conversion date, they are opened for it and closed again, and both steps are recorded.
+- **Leave it on Opening balance equity**, if you do not know yet where it belongs. A journal dated after the conversion
+  date moves it later.
+
+### A new business
+
+A business with nothing to bring in can lock too. The pop-up says "Nothing was brought in from old books: the books
+start on" the conversion date. If there is no conversion date at all, there is nothing to lock: mark the step as
+**Not needed** in Getting started.
+
+## After the lock
+
+The page shows a **Locked** badge and the line "Locked on … by …, as at …". Every figure is read-only, and the forms to
+bring in balances, invoices, bills and credits are gone. The opening imports (balances, open invoices, open bills and
+stock on hand) are refused too.
+
+Everything dated on or before the conversion date stands as it is:
+
+- Journals dated then cannot be edited or reversed, and no new one can be dated then.
+- An open invoice or bill brought in from the old books cannot be voided, edited or renumbered. Payments on it still
+  post and settle it as before.
+- The **Conversion date** in **Settings › Accounting** reads **Locked with the opening balances** and never changes.
+- A new product's stock is no longer entered on the product form: "Stock comes in with a bill or a stock count once the
+  opening balances are locked."
+
+### How to correct a mistake now
+
+Every correction is a new entry dated after the conversion date, with its own history:
+
+- A balance that was wrong: a [journal](guide:accounting/journal-entries) dated after it, saying why.
+- An invoice or bill missed: enter it as a new invoice or bill dated after it.
+- An open invoice or bill brought in for the wrong amount: a credit note, or a supplier credit, against it.
+- A customer credit or supplier advance missed: a journal on the customer or supplier, dated after it.
+- Stock that was wrong: a [stock count](guide:inventory/stock-adjustments-and-counts) dated after it.
 
 ## Related
 

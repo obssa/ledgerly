@@ -81,13 +81,13 @@ final class SourceLinksTest extends TestCase
         $c = $this->a;
         $period = 'from=2026-11-01&to=2026-11-30';
         // A refund to the customer (money out) beside the fixture's refund from the supplier (money in), and a bank deposit.
-        $overpaid = $this->postJson('/api/v1/payments-received', ['contact_id' => $c['contact'], 'account_id' => $c['bank'], 'payment_date' => '2026-11-10',
+        $overpaid = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $c['contact'], 'account_id' => $c['bank'], 'payment_date' => '2026-11-10',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '200'], $this->h)->assertCreated()->json('id');
         $refundOut = $this->postJson('/api/v1/refunds/customer', ['contact_id' => $c['contact'], 'account_id' => $c['bank'], 'payment_date' => '2026-11-12',
             'method' => 'bank_transfer', 'reference' => 'TT-RF-1', 'currency' => 'ETB', 'amount' => '150', 'payment_id' => $overpaid], $this->h)->assertCreated()->json('id');
         $refundIn = $c['refund'];
         $undeposited = $this->owner()->table('accounts')->where(['company_id' => $c['company'], 'system_key' => 'undeposited_funds'])->value('id');
-        $held = $this->postJson('/api/v1/payments-received', ['contact_id' => $c['contact'], 'account_id' => $undeposited, 'payment_date' => '2026-11-06',
+        $held = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $c['contact'], 'account_id' => $undeposited, 'payment_date' => '2026-11-06',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '300'], $this->h)->assertCreated()->json('id');
         $deposit = $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $c['bank'], 'payments' => [$held]], $this->h)->assertCreated()->json();
 

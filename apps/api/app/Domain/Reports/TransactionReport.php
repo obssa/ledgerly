@@ -166,7 +166,7 @@ final class TransactionReport
                 CASE WHEN d.journal_entry_id = je.id AND d.currency <> k.base THEN d.amount_due::text END AS foreign_open_balance,
                 CASE WHEN je.currency <> k.base THEN je.currency END AS currency,
                 CASE WHEN je.currency <> k.base THEN je.fx_rate::text END AS exchange_rate,
-                loc.name AS location, ba.name AS account, p.method, NULL::text AS applied_to,
+                loc.name AS location, ba.name AS account, coalesce(pm.name, pb.name, p.method) AS method, NULL::text AS applied_to,
                 d.reference AS reference, (SELECT string_agg(ad.reference, ', ' ORDER BY ad.reference) FROM payment_allocations a
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
@@ -185,6 +185,9 @@ final class TransactionReport
             LEFT JOIN users pu ON pu.id = je.posted_by
             LEFT JOIN dimensions loc ON loc.company_id = je.company_id AND loc.id = d.location_id
             LEFT JOIN accounts ba ON ba.company_id = je.company_id AND ba.id = p.account_id
+            -- 173: the payment's method by the company's name for it; a payment from before, by its kind's built-in.
+            LEFT JOIN payment_methods pm ON pm.company_id = je.company_id AND pm.id = p.payment_method_id
+            LEFT JOIN payment_methods pb ON pb.company_id = je.company_id AND pb.built_in AND pb.works_like = p.method
             WHERE je.company_id = :company AND je.entry_date BETWEEN :from AND :to AND je.status <> 'replaced'{$and}
         ) x ORDER BY date, sort_number LIMIT " . (self::MAX_ROWS + 1);
     }
@@ -227,7 +230,7 @@ final class TransactionReport
                 CASE WHEN p.currency <> k.base THEN p.amount::text END AS foreign_amount, NULL::text AS foreign_open_balance,
                 CASE WHEN p.currency <> k.base THEN p.currency END AS currency,
                 CASE WHEN p.currency <> k.base THEN p.fx_rate::text END AS exchange_rate,
-                NULL::text AS location, ba.name AS account, p.method,
+                NULL::text AS location, ba.name AS account, coalesce(pm.name, pb.name, p.method) AS method,
                 (SELECT string_agg(ad.number, ', ' ORDER BY ad.number) FROM payment_allocations a
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id) AS applied_to,
@@ -242,6 +245,9 @@ final class TransactionReport
             LEFT JOIN journal_entries je ON je.company_id = p.company_id AND je.id = p.journal_entry_id
             LEFT JOIN users pu ON pu.id = je.posted_by
             LEFT JOIN accounts ba ON ba.company_id = p.company_id AND ba.id = p.account_id
+            -- 173: the payment's method by the company's name for it; a payment from before, by its kind's built-in.
+            LEFT JOIN payment_methods pm ON pm.company_id = p.company_id AND pm.id = p.payment_method_id
+            LEFT JOIN payment_methods pb ON pb.company_id = p.company_id AND pb.built_in AND pb.works_like = p.method
             WHERE p.company_id = :company AND p.payment_date BETWEEN :from AND :to AND " . implode(' AND ', $where) . "
         ) x ORDER BY date, number LIMIT " . (self::MAX_ROWS + 1);
     }

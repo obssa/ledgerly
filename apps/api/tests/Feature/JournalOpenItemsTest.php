@@ -302,9 +302,11 @@ final class JournalOpenItemsTest extends TestCase
         $line = collect($run['lines'])->firstWhere('journal_entry_id', $entry['id']);
         $this->assertSame(['journal', 'Journal JV-USD-1', '100.00', '15000.00', '16000.00', '-1000.00', $customer],
             [$line['kind'], $line['label'], $line['amount'], $line['booked'], $line['restated'], $line['difference'], $line['contact_id']]);
-        // The revaluation is other ledger movement on its day, as it is for documents, and gone the next.
-        $this->assertSame('-1000.00', $this->row('2026-11-30', 'ar-ageing', $customer)['other']);
-        $this->assertSame(['0.00', '-14000.00'], [$this->row('2026-12-01', 'ar-ageing', $customer)['other'], $this->row('2026-12-01', 'ar-ageing', $customer)['total']]);
+        // The revaluation is the unrealised exchange difference on its day, as it is for documents (169), and gone the next.
+        $this->assertSame(['-1000.00', '0.00'], [$this->row('2026-11-30', 'ar-ageing', $customer)['unrealised'], $this->row('2026-11-30', 'ar-ageing', $customer)['other']]);
+        $this->assertSame(['-1000.00', '0.00'], [$this->check('2026-11-30', 'receivable')['unrealised'], $this->check('2026-11-30', 'receivable')['difference']]);
+        $this->assertSame(['0.00', '0.00', '-14000.00'], [$this->row('2026-12-01', 'ar-ageing', $customer)['unrealised'], $this->row('2026-12-01', 'ar-ageing', $customer)['other'],
+            $this->row('2026-12-01', 'ar-ageing', $customer)['total']]);
     }
 
     public function test_editing_the_journal_gives_the_corrected_line_its_own_item(): void

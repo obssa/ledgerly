@@ -16,7 +16,7 @@ export function FormSection({ title, hint, first = false, children }: { title: s
 
 type Typed = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** A field that holds something: not empty, and not only a phone's country code (PhoneInput fills that in by itself). */
+/** A field that holds something: not empty, and not only a phone's country code (typed, or kept in an old draft). */
 function holdsSomething(field: EventTarget | null): boolean {
   if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement)) return false;
   const el = field as Typed;

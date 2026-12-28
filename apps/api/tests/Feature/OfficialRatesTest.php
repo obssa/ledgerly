@@ -46,12 +46,17 @@ final class OfficialRatesTest extends TestCase
         // 2 Nov: the company typed a rate for that very day.
         $this->rateFor('USD', '2026-11-02')->assertExactJson(['currency' => 'USD', 'rate' => '134.523333', 'rate_date' => '2026-11-02',
             'origin' => 'company', 'source_label' => null, 'reference' => false]);
-        // 3 Nov: none typed for the day, so the official one, the newest published on or before it.
-        $this->rateFor('USD', '2026-11-03')->assertExactJson(['currency' => 'USD', 'rate' => '160.998800', 'rate_date' => '2026-11-02',
+        // 3 Nov: none typed for the day. The newest of the week are the company's own of the 2nd and the official rate of
+        // that same day: the rate the company typed for a day wins over the official rate of that day (10 Dec 2026).
+        $this->rateFor('USD', '2026-11-03')->assertExactJson(['currency' => 'USD', 'rate' => '134.523333', 'rate_date' => '2026-11-02',
+            'origin' => 'company', 'source_label' => null, 'reference' => false]);
+        // An official rate published since comes first: the newest on or before the day.
+        $this->nbe('2026-11-03', 'USD', '160.9988', '162.6088', '160.9988');
+        $this->rateFor('USD', '2026-11-04')->assertExactJson(['currency' => 'USD', 'rate' => '160.998800', 'rate_date' => '2026-11-03',
             'origin' => 'official', 'source_label' => 'National Bank of Ethiopia, weighted average', 'reference' => false]);
         // A week later it still stands; a day more and there is none to offer.
-        $this->rateFor('USD', '2026-11-09')->assertJsonPath('rate', '160.998800')->assertJsonPath('origin', 'official');
-        $this->rateFor('USD', '2026-11-10')->assertExactJson(['currency' => 'USD', 'rate' => null, 'rate_date' => null,
+        $this->rateFor('USD', '2026-11-10')->assertJsonPath('rate', '160.998800')->assertJsonPath('origin', 'official');
+        $this->rateFor('USD', '2026-11-11')->assertExactJson(['currency' => 'USD', 'rate' => null, 'rate_date' => null,
             'origin' => null, 'source_label' => null, 'reference' => false]);
 
         // A rate the company entered since is not pushed aside by an older official one; a newer official one is offered.
@@ -64,7 +69,8 @@ final class OfficialRatesTest extends TestCase
 
     public function test_a_document_takes_the_official_rate_unless_one_is_typed_and_keeps_it_and_nothing_is_copied(): void
     {
-        $this->nbe('2026-11-02', 'USD', '160.9988', '162.6088', '160.9988');
+        // Published for the 3rd: newer than the company's own rate of the 2nd.
+        $this->nbe('2026-11-03', 'USD', '160.9988', '162.6088', '160.9988');
         $own = fn () => $this->owner()->table('exchange_rates')->where('company_id', $this->c['company'])->count();
         $before = $own();
 
@@ -78,7 +84,7 @@ final class OfficialRatesTest extends TestCase
         $this->assertSame(0, $this->owner()->table('exchange_rates')->where('company_id', $this->c['company'])->where('source', '<>', 'manual')->count());
 
         // The source corrects its figure later: the posted invoice keeps the rate it was booked at.
-        $this->owner()->table('published_rates')->where(['source' => 'nbe', 'rate_date' => '2026-11-02'])->update(['rate' => '170']);
+        $this->owner()->table('published_rates')->where(['source' => 'nbe', 'rate_date' => '2026-11-03'])->update(['rate' => '170']);
         $this->rateFor('USD', '2026-11-03')->assertJsonPath('rate', '170.000000');
         $this->assertSame('160.998800', (string) $this->owner()->table('documents')->where('id', $taken)->value('fx_rate'));
         $this->assertSame('160.998800', (string) $this->owner()->table('journal_entries')->where(['company_id' => $this->c['company'], 'source_id' => $taken])->value('fx_rate'));
@@ -86,7 +92,7 @@ final class OfficialRatesTest extends TestCase
 
     public function test_the_company_chooses_the_figure_or_types_its_own_and_the_change_is_audited(): void
     {
-        $this->nbe('2026-11-02', 'USD', '160.9988', '162.6088', '160.9988');
+        $this->nbe('2026-11-03', 'USD', '160.9988', '162.6088', '160.9988');
         $today = now('Africa/Addis_Ababa')->format('Y-m-d');
         $this->nbe($today, 'USD', '161.4935', '163.1084', '161.4935');
 
@@ -143,6 +149,8 @@ final class OfficialRatesTest extends TestCase
     {
         $this->putJson('/api/v1/currencies', ['currency' => 'NGN', 'enabled' => true], $this->h)->assertOk();
         $this->putJson('/api/v1/currencies', ['currency' => 'EUR', 'enabled' => true], $this->h)->assertOk();
+        // No dollar rate of the company's own here: what is offered is the official one.
+        $this->owner()->table('exchange_rates')->where(['company_id' => $this->c['company'], 'currency' => 'USD'])->delete();
         $this->nbe('2026-11-02', 'USD', '160.9988', '162.6088', '160.9988');
         $this->perDollar('frankfurter', '2026-11-02', ['ETB' => '161.77', 'NGN' => '1345.59', 'EUR' => '0.89373']);
 
@@ -164,7 +172,8 @@ final class OfficialRatesTest extends TestCase
 
     public function test_one_companys_choice_and_rates_never_reach_another(): void
     {
-        $this->nbe('2026-11-02', 'USD', '160.9988', '162.6088', '160.9988');
+        // Published for the 3rd and the 4th: newer than each company's own rate of the 2nd.
+        $this->nbe('2026-11-03', 'USD', '160.9988', '162.6088', '160.9988');
         $this->nbe('2026-11-04', 'USD', '161.1000', '162.7110', '161.1000');
 
         // Company A chooses the selling rate and types its own rate for 3 Nov.

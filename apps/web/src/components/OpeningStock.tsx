@@ -16,6 +16,15 @@ export function OpeningStock({ id, stock, tracking = "none", hidden = false, war
   const bad = (n: string) => Boolean(fields?.[`opening.${n}`]);
   const cls = (n: string) => `field ${bad(n) ? "!border-bad" : ""}`;
   const said = (n: string) => messages && bad(n) && <p className="mt-1 text-[12px] text-bad">{fields?.[`opening.${n}`]?.[0]}</p>;
+  // 168: no fields to send, so the product is saved with none on hand.
+  if (stock.locked) {
+    return (
+      <fieldset hidden={hidden} className="col-span-full min-w-0 rounded-lg border border-line p-4">
+        <legend className="px-1 text-[13px] font-bold">On hand now</legend>
+        <p className="text-[13px] text-muted">Stock comes in with a bill or a stock count once the opening balances are locked. Save the product, then enter what you have.</p>
+      </fieldset>
+    );
+  }
   return (
     <fieldset hidden={hidden} className="col-span-full min-w-0 rounded-lg border border-line p-4">
       <legend className="px-1 text-[13px] font-bold">On hand now</legend>

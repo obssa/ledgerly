@@ -125,7 +125,7 @@ final class AssistInsightTest extends TestCase
     public function test_each_notice_needs_the_role_to_see_what_it_is_built_from(): void
     {
         $customer = $this->customer('Abebe Coffee');
-        $this->postJson('/api/v1/payments-received', ['contact_id' => $customer, 'account_id' => $this->system('bank'), 'payment_date' => '2026-12-20',
+        $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $customer, 'account_id' => $this->system('bank'), 'payment_date' => '2026-12-20',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '500'], $this->h)->assertCreated();
         // A manual journal straight out of the bank: an unusual entry.
         $this->postJson('/api/v1/journal-entries', ['date' => '2026-12-28', 'memo' => 'Fuel paid by journal', 'lines' => [

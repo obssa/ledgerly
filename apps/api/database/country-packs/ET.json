@@ -80,8 +80,8 @@
     "bank_transfer",
     "cash",
     "cheque",
-    "telebirr",
-    "cbe_birr",
+    { "name": "Telebirr", "works_like": "mobile_money" },
+    { "name": "CBE Birr", "works_like": "mobile_money" },
     "card"
   ],
   "bank_names": [

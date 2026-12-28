@@ -12,12 +12,14 @@ import Link from "@/components/Link";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
 import type { BillDetail, InvoiceDetail, InvoiceLine, SalesReceipt } from "@/lib/api";
-import { documentAmounts, taxByRate } from "@/lib/decimal";
+import { documentAmounts, parse, taxByRate } from "@/lib/decimal";
+import { CREDIT_LINE, isSignedDecimal } from "@/lib/lineSigns";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote, editCreditNote } from "../../actions";
 import { todayIn } from "@/lib/dates";
 import { LineText } from "@/components/LineText";
+import { LineTable } from "@/components/entry/LineTable";
 import { groupAmount } from "@/lib/amountFormat";
 
 interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string; classId: string; locationId: string }
@@ -85,6 +87,9 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
     [lines, inclusive],
   );
   const byRate = taxByRate(inputs, inclusive).filter((g) => g.tax !== 0n || g.base !== 0n);
+  // Its lines are above zero (the API's rules, LineSigns::CREDIT_LINE): a minus typed here is refused at once, not on Save.
+  const negative = (l: Line) => [l.quantity, l.unitPrice].some((v) => isSignedDecimal(v) && parse(v.replace(/,/g, "")) < 0n);
+  const anyNegative = lines.some(negative);
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const json = JSON.stringify(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: l.taxRateId || null, project_id: l.projectId || null, item_id: l.itemId || null, class_id: classesBy === "line" ? l.classId || null : null, location_id: locationsBy === "line" ? l.locationId || null : null, ...(l.batchNumber.trim() ? { batch_number: l.batchNumber.trim() } : {}) })));
   // Lines that name an item: those goods may have come back into stock (058), or gone back to the supplier (059).
@@ -158,7 +163,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           </div>
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>
-            <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required defaultValue={editing?.notes ?? ""}
+            <LineText className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required defaultValue={editing?.notes ?? ""}
               placeholder={bill ? "For example: 200 bags returned, misprinted" : "For example: two bags returned, damaged in transit"} />
           </div>
           {posted && (withItems || editing?.restock) && (
@@ -199,7 +204,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </div>
       </Card>
       <Card className="!p-2" label="Lines credited">
-        <div className="overflow-x-auto">
+        <LineTable>
           <table className="tbl line-cards">
             <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{classesBy === "line" && <th scope="col">Class</th>}{projects.length > 0 && <th scope="col">Project</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
@@ -207,7 +212,8 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                 <tr key={l.key}>
                   <td data-label="Description" className="line-wide"><LineText aria-label="Description" className="min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
                   <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
-                  <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
+                  <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} />
+                    {negative(l) && <span role="alert" className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-semibold text-bad">{CREDIT_LINE}</span>}</td>
                   {batches && <td data-label="Batch"><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
                   {classesBy === "line" && (
                     <td data-label="Class">
@@ -240,7 +246,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
               ))}
             </tbody>
           </table>
-        </div>
+        </LineTable>
         <dl data-assist="credit-totals" className="ml-auto max-w-[320px] px-3 pb-2 pt-3 text-sm">
           <div className="flex justify-between py-1"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal)}</dd></div>
           {byRate.length > 0 ? byRate.map((g) => (
@@ -253,7 +259,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </dl>
       </Card>
       <EntryBar info={<p><span className="text-muted">Credit</span> <strong className="num text-[18px]">{formatMoney(totals.total, invoice.currency)}</strong></p>}>
-        <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button>
+        <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button>
       </EntryBar>
     </ActionForm>
   );

@@ -142,6 +142,34 @@ export async function savePaymentTerm(_: FormState | undefined, form: FormData):
   }
 }
 
+/**
+ * 173: a payment method of the company's own ("Telebirr business"), working like one of the six kinds for good. The API
+ * checks who may (payment_methods.create); renaming and switching off is company.manage.
+ */
+export async function addPaymentMethod(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    const saved = await ledgerly.createPaymentMethod({ name: text(form, "name") ?? "", works_like: text(form, "works_like") ?? "" }, ctx);
+    refresh();
+    return { notice: `${saved.name} added to the payment methods.` };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+/** A payment method renamed (a built-in one keeps its name) or switched off: the payments that have it keep it. */
+export async function savePaymentMethod(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const name = text(form, "name");
+  try {
+    const saved = await ledgerly.updatePaymentMethod(text(form, "id") ?? "", { ...(name !== undefined ? { name } : {}), active: form.get("active") === "on" }, ctx);
+    refresh();
+    return { notice: saved.active ? "Saved." : `Saved. ${saved.name} is switched off: payments made by it keep it, new ones cannot choose it.` };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
 export async function addDimension(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const body = { kind: text(form, "kind") ?? "", code: text(form, "code") ?? "", name: text(form, "name") ?? "" };

@@ -97,11 +97,16 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/customer-statements/email' => 'invoices.create',
         'POST api/v1/payment-terms' => 'company.manage',
         'PUT api/v1/payment-terms/{paymentTerm}' => 'company.manage',
+        // 173: the company's payment methods; a method of its own is added by whoever records money paid or received.
+        'GET api/v1/payment-methods' => 'company.view',
+        'POST api/v1/payment-methods' => 'payment_methods.create',
+        'PUT api/v1/payment-methods/{paymentMethod}' => 'company.manage',
         'GET api/v1/opening-balances' => 'accounting.view',
         'PUT api/v1/opening-balances' => 'accounting.opening',
         'POST api/v1/opening-balances/invoices' => 'accounting.opening',
         'POST api/v1/opening-balances/bills' => 'accounting.opening',
         'POST api/v1/opening-balances/credits' => 'accounting.opening',
+        'POST api/v1/opening-balances/lock' => 'company.lock_opening',   // 168: owner and admin only
 
         'GET api/v1/accounts' => 'company.view',
         'GET api/v1/chart' => 'accounting.view',
@@ -140,6 +145,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/revaluations/preview' => 'accounting.revalue',
         'POST api/v1/revaluations' => 'accounting.revalue',
         'POST api/v1/accounts/{account}/clear-remainder' => 'accounting.revalue',   // 137
+        'POST api/v1/credit-applications/{application}/exchange-difference' => 'accounting.revalue',   // 169
         'GET api/v1/journal-requests/{journalRequest}' => 'accounting.view',
         'POST api/v1/journal-requests/{journalRequest}/approve' => 'journals.approve',
         'POST api/v1/journal-requests/{journalRequest}/reject' => 'journals.approve',
@@ -188,6 +194,9 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/tax-returns' => 'tax.file',
         'GET api/v1/tax-returns/{taxReturn}' => 'tax.view',
         'POST api/v1/tax-returns/{taxReturn}/settle' => 'tax.file',
+        'GET api/v1/tax-returns/{taxReturn}/settle-preview' => 'tax.file',
+        'POST api/v1/tax/withholding/clear' => 'tax.file',   // 172: tax customers withheld, cleared
+        'POST api/v1/tax/withholding/cleared/{entry}/reverse' => 'tax.file',
 
         'GET api/v1/customers' => 'contacts.view',
         'POST api/v1/customers' => 'contacts.create',
@@ -421,6 +430,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/suppliers/{supplier}/statement' => 'contacts.view',
         'GET api/v1/expenses' => 'expenses.view',
         'POST api/v1/expenses' => 'expenses.create',
+        'GET api/v1/expenses/withholding/{supplier}' => 'expenses.create',   // 172: the suggestion on the form
         'GET api/v1/expenses/{expense}' => 'expenses.view',
         'PUT api/v1/expenses/{expense}' => 'transactions.edit',   // the fixture's is posted: edited in place, as here; a draft asks for expenses.create
         'POST api/v1/expenses/{expense}/post' => 'expenses.create',
@@ -447,6 +457,7 @@ final class PermissionMatrixTest extends TestCase
 
         'GET api/v1/payments-received' => 'payments.view',
         'POST api/v1/payments-received' => 'payments.receive',
+        'GET api/v1/payments-received/withholding' => 'payments.receive',   // 172: the suggestion on Receive payment and a cash sale
         'GET api/v1/payments-received/{payment}' => 'payments.view',
         'PUT api/v1/payments-received/{payment}' => 'transactions.edit',   // 147
         'GET api/v1/payments-received/{payment}/history' => 'payments.view',

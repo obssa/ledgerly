@@ -651,8 +651,51 @@
       "make a deposit of cash and cheques",
       "i deposited the day's cash",
       "loan or supplier refund banked on the same slip",
+      "what entry does a deposit post",
+      "what is total banked on a deposit"
+    ],
+    "a-customer-or-supplier-with-something-open": [
+      "the customer on my deposit line has open invoices",
+      "deposit line says the customer has open invoices",
+      "receive against them on a bank deposit",
+      "record the customer's payment for an invoice from the deposit form",
+      "cash i am banking was a customer paying an invoice",
+      "the deposit line became a ticked payment",
+      "you owe the supplier open bills note on a deposit",
+      "supplier paid back their credit and i am banking it",
+      "record a refund against a supplier credit from the deposit",
+      "keep as other money on a deposit line",
+      "what does the note under a deposit line mean"
+    ],
+    "a-deposit-in-another-currency": [
       "can i deposit into a dollar account",
-      "what entry does a deposit post"
+      "deposit dollars into my usd bank account",
+      "bank a usd payment into a birr account",
+      "exchange rate on a bank deposit",
+      "deposit foreign currency cash or cheques",
+      "the bank gave a different birr amount for my dollar payment",
+      "exchange gain or loss when i bank dollars",
+      "why is my euro payment not on the dollar deposit",
+      "make a deposit in another currency",
+      "an account is greyed out on my dollar deposit",
+      "see the deposit total in birr as well as dollars",
+      "bank converted my dollars to birr when i deposited"
+    ],
+    "tax-on-a-deposit-line": [
+      "vat on a bank deposit",
+      "takings with vat banked without an invoice",
+      "add a tax code to a deposit line",
+      "deposit amount includes vat",
+      "exclusive or inclusive of tax on a deposit",
+      "bank charge with vat on my deposit",
+      "turnover tax on cash banked",
+      "why can't i choose withholding on a deposit",
+      "why is there no tax code on the payments i ticked",
+      "does a deposit with vat show on the vat return",
+      "edit a deposit after the vat return is filed",
+      "void a deposit in a filed vat period",
+      "vat on a dollar deposit",
+      "where does the vat on a deposit go"
     ],
     "save-a-draft": [
       "save a deposit and finish later",

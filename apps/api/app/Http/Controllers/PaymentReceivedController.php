@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Banking\ChequeNumbers;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Sales\Actions\AllocatePayment;
 use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReceivePayment;
@@ -35,7 +37,20 @@ final class PaymentReceivedController extends Controller
     use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
-    public const METHODS = ['cash', 'bank_transfer', 'cheque', 'card', 'mobile_money', 'other'];
+    /** The six kinds a payment method works like (173: PaymentMethods, where the company's own methods are taken). */
+    public const METHODS = PaymentMethods::KINDS;
+
+    /**
+     * 172: what the country's rules say about tax a customer withholds from the company (the usual rate and the
+     * threshold), for the suggestion on Receive payment and on a cash sale. The amount is the customer's certificate's.
+     */
+    public function withholding(\App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('payments.receive');
+        $company = app(CurrentCompany::class)->get();
+
+        return response()->json($advice->received($company));
+    }
 
     public function index(Request $request): JsonResponse
     {
@@ -69,6 +84,8 @@ final class PaymentReceivedController extends Controller
         $blocked = $payment->status === 'posted' ? $edit->blockedReason($payment) : null;
 
         return response()->json([...$payment->toArray(), 'unallocated' => $payment->unallocated(),
+            // In another currency: what it came to in the company's, what the bank moved, and the exchange difference booked.
+            'in_base' => \App\Domain\Ledger\PaymentAccount::inBase($payment, app(CurrentCompany::class)->get()),
             // 141: what it is applied to (invoices, amounts owed by journal), each with what un-applies it.
             'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($payment),
             'correct_blocked' => $blocked,
@@ -117,7 +134,8 @@ final class PaymentReceivedController extends Controller
 
         $data = $this->validated($request);
 
-        return response()->json($receive->handle($data, $request->user()->getKey()), 201);
+        // Money left unallocated becomes the customer's credit: kept only once confirmed (UnallocatedMoney).
+        return response()->json($receive->handle($data, $request->user()->getKey(), $this->acknowledged($request, [UnallocatedMoney::KIND])), 201);
     }
 
     /**
@@ -132,25 +150,26 @@ final class PaymentReceivedController extends Controller
         if ($payment->kind !== 'payment') {
             throw new NotFoundHttpException();   // a supplier's refund is edited as a refund
         }
-        $data = $this->validated($request, editing: true);
+        $data = $this->validated($request, editing: true, keep: $payment->payment_method_id);
 
         return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership(),
-            $this->acknowledged($request)));
+            $this->acknowledged($request, [UnallocatedMoney::KIND])));
     }
 
     /**
-     * A payment received as sent, checked: for a new one, and for the edit of a posted one (with its reason).
+     * A payment received as sent, checked: for a new one, and for the edit of a posted one (with its reason). The method
+     * is the company's (PaymentMethods): an edit keeps one since switched off ($keep).
      *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, bool $editing = false): array
+    private function validated(Request $request, bool $editing = false, ?string $keep = null): array
     {
-        return $request->validate([
+        return PaymentMethods::resolve($request->validate([
             // An edit keeps the payment's own customer and currency, whatever is sent.
             'contact_id' => [$editing ? 'nullable' : 'required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . app(CurrentCompany::class)->today()],
-            'method' => ['required', Rule::in(self::METHODS)],
+            ...PaymentMethods::rules(),
             'reference' => ['nullable', 'string', 'max:100'],
             'provider_txn_id' => ['nullable', 'string', 'max:100'],
             'cheque_number' => ChequeNumbers::RULE,   // the payer's cheque, if it is one
@@ -171,7 +190,7 @@ final class PaymentReceivedController extends Controller
             'items.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
             ...($editing ? ['reason' => ['required', 'string', 'min:3', 'max:500'], 'lock_version' => ['nullable', 'string', 'max:64']] : []),
         ], ['allocations.*.invoice_id.distinct' => 'Each invoice appears once.', 'items.*.item_id.distinct' => 'Each journal item appears once.',
-            'items.prohibited' => 'Amounts owed by journal are applied on the payment\'s page, not in an edit.']);
+            'items.prohibited' => 'Amounts owed by journal are applied on the payment\'s page, not in an edit.']), keep: $keep);
     }
 
     /** Applies what the payment did not allocate (the customer's credit) to their open invoices. */

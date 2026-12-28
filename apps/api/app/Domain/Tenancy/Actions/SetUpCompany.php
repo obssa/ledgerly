@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Actions;
 
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Sales\PaymentTerms;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Models\Membership;
@@ -142,6 +143,16 @@ final class SetUpCompany
             DB::table('payment_terms')->insert(array_map(fn (array $t) => [
                 'id' => (string) Str::uuid7(), 'company_id' => $companyId, ...$t, 'created_at' => $now, 'updated_at' => $now,
             ], PaymentTerms::DEFAULTS));
+
+            // 173: the payment methods, the six built in and the country's own (Telebirr and CBE Birr in Ethiopia).
+            DB::table('payment_methods')->insert([
+                ...array_map(fn (string $kind, string $name) => ['id' => (string) Str::uuid7(), 'company_id' => $companyId, 'name' => $name,
+                    'works_like' => $kind, 'built_in' => true, 'created_at' => $now, 'updated_at' => $now],
+                    array_keys(PaymentMethods::NAMES), array_values(PaymentMethods::NAMES)),
+                ...array_map(fn (array $m) => ['id' => (string) Str::uuid7(), 'company_id' => $companyId, 'name' => $m['name'],
+                    'works_like' => $m['works_like'], 'built_in' => false, 'created_at' => $now, 'updated_at' => $now],
+                    $pack->ownPaymentMethods()),
+            ]);
 
             // 151: somewhere to keep stock from the start. A document with stock lines takes it when none is named.
             DB::table('warehouses')->insert(['id' => (string) Str::uuid7(), 'company_id' => $companyId, 'name' => 'Main warehouse', 'is_default' => true]);

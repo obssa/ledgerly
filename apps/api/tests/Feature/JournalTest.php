@@ -109,7 +109,7 @@ final class JournalTest extends TestCase
 
         // A bank deposit's entry: DEP- and the deposit's number.
         $undeposited = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'undeposited_funds'])->value('id');
-        $payment = $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $undeposited, 'payment_date' => '2026-11-06',
+        $payment = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $undeposited, 'payment_date' => '2026-11-06',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '300'], $this->h)->assertCreated()->json('id');
         $deposit = $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $this->c['bank'], 'payments' => [$payment]], $this->h)
             ->assertCreated()->json();

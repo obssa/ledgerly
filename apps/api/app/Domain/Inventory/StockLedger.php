@@ -38,6 +38,8 @@ final class StockLedger
         ?string $assemblyBuildId = null, ?string $undoesId = null): array
     {
         $out = str_starts_with(trim($quantity), '-');
+        // 168: no stock moves on or before the conversion date once the opening balances are locked (the database refuses it too).
+        \App\Domain\Ledger\OpeningLock::assertAfter($companyId, $date->format('Y-m-d'), 'Stock');
         // The database refuses stock going below zero (024); saying so here gives the person a clear answer.
         if ($out) {
             $onHand = (string) (DB::table('stock_balances')->where(['company_id' => $companyId, 'item_id' => $itemId, 'warehouse_id' => $warehouseId])

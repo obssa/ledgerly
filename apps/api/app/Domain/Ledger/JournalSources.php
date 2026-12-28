@@ -61,12 +61,14 @@ final class JournalSources
         'lease_payment' => ['lease payment', 'Fixed assets and leases'],
 
         'tax_settlement' => ['tax settlement', 'Tax and currency'],
+        'withholding_cleared' => ['withholding tax cleared', 'Tax and currency'],   // 172: tax customers withheld, used or written off
         'revaluation' => ['currency revaluation', 'Tax and currency'],
         'fx_remainder' => ['exchange difference cleared', 'Tax and currency'],
 
         'manual' => ['manual journal', 'Journals and period end'],
         'reversal' => ['reversal', 'Journals and period end'],
         'opening' => ['opening balances', 'Journals and period end'],
+        'opening_equity' => ['opening balance equity moved', 'Journals and period end'],   // 168: as the opening balances are locked
         'adjustment' => ['audit adjustment', 'Journals and period end'],
         'closing' => ['year-end close', 'Journals and period end'],
     ];

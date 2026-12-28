@@ -9,6 +9,7 @@ import { emptyLine, type JournalLineInput } from "@/lib/journal";
 import { JournalLines } from "../journal/JournalForms";
 import { setPeriodLock } from "../settings/actions";
 import { closeYear, finaliseAudit, postAdjustment, reopenYear } from "./actions";
+import { LineText } from "@/components/LineText";
 
 /** Close the books through the period end checked above. Warnings inform the close; they do not block it. */
 export function CloseForm({ periodEnd, warnings }: { periodEnd: string; warnings: number }) {
@@ -52,7 +53,7 @@ export function ReopenYear({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <div className="min-w-[260px] flex-1">
         <label className="field-label" htmlFor={`reopen-${id}`}>Why reopen it</label>
-        <input className="field" id={`reopen-${id}`} name="reason" maxLength={500} required />
+        <LineText className="field" id={`reopen-${id}`} name="reason" maxLength={500} required />
       </div>
       <button type="submit" className="btn" disabled={pending}>Reopen the year</button>
     </ActionForm>
@@ -75,7 +76,7 @@ export function AdjustmentForm({ id, endsOn, accounts, above, dimensions }: {
       <input type="hidden" name="id" value={id} />
       <div className="max-w-[600px]">
         <label className="field-label" htmlFor="adj_memo">Memo</label>
-        <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="adj_memo" name="memo" maxLength={500} required placeholder="The auditor's reference, such as AJE 3: audit fee accrued" />
+        <LineText className={`field ${bad("memo") ? "!border-bad" : ""}`} id="adj_memo" name="memo" maxLength={500} required placeholder="The auditor's reference, such as AJE 3: audit fee accrued" />
       </div>
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={above} dimensions={dimensions} bad={bad} />
       <div className="flex flex-wrap items-center gap-2">

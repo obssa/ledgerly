@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getMoneyAccounts, getOpenBills, getPaymentMade, getRecordHistory, getRefundDraft } from "@/lib/data";
+import { getMoneyAccounts, getOpenBills, getPaymentMade, getPaymentMethods, getRecordHistory, getRefundDraft } from "@/lib/data";
+import { methodLabel } from "@/lib/docStatus";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { AppliedList } from "@/components/AppliedList";
@@ -15,8 +16,8 @@ import { FixOptions } from "@/components/document/FixOptions";
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
-import { AllocateLeft } from "../../payments/[id]/AllocateLeft";
-import { paymentFixes, paymentRows } from "../../payments/paymentPage";
+import { AllocateLeft, NothingOpen } from "../../payments/[id]/AllocateLeft";
+import { InBaseRows, paymentFixes, paymentRows } from "../../payments/paymentPage";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { allocatePaymentMade, reversePaymentMade } from "../actions";
 
@@ -30,15 +31,15 @@ export const metadata = { title: "Payment made" };
 export default async function PaymentMadePage({ params, searchParams }: PageProps<"/payments-made/[id]">) {
   const { id } = await params;
   const { cash, draft } = await searchParams;
-  const [payment, history] = await Promise.all([getPaymentMade(id), getRecordHistory("payment_made", id)]);
+  const [payment, history, methods] = await Promise.all([getPaymentMade(id), getRecordHistory("payment_made", id), getPaymentMethods()]);
   if (!payment) notFound();
   const posted = payment.status === "posted";
   const left = payment.unallocated !== "0.00";
   const canAllocate = posted && payment.can.allocate && left;
   const canRefund = posted && payment.can.refund && left && Boolean(payment.contact);
   // At once, not one after another (speed, 21 Dec 2026). A refund saved as a draft (E2) opens again as it was saved.
-  const [bills, moneyAccounts, refundDraft] = await Promise.all([
-    canAllocate && payment.contact ? getOpenBills(payment.contact.id, payment.currency) : [],
+  const [{ open: bills, elsewhere }, moneyAccounts, refundDraft] = await Promise.all([
+    canAllocate && payment.contact ? getOpenBills(payment.contact.id, payment.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(payment.currency) : [],
     canRefund ? getRefundDraft(draft, "supplier", { payment_id: payment.id }) : null,
   ]);
@@ -87,7 +88,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
             <div><dt className="text-muted">Supplier</dt><dd>{payment.contact ? <Link href={`/suppliers/${encodeURIComponent(payment.contact.id)}`} className="font-bold hover:underline">{who}</Link> : "—"}</dd></div>
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={payment.payment_date} /></dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{payment.method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(payment.method, payment.payment_method_id, methods.data)}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{payment.reference ?? "—"}</dd></div>
             {payment.cheque_number && (
               <div><dt className="text-muted">Cheque</dt><dd className="num">{payment.cheque_number}{" "}
@@ -97,7 +98,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
             <div><dt className="text-muted">Withholding receipt</dt><dd className="num">{payment.withholding_certificate ?? "—"}
               {payment.withholding !== "0.00" && <> <Link href={`${base}/withholding-certificate`} className="text-[13px] font-semibold text-brand hover:underline print:hidden">Print it</Link></>}</dd></div>
             <div><dt className="text-muted">Bank fee</dt><dd className="num">{formatAmount(payment.fee)}</dd></div>
-            {Number(payment.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{payment.fx_rate}</dd></div>}
+            <InBaseRows payment={payment} verb="paid" />
           </dl>
           {/* 141: what it is applied to (bills, amounts owed by journal), each un-applied on its own. */}
           {(payment.applications ?? []).length > 0 ? (
@@ -120,6 +121,8 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
               </ul>
             )}
           </>}
+          {/* Nothing open in its currency, so no Apply button: what is open in another, where the advance cannot go. */}
+          {canAllocate && bills.length === 0 && elsewhere.length > 0 && <div className="mt-3"><NothingOpen made currency={payment.currency} elsewhere={elsewhere} /></div>}
         </Card>
       </DocumentColumns>
 
@@ -135,12 +138,12 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
       )}
       {canAllocate && (
         <ActionDialog name="allocate" title="Apply to a bill" intro={<>Not applied yet: <span className="num">{formatAmount(payment.unallocated)}</span></>}>
-          <AllocateLeft id={payment.id} left={payment.unallocated} documents={bills} made />
+          <AllocateLeft id={payment.id} left={payment.unallocated} documents={bills} made currency={payment.currency} elsewhere={elsewhere} />
         </ActionDialog>
       )}
       {canRefund && payment.contact && (
         <ActionDialog name="refund" title={refundDraft ? "Refund from the supplier (draft)" : "Refund from the supplier"} startOpen={Boolean(refundDraft)}>
-          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />
+          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} paymentMethods={methods} />
         </ActionDialog>
       )}
       <ActionDialog name="reverse" title="Reverse this payment">

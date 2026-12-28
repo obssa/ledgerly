@@ -30,7 +30,7 @@ export default async function EditTransferPage({ params, searchParams }: PagePro
         <Link key="l" href="/banking/transfers" className="hover:underline">Transfers</Link>,
         <Link key="t" href={`/banking/transfers/${encodeURIComponent(id)}`} className="hover:underline">Transfer {transfer.number}</Link>]}
         title={`Edit transfer ${transfer.number}`} />
-      <Card className="max-w-[1000px]" label="Edit transfer">
+      <Card label="Edit transfer">
         <p className="mb-3 text-[13px] text-muted">
           Change the date, the accounts, the amounts, the rate, the fee or the memo, say why, and save. The transfer keeps its number.
           {transfer.entries.length > 1 && " A transfer between two foreign currencies stays between two foreign currencies."}

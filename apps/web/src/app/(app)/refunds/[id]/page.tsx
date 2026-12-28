@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getRecordHistory, getRefund } from "@/lib/data";
+import { getPaymentMethods, getRecordHistory, getRefund } from "@/lib/data";
+import { methodLabel } from "@/lib/docStatus";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { menu, menus } from "@/lib/documentActions";
@@ -14,7 +15,7 @@ import { FixOptions } from "@/components/document/FixOptions";
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
-import { paymentFixes, paymentRows } from "../../payments/paymentPage";
+import { InBaseRows, paymentFixes, paymentRows } from "../../payments/paymentPage";
 import { reverseRefund } from "../actions";
 
 export const metadata = { title: "Refund" };
@@ -26,7 +27,7 @@ export const metadata = { title: "Refund" };
  */
 export default async function RefundPage({ params }: PageProps<"/refunds/[id]">) {
   const { id } = await params;
-  const [refund, history] = await Promise.all([getRefund(id), getRecordHistory("refund", id)]);
+  const [refund, history, methods] = await Promise.all([getRefund(id), getRecordHistory("refund", id), getPaymentMethods()]);
   if (!refund) notFound();
   const out = refund.direction === "out";
   const credit = refund.allocations?.[0];
@@ -69,8 +70,9 @@ export default async function RefundPage({ params }: PageProps<"/refunds/[id]">)
             </div>
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={refund.payment_date} /></dd></div>
             <div><dt className="text-muted">Way</dt><dd>{out ? "Paid to the customer" : "Received from the supplier"}</dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{refund.method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(refund.method, refund.payment_method_id, methods.data)}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{refund.reference ?? "—"}</dd></div>
+            <InBaseRows payment={refund} verb={out ? "paid" : "received"} />
             <div>
               <dt className="text-muted">Gives back</dt>
               <dd>

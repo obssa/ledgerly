@@ -26,7 +26,8 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
   title: ReactNode;
   /** One line under the title. */
   intro?: ReactNode;
-  /** A wider pop-up, for a form with several columns. */
+  /** For a form with lines or several columns (receive goods, a delivery, landed cost): nearly the whole window, so
+   *  every column shows without scrolling sideways (28 Dec 2026). A short question stays a small pop-up. */
   wide?: boolean;
   /** Open as the page loads: something was left unfinished in it (a refund saved as a draft). */
   startOpen?: boolean;
@@ -89,7 +90,7 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
         const link = (e.target as Element).closest?.("a[href]");
         if (link && link.getAttribute("target") !== "_blank") dialog.current?.close();
       }}
-      className={`m-auto max-h-[calc(100dvh-32px)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-[0_24px_64px_rgba(12,36,32,0.28)] backdrop:bg-[#0c2420]/40 backdrop:backdrop-blur-[2px] print:hidden ${wide ? "w-[min(720px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]"}`}>
+      className={`m-auto max-h-[calc(100dvh-32px)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-[0_24px_64px_rgba(12,36,32,0.28)] backdrop:bg-[#0c2420]/40 backdrop:backdrop-blur-[2px] print:hidden ${wide ? "w-[min(1600px,calc(100vw-48px))]" : "w-[min(540px,calc(100vw-32px))]"}`}>
       <div className="flex max-h-[calc(100dvh-32px)] flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
           <div className="min-w-0">

@@ -68,12 +68,16 @@ export function PageTabs({ label, path, query, tabs, open }: {
  * A page's title. Over it, the page's one breadcrumb (PageCrumbs): its place in the menu, then `crumbs`, the page's
  * own last steps (a document's number, Edit), each a step. `kicker` replaces the breadcrumb where a page has none
  * (the home page's date).
+ *
+ * On an entry page (a new or changed record, components/entry) the title is the form's title bar: it stays at the top
+ * of the window under the header bar while the form scrolls, so the document and its number are always in sight
+ * (data-page-title, app/globals.css). A new document's number goes in the title as it is typed (FormValue).
  */
 export function PageTitle({ crumbs, kicker, title, actions, description }: {
   crumbs?: ReactNode | ReactNode[]; kicker?: ReactNode; title: ReactNode; actions?: ReactNode; description?: ReactNode;
 }) {
   return (
-    <div className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div data-page-title="" className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {kicker ? <div className="text-[13px] font-medium text-muted">{kicker}</div> : <PageCrumbs trail={crumbs} />}
         <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.02em]">{title}</h1>

@@ -58,7 +58,7 @@ final class WithholdingBaseTest extends TestCase
     public function test_a_payment_says_what_its_tax_was_withheld_on(): void
     {
         $pay = fn (array $over) => $this->postJson('/api/v1/payments-made', ['contact_id' => $this->c['supplier'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-12',
-            'method' => 'bank_transfer', 'currency' => 'ETB', ...$over], $this->h)->assertCreated()->json('id');
+            'method' => 'bank_transfer', 'currency' => 'ETB', 'acknowledge' => ['unallocated'], ...$over], $this->h)->assertCreated()->json('id');
         $base = fn (string $id) => $this->getJson("/api/v1/payments-made/{$id}", $this->h)->assertOk()->json('withholding_base');
 
         // 10,000.00 of the 25,300.00: 8,695.65 before VAT, 6,719.36 of it goods (each share cut to the cent).

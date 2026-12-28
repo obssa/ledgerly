@@ -2,9 +2,10 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getConfirmContext, getScheduledPayment } from "@/lib/data";
+import { getConfirmContext, getPaymentMethods, getScheduledPayment } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { dueLabel, METHOD_LABEL } from "@/lib/scheduledPayments";
+import { dueLabel } from "@/lib/scheduledPayments";
+import { methodLabel } from "@/lib/docStatus";
 import { CancelForm, ConfirmForm } from "./ConfirmForms";
 
 export const metadata = { title: "Scheduled payment" };
@@ -16,7 +17,7 @@ export const metadata = { title: "Scheduled payment" };
 export default async function ScheduledPaymentPage({ params, searchParams }: PageProps<"/payments-made/scheduled/[id]">) {
   const { id } = await params;
   const { saved } = await searchParams;
-  const plan = await getScheduledPayment(id);
+  const [plan, methods] = await Promise.all([getScheduledPayment(id), getPaymentMethods()]);
   if (!plan) notFound();
   const open = plan.status === "scheduled";
   const context = open && plan.can.pay ? await getConfirmContext(plan.contact.id) : null;
@@ -74,7 +75,7 @@ export default async function ScheduledPaymentPage({ params, searchParams }: Pag
             </dd></div>
             <div><dt className="text-muted">Pay on</dt><dd className="num font-semibold"><Dt v={plan.pay_on} /></dd></div>
             <div><dt className="text-muted">From</dt><dd>{plan.account.code} {plan.account.name}</dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{METHOD_LABEL[plan.method] ?? plan.method}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(plan.method, plan.payment_method_id, methods.data)}</dd></div>
             {plan.reference && <div><dt className="text-muted">Reference</dt><dd className="num">{plan.reference}</dd></div>}
             {plan.note && <div><dt className="text-muted">Note</dt><dd>{plan.note}</dd></div>}
             <div><dt className="text-muted">Scheduled by</dt><dd>{plan.created_by ?? "—"}</dd></div>

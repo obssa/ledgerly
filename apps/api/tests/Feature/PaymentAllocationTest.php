@@ -33,7 +33,7 @@ final class PaymentAllocationTest extends TestCase
 
     public function test_a_customers_credit_settles_a_later_invoice(): void
     {
-        $payment = $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'],
+        $payment = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'],
             'payment_date' => '2026-11-10', 'method' => 'cash', 'currency' => 'ETB', 'amount' => '300'], $this->h)->assertCreated()->json('id');
         $this->getJson("/api/v1/payments-received/{$payment}", $this->h)->assertJsonPath('unallocated', '300.00')->assertJsonPath('can.allocate', true);
         $ar = $this->balance('1200');
@@ -79,7 +79,7 @@ final class PaymentAllocationTest extends TestCase
         $usdCash = $this->account('1010');
         $this->owner()->table('accounts')->where('id', $usdCash)->update(['currency' => 'USD']);
         // 100 USD received at 135 with nothing to settle; an invoice of 100 USD at 130 comes later.
-        $payment = $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $usdCash, 'payment_date' => '2026-11-10',
+        $payment = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $usdCash, 'payment_date' => '2026-11-10',
             'method' => 'cash', 'currency' => 'USD', 'fx_rate' => '135', 'amount' => '100'], $this->h)->assertCreated()->json('id');
         $invoice = $this->postJson('/api/v1/invoices', ['contact_id' => $this->c['contact'], 'issue_date' => '2026-11-11', 'currency' => 'USD', 'fx_rate' => '130',
             'lines' => [['description' => 'Coffee', 'quantity' => '1', 'unit_price' => '100', 'account_id' => $this->c['sales']]]], $this->h)->assertCreated()->json('id');

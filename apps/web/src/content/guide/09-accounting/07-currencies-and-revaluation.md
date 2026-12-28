@@ -61,8 +61,9 @@ How a form picks the rate when you choose a foreign currency:
 2. Otherwise the official rate of that day is filled in, or the latest one published before it (a weekend takes
    Friday's). Under the field you read whose it is, for example "Official rate of 09 Dec 2026 (National Bank of
    Ethiopia, weighted average). Type another to use your own."
-3. With no official rate in the last 7 days, or when your company entered a rate on a later day than the newest
-   official one, the latest rate your company entered in that time is used.
+3. With no official rate in the last 7 days, or when your company entered a rate for the same day as the newest
+   official one or a later day, the latest rate your company entered in that time is used: a rate you typed for a day
+   comes before the official rate of that day.
 
 You can overwrite the rate on any document: type the rate you agreed. Official rates are never copied into your own
 rates, and a document that is already posted keeps the rate it was posted at.

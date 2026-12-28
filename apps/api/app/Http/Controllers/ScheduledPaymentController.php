@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Banking\ChequeNumbers;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Currency;
 use App\Domain\Purchases\ScheduledPayments;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -57,12 +58,12 @@ final class ScheduledPaymentController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorizeCompany('payments.pay');
-        $data = $request->validate([
+        $data = PaymentMethods::resolve($request->validate([
             'contact_id' => ['required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'currency' => ['required', Rule::in(Currency::all())],
             ...$this->planRules(),
-        ], $this->messages());
+        ], $this->messages()));
 
         return response()->json($this->plans->schedule($data, $request->user()->getKey()), 201);
     }
@@ -70,8 +71,10 @@ final class ScheduledPaymentController extends Controller
     public function update(Request $request, string $scheduledPayment): JsonResponse
     {
         $this->authorizeCompany('payments.pay');
-        $this->plans->one($scheduledPayment);   // another company's (or no) scheduled payment: not found, before anything is checked
-        $data = $request->validate(['account_id' => ['required', 'uuid'], ...$this->planRules()], $this->messages());
+        $plan = $this->plans->one($scheduledPayment);   // another company's (or no) scheduled payment: not found, before anything is checked
+        // A method since switched off may stay on the plan it is already on.
+        $data = PaymentMethods::resolve($request->validate(['account_id' => ['required', 'uuid'], ...$this->planRules()], $this->messages()),
+            keep: $plan['payment_method_id']);
 
         return response()->json($this->plans->update($scheduledPayment, $data, $request->user()->getKey()));
     }
@@ -114,7 +117,7 @@ final class ScheduledPaymentController extends Controller
     {
         return [
             'pay_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . $this->current->today()],
-            'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules(),
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:300'],
             'bills' => ['required', 'array', 'min:1', 'max:' . ScheduledPayments::MAX_BILLS],

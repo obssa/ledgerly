@@ -10,6 +10,7 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
+use App\Domain\Ledger\OpeningLock;
 use App\Domain\Ledger\Rounding;
 use App\Domain\Tenancy\Support\CountryPack;
 use App\Support\DateFormat;
@@ -52,6 +53,13 @@ final class ImportController extends Controller
         'depreciation_starts_on' => 'Depreciation starts on', 'debit' => 'Debit', 'credit' => 'Credit', 'memo' => 'Memo', 'description' => 'Description',
         'date' => 'Date', 'journal_number' => 'Journal number', 'account' => 'Account (code or name)', 'tax_code' => 'Tax code',
         'class' => 'Class', 'location' => 'Location', 'project' => 'Project', 'currency' => 'Currency'];
+
+    /** 168: the kinds only the opening balances bring in, each with what to do instead once they are locked. */
+    private const OPENING_KINDS = [
+        'open-invoices' => 'An invoice missed then is entered as a new invoice dated after :date.',
+        'open-bills' => 'A bill missed then is entered as a new bill dated after :date.',
+        'stock-on-hand' => 'Stock comes in with a bill or a stock count now.',
+    ];
 
     /** kind => [controller, permission, the controller's action, the fields a file must have] */
     private const KINDS = [
@@ -223,6 +231,10 @@ final class ImportController extends Controller
         abort_unless(isset(self::KINDS[$kind]), 404);
         [$controller, $permission, $action, $required] = self::KINDS[$kind];
         $this->authorizeCompany($permission);
+        // 168: what only the opening balances bring in is refused once they are locked, before a row is read.
+        if (isset(self::OPENING_KINDS[$kind])) {
+            OpeningLock::assertOpen($this->current()->getKey(), self::OPENING_KINDS[$kind]);
+        }
         $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean'],
             // Step 11: how the file writes dates (the company's Date format when not given), and whether missing customers or suppliers are added.
             'date_format' => ['nullable', Rule::in(DateFormat::FORMATS)], 'add_contacts' => ['sometimes', 'boolean']]);
@@ -709,6 +721,7 @@ final class ImportController extends Controller
     public function openingBalances(Request $request): JsonResponse
     {
         $this->authorizeCompany('accounting.opening');
+        OpeningLock::assertOpen($this->current()->getKey(), 'Correct a balance with a journal dated after :date.');
         $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean']]);
         $check = (bool) ($data['check'] ?? false);
 

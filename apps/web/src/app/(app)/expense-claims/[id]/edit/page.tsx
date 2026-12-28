@@ -15,7 +15,7 @@ export default async function EditExpenseClaimPage({ params }: PageProps<"/expen
   return (
     <>
       <PageTitle title="Change expense claim" />
-      <Card className="max-w-[900px]" label="Change expense claim">
+      <Card label="Change expense claim">
         <ClaimForm accounts={claims.options.accounts} above={claims.options.accounts_above} taxRates={claims.options.tax_rates} kinds={claims.options.kinds} claim={claim} />
       </Card>
     </>

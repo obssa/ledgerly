@@ -1,4 +1,5 @@
 import { Card, PageTitle } from "@/components/ui";
+import { FormValue } from "@/components/entry/FormValue";
 import { getCustomers } from "@/lib/data";
 import { ProjectForm } from "../ProjectForm";
 
@@ -10,7 +11,7 @@ export default async function NewProjectPage() {
 
   return (
     <>
-      <PageTitle title="New project" />
+      <PageTitle title={<>New project <FormValue name="name" className="font-semibold text-muted" prefix="· " /></>} />
       <Card label="Project">
         <ProjectForm customers={customers.data.map((c) => ({ id: c.id, name: c.name }))} />
       </Card>

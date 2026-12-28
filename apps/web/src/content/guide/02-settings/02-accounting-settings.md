@@ -29,7 +29,7 @@ Everyone else can read the page.
 | **Currency of the books** | The currency every amount in your reports is in. |
 | **Calendar** | Gregorian or, for an Ethiopian company, the Ethiopian calendar (E.C.). |
 | **Fiscal year starts in** | The first month of your financial year. **Fiscal year now** under it shows the year this gives. |
-| **Conversion date** | The last bank statement date before Evenbooks. Opening balances are entered as at this date. |
+| **Conversion date** | The last bank statement date before Evenbooks. Opening balances are entered as at this date. Once they are [locked](guide:moving-your-books/opening-balances#finish-and-lock), it reads **Locked with the opening balances**. |
 | **Profit and loss defaults to** | **Accrual basis** (income and costs when invoiced or billed), or **Cash basis (a view of the same books)** (when the money moved). The profit and loss opens on this basis, and its footer and exports say so; you can switch it on the report. The other statements are always on the accrual basis. |
 
 The label at the top of the **Books** card tells you whether you can still change the first four:
