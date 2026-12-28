@@ -5216,6 +5216,19 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what entry does a deposit post",
    "what is total banked on a deposit"
   ],
+  "a-customer-or-supplier-with-something-open": [
+   "the customer on my deposit line has open invoices",
+   "deposit line says the customer has open invoices",
+   "receive against them on a bank deposit",
+   "record the customer's payment for an invoice from the deposit form",
+   "cash i am banking was a customer paying an invoice",
+   "the deposit line became a ticked payment",
+   "you owe the supplier open bills note on a deposit",
+   "supplier paid back their credit and i am banking it",
+   "record a refund against a supplier credit from the deposit",
+   "keep as other money on a deposit line",
+   "what does the note under a deposit line mean"
+  ],
   "a-deposit-in-another-currency": [
    "can i deposit into a dollar account",
    "deposit dollars into my usd bank account",
