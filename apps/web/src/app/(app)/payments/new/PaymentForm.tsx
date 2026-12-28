@@ -8,7 +8,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { ReceiveOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, spreadOverOwed } from "@/lib/payments";
+import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccountChoices, paymentCurrencies, spreadOverOwed } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { AllocationSummary } from "@/components/AllocationSummary";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
@@ -73,10 +73,11 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   // payment's credit was kept once already, and a draft saved ticked keeps its tick.
   const [keptUpTo, setKeptUpTo] = useState<string | null>(() => keptLeftOver(saved, Boolean(editing)));
   // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
-  // With any opened here by "+ Add new" (Banking's form in a dialog).
+  // With any opened here by "+ Add new" (Banking's form in a dialog). One in another currency is listed greyed, with why.
   const [addedBanks, setAddedBanks] = useState<ReceiveOptions["accounts"]>([]);
   const [addingBank, setAddingBank] = useState(false);
-  const accounts = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
+  const listing = paymentAccountChoices(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
+  const accounts = listing.usable;
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
   // An edit never falls back to the first account: the payment's own is in the list (the page puts it there), or one is chosen.
   const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
@@ -203,7 +204,7 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
               onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
               {!account && <option value="">Choose an account</option>}
               {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-              <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
+              <AccountOptions accounts={listing.listed} refused={listing.refused} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
             <AccountBalanceHint accounts={accounts} selectId="account_id" amount={amount} currency={currency} direction="in" />
           </div>
