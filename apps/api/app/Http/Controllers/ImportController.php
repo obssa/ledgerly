@@ -523,7 +523,7 @@ final class ImportController extends Controller
                 $dimensions[$d->kind][$k] = array_key_exists($k, $dimensions[$d->kind] ?? []) ? null : (string) $d->getKey();
             }
         }
-        $rates = DB::table('tax_rates')->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $company->getKey()))->where('kind', '<>', 'withholding')
+        $rates = DB::table('tax_rates')->where(\App\Domain\Ledger\LineTax::ofCompany($company))->where('kind', '<>', 'withholding')
             ->get(['id', 'code', 'rate', 'effective_from', 'effective_to']);
 
         $summary = [];

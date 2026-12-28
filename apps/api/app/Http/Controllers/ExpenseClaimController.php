@@ -49,7 +49,7 @@ final class ExpenseClaimController extends Controller
             'options' => [
                 'accounts' => $accounts,
                 'accounts_above' => \App\Domain\Ledger\Models\Account::above($accounts),
-                'tax_rates' => DB::table('tax_rates')->whereIn('kind', ['vat', 'tot'])->where('effective_from', '<=', $today)
+                'tax_rates' => DB::table('tax_rates')->where(\App\Domain\Ledger\LineTax::ofCompany($this->current->get()))->whereIn('kind', ['vat', 'tot'])->where('effective_from', '<=', $today)
                     ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))->orderBy('code')->get(['id', 'code', 'name', 'rate']),   // the rate: the form shows the tax in each receipt
                 // 163: mileage and daily allowance, each offered only once its rate is set (in the company's currency).
                 'kinds' => collect(ClaimRates::settingsOf($this->current->get()))->filter(fn (array $k) => $k['rate'] !== null)
@@ -109,7 +109,7 @@ final class ExpenseClaimController extends Controller
             // What it was for: an expense account of the company's own (row-level security), in use. Mileage and
             // allowance go to the account set with their rate.
             'lines.*.account_id' => ['nullable', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where(['type' => 'expense', 'is_active' => true]))],
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', \App\Http\Requests\SaveInvoiceRequest::rateOfCompany()->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
         ]);
         $data['currency'] ??= $this->current->get()->base_currency;

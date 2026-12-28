@@ -74,6 +74,27 @@ final class ProjectMilestoneTest extends TestCase
                 ->pluck('action')->unique()->sort()->values()->all());
     }
 
+    /** 176: the milestone's tax rate is one of its own company's, never another company's, and never a withholding code. */
+    public function test_a_milestone_is_billed_only_at_a_tax_rate_of_its_own_company(): void
+    {
+        $userA = $this->lastUser;
+        $b = $this->companyWithRecords('b@example.test', 'Bole Traders');
+        $this->actingAs($userA, 'sanctum');
+        $p = $this->c['project'];
+        $m = $this->c['milestone'];
+        $bill = fn (string $rate) => $this->postJson("/api/v1/projects/{$p}/milestones/{$m}/bill",
+            ['issue_date' => '2026-11-10', 'income_account_id' => $this->c['sales'], 'tax_rate_id' => $rate], $this->h);
+
+        $bill($b['tax_rate'])->assertUnprocessable()->assertJsonValidationErrors('tax_rate_id');
+        $withholding = $this->owner()->table('tax_rates')->where(['company_id' => $this->c['company'], 'kind' => 'withholding'])->value('id');
+        $this->assertNotNull($withholding);
+        $bill($withholding)->assertUnprocessable()->assertJsonValidationErrors('tax_rate_id');
+        $this->assertNull($this->owner()->table('project_milestones')->where('id', $m)->value('invoice_id'));
+
+        $invoice = $bill($this->c['tax_rate'])->assertCreated()->json('invoice.id');
+        $this->assertSame($this->c['tax_rate'], $this->owner()->table('document_lines')->where('document_id', $invoice)->value('tax_rate_id'));
+    }
+
     public function test_a_project_without_a_customer_or_contract_value_is_told_what_is_missing(): void
     {
         $p = $this->postJson('/api/v1/projects', ['code' => 'P-2', 'name' => 'In-house', 'status' => 'active', 'billing' => 'fixed_fee'], $this->h)->assertCreated()->json('id');

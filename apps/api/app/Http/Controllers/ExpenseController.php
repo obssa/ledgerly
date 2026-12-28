@@ -220,7 +220,7 @@ final class ExpenseController extends Controller
             'lines.*.unit_price' => ['required', 'decimal:0,2'],
             // As a bill's line (LineAccounts): kept in the company's currency (137), each refusal saying why.
             'lines.*.account_id' => ['required', 'uuid', \App\Domain\Purchases\LineAccounts::rule(\App\Domain\Purchases\LineAccounts::BILL, $base)],
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', \App\Http\Requests\SaveInvoiceRequest::rateOfCompany()->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             // Step 10: item details, as on a bill. A stock item's line goes to inventory and brings the goods in (DocumentStock).
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],

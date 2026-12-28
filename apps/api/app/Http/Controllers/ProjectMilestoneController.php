@@ -112,7 +112,8 @@ final class ProjectMilestoneController extends Controller
             'issue_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:issue_date'],
             'income_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'income')->where('is_active', true)],
-            'tax_rate_id' => ['nullable', 'uuid'],
+            // 176: the company's own rate or one of its country's, and never withholding (172), as on any sale.
+            'tax_rate_id' => ['nullable', 'uuid', \App\Http\Requests\SaveInvoiceRequest::rateOfCompany(), \App\Http\Requests\SaveInvoiceRequest::notWithholding()],
         ]);
         if ($p->customer_id === null) {
             throw ValidationException::withMessages(['project' => ["{$p->code} has no customer to bill: give it one first."]]);
