@@ -59,7 +59,8 @@ Everyone else sees **Ask an owner or admin** in the box, or "Books are closed un
 
 When **Receivables and payables agree with open items** needs attention, the check names what is behind it and how to
 clear it: a balance kept in a sub-account is moved onto the supplier's or customer's account with **Move to Accounts
-payable** (or **receivable**), and a journal line with no name is edited to name one. See
+payable** (or **receivable**), a journal line with no name is edited to name one, and a credit applied at another rate
+with no exchange difference gets one with **Post the difference**. See
 [Payables and receivables check](guide:reports/receivables-and-payables#payables-and-receivables-check).
 
 The checklist informs the close; it does not block it. A good month end also includes posting any accruals and

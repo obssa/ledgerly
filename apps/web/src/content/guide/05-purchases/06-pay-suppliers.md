@@ -142,6 +142,10 @@ before you save, for example "Exchange loss ETB 2,500.00: BILL-0042 was entered 
 rate, the amount in ETB and the gain or loss booked. **Confirm** on a scheduled payment, and a refund in another
 currency, fill in the rate the same way.
 
+A bill paid in parts clears to the cent. Each part comes off at the bill's rate, and the payment that pays it off takes
+exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The payment's
+page can show that cent where the form did not.
+
 ### Open in more than one currency
 
 A supplier can have bills open in more than one currency, for example one in ETB and two in USD. The form shows one

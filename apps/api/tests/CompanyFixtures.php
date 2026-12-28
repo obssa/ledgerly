@@ -314,6 +314,8 @@ trait CompanyFixtures
             'transfer' => $ids['transfer'] ?? '00000000-0000-4000-8000-000000000148',
             // 138: likewise no draft in the shared fixture; the isolation test saves one in each company.
             'transactionDraft' => $ids['transaction_draft'] ?? '00000000-0000-4000-8000-000000000138',
+            // 169: likewise no credit applied in the shared fixture; the isolation test applies one in each company.
+            'application' => $ids['credit_application'] ?? '00000000-0000-4000-8000-000000000169',
         ];
         $uri = preg_replace_callback('/\{(\w+)\??\}/', function ($m) use ($params, $route) {
             $this->assertArrayHasKey($m[1], $params, "Route {$route->uri()} has parameter {{$m[1]}}: add a fixture for it in Tests\\CompanyFixtures.");

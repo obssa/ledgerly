@@ -16,7 +16,8 @@ use InvalidArgumentException;
  *   Dr Bank / cash / wallet          what arrived, less the bank's fee          (payment rate)
  *   Dr Bank charges                   the fee the bank kept                      (payment rate)
  *   Dr Withholding receivable         tax the customer withheld, on certificate  (payment rate)
- *   Cr Accounts receivable            each invoice settled, at that invoice's own rate;
+ *   Cr Accounts receivable            each invoice settled, at that invoice's own rate (the part that leaves it with
+ *                                     nothing due: what the ledger still holds for it, given as base, SettledBase);
  *                                     anything not allocated stays as the customer's credit (payment rate)
  *   Dr/Cr Foreign exchange gain/loss  the difference, when the rate moved since the invoice
  *
@@ -25,7 +26,8 @@ use InvalidArgumentException;
 final class PaymentPostingBuilder
 {
     /**
-     * @param list<array{amount: Money, invoice_rate: string}> $allocations in the payment currency
+     * @param list<array{amount: Money, invoice_rate: string, base?: ?Money}> $allocations in the payment currency; base: what
+     *        the allocation takes off the receivable in the base currency, when not the amount at the invoice's rate (175)
      */
     public function received(
         string $companyId,
@@ -81,7 +83,7 @@ final class PaymentPostingBuilder
         }
 
         foreach ($allocations as $a) {
-            $draft->add(JournalLineDraft::credit($receivableAccountId, $base($a['amount'], $a['invoice_rate']), $a['amount'], $settledLabel, $customerId));
+            $draft->add(JournalLineDraft::credit($receivableAccountId, $a['base'] ?? $base($a['amount'], $a['invoice_rate']), $a['amount'], $settledLabel, $customerId));
         }
         $unallocated = $settles->minus($allocated);
         if (! $unallocated->isZero()) {

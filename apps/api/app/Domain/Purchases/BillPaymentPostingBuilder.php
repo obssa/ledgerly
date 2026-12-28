@@ -13,7 +13,8 @@ use InvalidArgumentException;
 /**
  * The journal entry for a payment made to a supplier (no database access; unit-tested).
  *
- *   Dr Accounts payable               each bill settled, at that bill's own rate;
+ *   Dr Accounts payable               each bill settled, at that bill's own rate (the part that leaves it with nothing
+ *                                     to pay: what the ledger still holds for it, given as base, SettledBase);
  *                                     anything not allocated is an advance to the supplier (payment rate)
  *   Cr Bank / cash / wallet           what left the account: the amount paid plus the bank's fee (payment rate)
  *   Dr Bank charges                   the fee the bank took                                        (payment rate)
@@ -25,7 +26,8 @@ use InvalidArgumentException;
 final class BillPaymentPostingBuilder
 {
     /**
-     * @param list<array{amount: Money, bill_rate: string}> $allocations in the payment currency
+     * @param list<array{amount: Money, bill_rate: string, base?: ?Money}> $allocations in the payment currency; base: what the
+     *        allocation takes off the payable in the base currency, when not the amount at the bill's rate (175)
      */
     public function paid(
         string $companyId,
@@ -65,7 +67,7 @@ final class BillPaymentPostingBuilder
         $draft = new JournalDraft($companyId, $date, $baseCurrency, $currency, $paymentRate, $memo ?? 'Payment made', 'payment', $paymentId);
 
         foreach ($allocations as $a) {
-            $draft->add(JournalLineDraft::debit($payableAccountId, $base($a['amount'], $a['bill_rate']), $a['amount'], $settledLabel, $supplierId));
+            $draft->add(JournalLineDraft::debit($payableAccountId, $a['base'] ?? $base($a['amount'], $a['bill_rate']), $a['amount'], $settledLabel, $supplierId));
         }
         $unallocated = $settles->minus($allocated);
         if (! $unallocated->isZero()) {

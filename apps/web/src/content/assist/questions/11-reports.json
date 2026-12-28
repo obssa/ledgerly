@@ -253,7 +253,20 @@
       "accounts receivable aging",
       "who has not paid me",
       "other ledger movement column",
-      "is a customer's overdue amount growing"
+      "is a customer's overdue amount growing",
+      "does the aged receivables report agree with the trial balance",
+      "ar ageing total is different from accounts receivable in the trial balance",
+      "ap ageing does not match accounts payable on the trial balance",
+      "what does no difference mean at the bottom of the ageing",
+      "trade receivables in the ledger line on the ageing report",
+      "why does the ageing say differs",
+      "aging report and trial balance show different receivables",
+      "customer list total does not match accounts receivable",
+      "unrealised exchange difference column on the ageing",
+      "revaluation shows on the aged receivables",
+      "one cent difference after a dollar invoice was paid in parts",
+      "rounding cent left on a foreign invoice paid in instalments",
+      "why did the last payment on a usd invoice book a one cent exchange gain"
     ],
     "ar-ageing-detail": [
       "list every unpaid invoice by how late it is",
@@ -317,7 +330,15 @@
       "reconcile accounts receivable to its open items",
       "move to accounts payable button",
       "does the check change anything in my books",
-      "subledger does not agree with the control account"
+      "subledger does not agree with the control account",
+      "post the difference button on the payables and receivables check",
+      "credit note applied at a different exchange rate left a difference",
+      "old usd credit applied with no exchange gain or loss",
+      "fix exchange difference on a credit applied before",
+      "supplier credit in dollars applied to a bill at another rate",
+      "credits applied with no exchange difference",
+      "who can post the missing exchange difference",
+      "what date is the exchange difference posted on"
     ],
     "the-same-balance-everywhere": [
       "customer balance differs between two pages",

@@ -92,6 +92,10 @@ Each invoice is cleared at the rate it was entered at, so a payment at another r
 form shows it before you save, for example "Exchange gain ETB 1,250.00: INV-0012 was entered at 131.25." The payment's
 page shows the rate, the amount in ETB and the gain or loss its entry booked.
 
+An invoice paid in parts clears to the cent. Each part comes off at the invoice's rate, and the payment that pays it
+off takes exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The
+payment's page can show that cent where the form did not.
+
 Editing a posted payment's amount works the ETB amount out again at its rate, unless you type the bank's.
 
 ### Overpayments and advances

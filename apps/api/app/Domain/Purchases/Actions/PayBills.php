@@ -12,6 +12,7 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Receivables\ApplyOpenItems;
+use App\Domain\Receivables\SettledBase;
 use App\Domain\Ledger\PayingAccounts;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
@@ -103,7 +104,7 @@ final class PayBills
      * @param array<string, mixed> $data as handle() takes it
      * @return array{contact: Contact, account: Account, currency: string, date: string, method: string, reference: ?string, moved: ?Money,
      *               amount: Money, rate: string, fee: Money, withholding: Money, cheque_number: ?string, withholding_certificate: ?string,
-     *               allocations: list<array{bill: Document, amount: Money, rate: string}>,
+     *               allocations: list<array{bill: Document, amount: Money, rate: string, base: Money}>,
      *               items: list<array{item: array<string, mixed>, amount: Money, rate: string}>}
      */
     public function compute(array $data): array
@@ -181,7 +182,7 @@ final class PayBills
             withholdingAccountId: Account::system('withholding_payable')->getKey(),
             fxAccountId: Account::system('fx_gain_loss')->getKey(),
             amount: $c['amount'], fee: $c['fee'], withholding: $c['withholding'], accountAmount: $c['moved'],
-            allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'bill_rate' => $a['rate']], [...$c['allocations'], ...$c['items']]),
+            allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'bill_rate' => $a['rate'], 'base' => $a['base'] ?? null], [...$c['allocations'], ...$c['items']]),
             memo: 'Payment to ' . $c['contact']->name . (empty($c['reference']) ? '' : " ({$c['reference']})"),
         );
     }
@@ -198,7 +199,7 @@ final class PayBills
         foreach ($c['allocations'] as $a) {
             DB::table('payment_allocations')->insert([
                 'id' => (string) Str::uuid7(), 'company_id' => $this->current->id(), 'payment_id' => $paymentId,
-                'document_id' => $a['bill']->getKey(), 'amount' => $a['amount']->toDecimalString(),
+                'document_id' => $a['bill']->getKey(), 'amount' => $a['amount']->toDecimalString(), 'base_amount' => $a['base']->toDecimalString(),   // 175
                 'applied_on' => ApplicationDates::latest($c['date'], $a['bill']->issue_date?->format('Y-m-d'), $appliedOn[(string) $a['bill']->getKey()] ?? null),   // 139
             ]);
         }
@@ -222,10 +223,12 @@ final class PayBills
 
     /**
      * The bills to settle, locked in a fixed order so two payments never deadlock, each checked to be this supplier's
-     * open bill in this currency, with no more allocated than is still to pay.
+     * open bill in this currency, with no more allocated than is still to pay. Each with what it takes off the payable in
+     * the company's currency (175): the part that leaves the bill with nothing to pay takes what the ledger still holds
+     * for it, any other the part at the bill's rate (SettledBase).
      *
      * @param list<array{bill_id: string, amount: string}> $requested
-     * @return list<array{bill: Document, amount: Money, rate: string}>
+     * @return list<array{bill: Document, amount: Money, rate: string, base: Money}>
      */
     private function allocations(array $requested, Contact $supplier, string $currency): array
     {
@@ -246,7 +249,8 @@ final class PayBills
             } elseif (Money::of($bill->amount_due, $currency)->minus($amount)->isNegative()) {
                 $errors["allocations.{$i}.amount"] = ["Only {$bill->amount_due} is still to pay on {$bill->number}."];
             } else {
-                $out[] = ['bill' => $bill, 'amount' => $amount, 'rate' => (string) $bill->fx_rate];
+                $out[] = ['bill' => $bill, 'amount' => $amount, 'rate' => (string) $bill->fx_rate,
+                    'base' => SettledBase::part($bill, $amount, (string) $this->current->get()->base_currency)];
             }
         }
         if ($errors !== []) {
