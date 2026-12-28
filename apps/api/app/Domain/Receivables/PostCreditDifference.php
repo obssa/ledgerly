@@ -72,11 +72,15 @@ final class PostCreditDifference
             $bounds = self::bounds($companyId);
             $on = self::postsOn((string) $row->applied_on, $bounds['closed_until'], $bounds['opening_until']);
             $amount = Money::of((string) $row->amount, (string) $credit->currency);
-            $fx = $this->apply->difference($credit, $target, $amount, $applicationId, $on, $userId)
+            // What each side moved, when the application keeps it (175; one applied before keeps none: the amount at its rate).
+            $base = (string) $company->base_currency;
+            $creditBase = $row->credit_base === null ? null : Money::of((string) $row->credit_base, $base);
+            $owedBase = $row->owed_base === null ? null : Money::of((string) $row->owed_base, $base);
+            $fx = $this->apply->difference($credit, $target, $amount, $applicationId, $on, $userId, $creditBase, $owedBase)
                 ?? throw ValidationException::withMessages(['id' => ["{$credit->number} and {$target->number} give the same amount in {$company->base_currency}: there is no difference to post."]]);
             DB::table('credit_applications')->where(['company_id' => $companyId, 'id' => $applicationId])->update(['fx_entry_id' => $fx->getKey()]);
 
-            $gap = ApplyCredit::gap((string) $company->base_currency, $amount, (string) $credit->fx_rate, (string) $target->fx_rate);
+            $gap = ApplyCredit::gap($base, $amount, (string) $credit->fx_rate, (string) $target->fx_rate, $creditBase, $owedBase);
             $gain = $credit->type === 'credit_note' ? ! $gap->isNegative() : $gap->isNegative();
             $size = ($gap->isNegative() ? $gap->negated() : $gap)->toDecimalString();
             $label = EntryNumbers::labelOf($companyId, (string) $fx->getKey(), (string) $fx->number);

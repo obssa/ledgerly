@@ -8231,7 +8231,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "aging report and trial balance show different receivables",
    "customer list total does not match accounts receivable",
    "unrealised exchange difference column on the ageing",
-   "revaluation shows on the aged receivables"
+   "revaluation shows on the aged receivables",
+   "one cent difference after a dollar invoice was paid in parts",
+   "rounding cent left on a foreign invoice paid in instalments",
+   "why did the last payment on a usd invoice book a one cent exchange gain"
   ],
   "ar-ageing-detail": [
    "list every unpaid invoice by how late it is",

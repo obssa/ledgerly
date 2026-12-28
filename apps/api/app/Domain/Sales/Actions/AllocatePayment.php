@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Receivables\ExchangeDifference;
+use App\Domain\Receivables\SettledBase;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -22,7 +23,9 @@ use Illuminate\Validation\ValidationException;
  * 016, 020).
  *
  * In a foreign currency the advance sits at the payment's rate and the document at its own, so one entry moves the
- * difference to foreign exchange gain or loss (source 'payment_allocation', reversed with the payment).
+ * difference to foreign exchange gain or loss (source 'payment_allocation', reversed with the payment). The allocation
+ * that leaves a document with nothing due takes off what the ledger still holds for it (175, SettledBase), so it clears
+ * to the cent; each allocation keeps what it took off.
  */
 final class AllocatePayment
 {
@@ -73,7 +76,7 @@ final class AllocatePayment
                 } elseif (Money::of((string) $doc->amount_due, $currency)->minus($amount)->isNegative()) {
                     $errors["allocations.{$i}.amount"] = ["Only {$doc->amount_due} is still due on {$doc->number}."];
                 } else {
-                    $rows[] = ['doc' => $doc, 'amount' => $amount];
+                    $rows[] = ['doc' => $doc, 'amount' => $amount, 'base' => SettledBase::part($doc, $amount, (string) $company->base_currency)];
                     $total = $total->plus($amount);
                 }
             }
@@ -87,7 +90,7 @@ final class AllocatePayment
             foreach ($rows as $row) {
                 DB::table('payment_allocations')->insert([
                     'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'payment_id' => $payment->getKey(),
-                    'document_id' => $row['doc']->getKey(), 'amount' => $row['amount']->toDecimalString(),
+                    'document_id' => $row['doc']->getKey(), 'amount' => $row['amount']->toDecimalString(), 'base_amount' => $row['base']->toDecimalString(),   // 175
                     // 139: applied on the day given (today), never before the payment's date or the document's.
                     'applied_on' => ApplicationDates::latest($date, $payment->payment_date?->format('Y-m-d'), $row['doc']->issue_date?->format('Y-m-d')),
                 ]);
@@ -107,13 +110,13 @@ final class AllocatePayment
      * allocation from the one rate to the other on the contact's account and books the gap (ExchangeDifference: nothing
      * in the base currency).
      *
-     * @param list<array{doc: Document, amount: Money}> $rows
+     * @param list<array{doc: Document, amount: Money, base: Money}> $rows
      */
     private function postExchangeDifference(Payment $payment, array $rows, string $userId, string $date): void
     {
         $in = $payment->direction === 'in';
         $this->difference->post($in ? 'receivable' : 'payable', (string) $payment->contact_id, $payment->currency,
-            array_map(fn (array $r) => ['amount' => $r['amount'], 'credit_rate' => (string) $payment->fx_rate, 'owed_rate' => (string) $r['doc']->fx_rate,
+            array_map(fn (array $r) => ['amount' => $r['amount'], 'credit_rate' => (string) $payment->fx_rate, 'owed_rate' => (string) $r['doc']->fx_rate, 'owed_base' => $r['base'],
                 'credit_label' => $in ? 'Customer credit used' : 'Advance used',
                 'owed_label' => $in ? "Invoice {$r['doc']->number} settled" : "Bill {$r['doc']->number} paid"], $rows),
             ApplicationDates::latest($date, $payment->payment_date?->format('Y-m-d')), (string) $payment->fx_rate, 'Exchange difference on applying a payment', 'payment_allocation', $payment->getKey(), $userId);

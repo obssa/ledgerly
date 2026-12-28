@@ -10,6 +10,7 @@ use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
+use App\Domain\Receivables\SettledBase;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Purchases\BillPaymentPostingBuilder;
@@ -28,6 +29,7 @@ use Illuminate\Validation\ValidationException;
  *   to a customer:   Dr receivable (the credit), Cr bank. From a credit note's credit left, or the unused part of a payment.
  *   from a supplier: Dr bank, Cr payable (the credit). From a supplier credit's credit left, or the unused part of an advance.
  * The credit leaves the books at the rate it was booked at (the credit's or the payment's); the gap is exchange gain or loss.
+ * A refund that leaves a credit with nothing left takes off what the ledger still holds for it (175, SettledBase).
  */
 final class RecordRefund
 {
@@ -88,7 +90,8 @@ final class RecordRefund
      * @param 'customer'|'supplier' $side
      * @param array<string, mixed> $data as handle() takes it
      * @return array{customer: bool, contact: Contact, account: Account, currency: string, date: string, method: string, reference: ?string,
-     *               moved: ?Money, amount: Money, rate: string, fee: Money, cheque_number: ?string, credit: ?Document, original: ?Payment, booked_rate: string}
+     *               moved: ?Money, amount: Money, rate: string, fee: Money, cheque_number: ?string, credit: ?Document, original: ?Payment, booked_rate: string,
+     *               credit_base: ?Money}  credit_base: what a refund of a credit takes off it in the company's currency (175)
      */
     public function compute(string $side, array $data, ?Payment $editing = null): array
     {
@@ -117,6 +120,7 @@ final class RecordRefund
             'method' => $data['method'], 'reference' => $data['reference'] ?? null, 'moved' => $moved, 'amount' => $amount, 'rate' => $rate, 'fee' => $fee,
             'cheque_number' => ($data['method'] ?? null) === 'cheque' ? ($data['cheque_number'] ?? null) : null,
             'credit' => $credit, 'original' => $original, 'booked_rate' => $bookedRate,
+            'credit_base' => $credit === null ? null : SettledBase::part($credit, $amount, (string) $company->base_currency),
         ];
     }
 
@@ -151,9 +155,9 @@ final class RecordRefund
 
         return $customer
             ? $this->out->paid(...$common, supplierId: $contact->getKey(), payableAccountId: Account::system('accounts_receivable')->getKey(),
-                allocations: [['amount' => $c['amount'], 'bill_rate' => $c['booked_rate']]], memo: "Refund to {$contact->name}", settledLabel: 'Credit refunded')
+                allocations: [['amount' => $c['amount'], 'bill_rate' => $c['booked_rate'], 'base' => $c['credit_base'] ?? null]], memo: "Refund to {$contact->name}", settledLabel: 'Credit refunded')
             : $this->in->received(...$common, customerId: $contact->getKey(), receivableAccountId: Account::system('accounts_payable')->getKey(),
-                allocations: [['amount' => $c['amount'], 'invoice_rate' => $c['booked_rate']]], memo: "Refund from {$contact->name}", settledLabel: 'Credit refunded');
+                allocations: [['amount' => $c['amount'], 'invoice_rate' => $c['booked_rate'], 'base' => $c['credit_base'] ?? null]], memo: "Refund from {$contact->name}", settledLabel: 'Credit refunded');
     }
 
     /** A refund of a credit takes the amount off the credit left (006), dated the later of the two dates (139). @param array<string, mixed> $c */
@@ -164,7 +168,7 @@ final class RecordRefund
         }
         DB::table('payment_allocations')->insert([
             'id' => (string) Str::uuid7(), 'company_id' => $this->current->id(), 'payment_id' => $refundId,
-            'document_id' => $c['credit']->getKey(), 'amount' => $c['amount']->toDecimalString(),
+            'document_id' => $c['credit']->getKey(), 'amount' => $c['amount']->toDecimalString(), 'base_amount' => $c['credit_base']?->toDecimalString(),   // 175
             'applied_on' => ApplicationDates::latest($c['date'], $c['credit']->issue_date?->format('Y-m-d')),   // 139
         ]);
     }

@@ -29,7 +29,9 @@ use Illuminate\Validation\ValidationException;
  * The ledger moves only where applying moved it: in another currency at another rate. An exchange difference posted
  * with the application is reversed through the PostingService on the un-apply date. A payment's allocation carries its
  * difference inside the payment's own entry (or in an entry shared with other allocations), so the opposite entry is
- * posted instead (ExchangeDifference), tagged to the payment so that reversing the payment later takes it too.
+ * posted instead (ExchangeDifference), tagged to the payment so that reversing the payment later takes it too. The
+ * document gets back exactly what the part took off it (175: what it kept; one made before, the part at its rate), so
+ * the cent the last part cleared comes back with it.
  *
  * Every id from the request is read within the company (CLAUDE.md rule 4).
  */
@@ -114,10 +116,12 @@ final class UnapplySettlement
         $currency = (string) $payment->currency;
         $amount = Money::of((string) $row->amount, $currency);
         $label = ApplyOpenItems::paymentLabel($payment->reference, $payment->payment_date->format('Y-m-d'));
-        // The payment's entry (or the entry posted when it was applied later) booked this amount at the document's rate:
-        // un-applied, it is the payment's own again, at the payment's rate.
+        // The payment's entry (or the entry posted when it was applied later) took this amount off the document, at the
+        // document's rate or as kept (175): un-applied, the document gets exactly that back and the amount is the payment's
+        // own again, at the payment's rate.
         $fx = $this->difference->post($in ? 'receivable' : 'payable', (string) $payment->contact_id, $currency, [[
             'amount' => $amount, 'credit_rate' => (string) $payment->fx_rate, 'owed_rate' => (string) $doc->fx_rate,
+            'owed_base' => $row->base_amount === null ? null : Money::of((string) $row->base_amount, (string) $this->current->get()->base_currency),
             'credit_label' => $in ? 'Customer credit, not applied again' : 'Advance, not applied again',
             'owed_label' => ($in ? 'Invoice' : 'Bill') . " {$doc->number} owes again",
         ]], $date, (string) $payment->fx_rate, 'Exchange difference on un-applying a payment', 'payment_allocation', (string) $payment->getKey(), $userId, undo: true);
