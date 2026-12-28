@@ -60,6 +60,8 @@ import { FileChip, isPicture } from "@/components/document/FileParts";
 import { FilePicker } from "@/components/document/FilePicker";
 import { ATTACH_ACCEPT, ATTACH_HINT, fileSize, firstRefusal, flagText, problemFlag, withAttachmentFlag } from "@/lib/attachFiles";
 import { uploadAttachment } from "@/lib/attachUpload";
+import { paymentAccountRefusal } from "@/lib/payments";
+import { treeLabel } from "@/lib/accountTree";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -260,6 +262,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const paidFromBefore = useRef("");
   const moneyAccounts = addedBanks.reduce(withBank, options.moneyAccounts ?? []);
   const paidFromList = moneyAccounts.filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency));
+  // Accounts in another currency are listed greyed, with why (27 Dec 2026): money moves between currencies with a transfer.
+  const heldIn = (a: { currency?: string | null }) => a.currency ?? options.baseCurrency;
+  const paidFromRefused = Object.fromEntries(moneyAccounts.filter((a) => !paidFromList.includes(a))
+    .map((a) => [a.id, paymentAccountRefusal(heldIn(a), currency, options.baseCurrency)]));
+  // An invoice's deposit is received into an account in the invoice's own currency.
+  const depositRefused = Object.fromEntries(moneyAccounts.filter((a) => heldIn(a) !== currency)
+    .map((a) => [a.id, `Kept in ${heldIn(a)}: the deposit on an invoice in ${currency} is received into an account in ${currency}.`]));
+  const inOther = (a: { code: string; name: string; currency?: string | null; depth: number }) => `${treeLabel(a)}${heldIn(a) !== currency ? ` (${heldIn(a)})` : ""}`;
   // Multicurrency: "1 USD = 155.25 ETB", filled with the company's rate for the date (the newest within a
   // week, as saving would take it) and changed if need be. A draft keeps the rate it was saved with.
   const foreign = currency !== options.baseCurrency;
@@ -984,7 +994,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     }}>
                     {paidFromList.length === 0 && <option value="">Choose an account</option>}
                     {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-                    <AccountOptions accounts={paidFromList} all={options.accountsAbove} />
+                    <AccountOptions accounts={moneyAccounts} refused={paidFromRefused} all={options.accountsAbove} label={inOther} />
                   </select>
                   <AccountBalanceHint accounts={paidFromList} selectId="paid_from_account_id" amount={toString(totals.total)} currency={currency} direction={kind === "expense" ? "out" : "in"} />
                 </div>
@@ -1464,7 +1474,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                       <label className="field-label" htmlFor="deposit_account_id">Deposit received into</label>
                       <select className={`field ${bad("deposit_account_id") ? "!border-bad" : ""}`} id="deposit_account_id" name="deposit_account_id" defaultValue={draft?.deposit_account_id ?? ""}>
                         <option value="">Choose an account</option>
-                        <AccountOptions accounts={moneyAccounts.filter((a) => (a.currency ?? options.baseCurrency) === currency)} all={options.accountsAbove} />
+                        <AccountOptions accounts={moneyAccounts} refused={depositRefused} all={options.accountsAbove} label={inOther} />
                       </select>
                     </div>
                   )}

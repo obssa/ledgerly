@@ -396,9 +396,9 @@ final class TaxReturns
     }
 
     /**
-     * The lines of manual journals in the period that carry a tax code (159), in the entries that stand (an edited
-     * journal and the entry that cancels it are left out; a reversal names the same rates, so a reversed journal comes
-     * to nothing). Amounts in the company's currency.
+     * The lines of manual journals and of bank deposits in the period that carry a tax code (159, 171), in the entries
+     * that stand (an edited journal and the entry that cancels it are left out; a reversal names the same rates, so a
+     * reversed journal comes to nothing). Amounts in the company's currency.
      */
     private function journalTaxLines(string $companyId, string $from, string $to): \Illuminate\Support\Collection
     {
@@ -415,10 +415,10 @@ final class TaxReturns
 
     /**
      * One side of a return with the journals that carry a tax code added to it: each journal as one more row of the
-     * documents (type journal), and its amounts in the rates. A line is a sale when it is on an income account or is a
-     * credit to an account that is neither an expense nor an asset (ManualJournal::taxAccount); its tax counts when it
-     * went to the return's account (VAT payable or turnover tax payable for sales, VAT receivable for purchases), not
-     * when it was kept in the cost.
+     * documents (type journal; a bank deposit's entry, type deposit, under the deposit's number), and its amounts in the
+     * rates. A line is a sale when it is on an income account or is a credit to an account that is neither an expense
+     * nor an asset (LineTax::taxAccount); its tax counts when it went to the return's account (VAT payable or turnover
+     * tax payable for sales, VAT receivable for purchases), not when it was kept in the cost.
      *
      * @param array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>} $side
      * @return array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>}
@@ -467,7 +467,11 @@ final class TaxReturns
                 $rates[$code] = $was;
             }
             $row = $e['row'];
-            $side['documents'][] = ['id' => $id, 'type' => 'journal', 'number' => $numbers[$id]['display_number'] ?? null, 'reference' => $row->reference,
+            // A bank deposit's other money (171) is the deposit's row, under its number, and opens the deposit.
+            $source = $numbers[$id]['source'] ?? null;
+            $deposit = ($source['type'] ?? null) === 'deposit' && $source['id'] !== null;
+            $side['documents'][] = ['id' => $deposit ? $source['id'] : $id, 'type' => $deposit ? 'deposit' : 'journal',
+                'number' => $deposit ? $source['number'] : ($numbers[$id]['display_number'] ?? null), 'reference' => $row->reference,
                 'date' => substr((string) $row->entry_date, 0, 10), 'due_date' => null, 'currency' => trim((string) $row->currency), 'exchange_rate' => (string) $row->fx_rate,
                 'contact' => $row->contact, 'tax_id' => $row->tax_id, 'taxable' => (string) $taxable->toScale(2), 'tax' => (string) $tax->toScale(2), 'by_rate' => $byRate];
             $side['entries'][] = $id;

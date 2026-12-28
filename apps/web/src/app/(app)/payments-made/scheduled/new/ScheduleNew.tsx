@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { openAmounts, otherCurrencies, paymentAccounts } from "@/lib/payments";
+import { openAmounts, otherCurrencies, paymentAccountChoices } from "@/lib/payments";
 import { ScheduleForm, type ScheduleBill } from "../ScheduleForm";
 
 /**
@@ -20,9 +20,11 @@ export function ScheduleNew({ supplier, choices, opening, bills, accounts, baseC
   demo?: boolean;
 }) {
   const [currency, setCurrency] = useState(opening);
+  // Those in another currency are listed greyed, with why.
+  const { listed, refused } = paymentAccountChoices(accounts, currency, baseCurrency);
   return (
     <ScheduleForm supplier={supplier} currency={currency} today={today} demo={demo}
-      bills={bills.filter((b) => b.currency === currency)} accounts={paymentAccounts(accounts, currency, baseCurrency)}
+      bills={bills.filter((b) => b.currency === currency)} accounts={listed} refused={refused}
       choices={choices} others={otherCurrencies(openAmounts(bills), currency, choices)} onCurrency={setCurrency} />
   );
 }

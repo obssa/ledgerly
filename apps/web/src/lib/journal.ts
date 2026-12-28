@@ -1,5 +1,5 @@
 import { ancestorsOf, type AccountLine, type NamedAccount } from "./accountTree";
-import { parse, parseRate, toString } from "./decimal";
+import { lineAmounts, parse, parseRate, toString } from "./decimal";
 import type { Application } from "./applications";
 
 /* Module 6, manual journals: the lines the form keeps, their totals, and what is sent. The API checks everything again. */
@@ -43,11 +43,16 @@ export function ratesOn(rates: JournalTaxRate[], date: string): JournalTaxRate[]
   return rates.filter((r) => r.kind !== "withholding" && r.effective_from <= date && (r.effective_to === null || r.effective_to > date));
 }
 
-/** A line's tax in hundredths: its amount at its rate, rounded half-up to the cent as the API rounds it. 0 without a rate. */
-export function lineTax(l: JournalLineInput, rates: JournalTaxRate[]): bigint {
+/**
+ * A line's tax in hundredths: its amount at its rate, rounded half-up to the cent as the API rounds it. 0 without a rate.
+ * `inclusive` (a bank deposit's amounts that include tax, 171): the amount holds its tax, split as a document's line is
+ * (lineAmounts), so the tax is what is left once the amount over (1 + rate) is taken off.
+ */
+export function lineTax(l: JournalLineInput, rates: JournalTaxRate[], inclusive = false): bigint {
   const rate = l.tax_rate_id ? rates.find((r) => r.id === l.tax_rate_id) : undefined;
   if (!rate) return 0n;
   const base = amount(l.debit) || amount(l.credit);
+  if (inclusive) return base - lineAmounts({ quantity: "1", unitPrice: toString(base), taxRate: rate.rate }, undefined, true).subtotal;
   const micro = base * parseRate(rate.rate);   // hundredths × millionths
   return (micro + 500_000n) / 1_000_000n;
 }

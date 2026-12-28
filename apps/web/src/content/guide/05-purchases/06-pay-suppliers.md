@@ -127,7 +127,9 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 
 ### Foreign-currency bills
 
-If the supplier bills you in another currency, choose it in **Currency**. The **Rate** is filled in for the payment's
+If the supplier bills you in another currency, choose it in **Currency**. **Paid from** offers the accounts in that
+currency and in your company's; one in a third currency is greyed, and pointing at it says why (money moves between
+currencies with a [transfer](guide:banking/transfers-and-cash-counts)). The **Rate** is filled in for the payment's
 date and says whose it is: your company's own rate of that day, otherwise the official rate with its source and day.
 It follows the date until you type your own.
 
@@ -314,6 +316,7 @@ the change.
 
 1. Go to **Purchases › Pay many bills**.
 2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
+   **Pay from** offers the accounts in your company's currency; one in another currency is greyed.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills

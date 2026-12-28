@@ -8,7 +8,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccountChoices, paymentCurrencies, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { AllocationSummary } from "@/components/AllocationSummary";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
@@ -75,10 +75,11 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   // edited payment's advance was kept once already, and a draft saved ticked keeps its tick.
   const [keptUpTo, setKeptUpTo] = useState<string | null>(() => keptLeftOver(saved, Boolean(editing)));
   // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
-  // With any opened here by "+ Add new" (Banking's form in a dialog).
+  // With any opened here by "+ Add new" (Banking's form in a dialog). One in another currency is listed greyed, with why.
   const [addedBanks, setAddedBanks] = useState<PayOptions["accounts"]>([]);
   const [addingBank, setAddingBank] = useState(false);
-  const usable = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
+  const listing = paymentAccountChoices(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
+  const usable = listing.usable;
   // The banks first, so the list starts at one, then the other accounts marked as able to pay bills (152).
   const accounts = [...usable.filter((a) => a.bank), ...usable.filter((a) => !a.bank)];
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
@@ -287,7 +288,8 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
               onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
               {!account && <option value="">Choose an account</option>}
               {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-              <PayingAccountOptions accounts={accounts} above={options.above} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
+              <PayingAccountOptions accounts={listing.listed} refused={listing.refused} above={options.above}
+                label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
             {!noBank && <AccountBalanceHint accounts={accounts} selectId="account_id" amount={amount} currency={currency} direction="out" />}
             {noBank && <p id="account_id-hint" className="mt-1.5 text-[13px] text-muted">No money leaves your bank: the bill is settled and the amount goes to {account.code} {account.name}.</p>}
