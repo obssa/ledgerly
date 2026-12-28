@@ -59,7 +59,12 @@ final class TaxReturnController extends Controller
         return response()->json([
             ...$this->returns->worksheet($this->current->get(), $kind, $from, $to),
             'filed' => $this->filedOver($kind, $from, $to),
-            'can' => ['file' => (bool) $this->current->membership()?->can('tax.file') && $to < $this->current->today()],
+            'can' => ['file' => (bool) $this->current->membership()?->can('tax.file') && $to < $this->current->today(),
+                // 172: clearing tax customers withheld, from a withholding worksheet, whatever the period.
+                'clear' => $kind === 'withholding' && (bool) $this->current->membership()?->can('tax.file')],
+            // 172: the accounts the clearing offers (the profit tax owed, an expense), for whoever may clear.
+            'clearing_accounts' => $kind === 'withholding' && (bool) $this->current->membership()?->can('tax.file')
+                ? TaxReturns::clearingAccounts($this->current->get()->base_currency) : null,
             // The assistant's look over the period before filing (step 8): only while it is offered to this person.
             'pre_check' => AssistantSetting::offered($this->current->membership(), $this->current->get())
                 ? ['findings' => $precheck->for($this->current->get(), $kind, $from, $to), 'adviser' => TaxPreCheck::adviserNote()] : null,
@@ -86,13 +91,35 @@ final class TaxReturnController extends Controller
         $this->authorizeCompany('tax.view');
         $r = $this->load($taxReturn);
         $entry = $r->settlement_entry_id ? DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'id' => $r->settlement_entry_id])->value('number') : null;
+        $canSettle = $r->settlement_entry_id === null && \Brick\Math\BigDecimal::of((string) $r->output_tax)->isPositive() && (bool) $this->current->membership()?->can('tax.file');
 
         return response()->json([
             ...$this->row($r), 'filed_by' => DB::table('users')->where('id', $r->filed_by)->value('name'),
             'figures' => json_decode((string) $r->figures, true, 512, JSON_THROW_ON_ERROR),
             'settlement' => $r->settlement_entry_id ? ['id' => $r->settlement_entry_id, 'number' => (int) $entry, 'date' => $r->settled_on] : null,
-            'can' => ['settle' => $r->settlement_entry_id === null && \Brick\Math\BigDecimal::of((string) $r->output_tax)->isPositive() && (bool) $this->current->membership()?->can('tax.file')],
+            'can' => ['settle' => $canSettle],
+            // 172: what settling today would pay, and what already counts (a withholding return pays only what is left).
+            'settle_preview' => $canSettle ? $this->preview($r, $this->current->today()) : null,
         ]);
+    }
+
+    /**
+     * 172: what settling the return on a date would pay, before it is saved. A withholding return: what is still owed
+     * on that day (TaxReturns::withholdingOwed) and the payments to the authority after the period that already count.
+     * VAT and turnover tax: what the return says is due.
+     */
+    public function settlePreview(Request $request, string $taxReturn): JsonResponse
+    {
+        $this->authorizeCompany('tax.file');
+        $r = $this->load($taxReturn);
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d', 'after:' . $r->period_end, 'before_or_equal:' . $this->current->today()],
+        ], ['date.after' => "A return is settled after its period ({$r->period_end})."]);
+        if ($r->settlement_entry_id !== null) {
+            throw ValidationException::withMessages(['date' => ["This return was settled on {$r->settled_on}."]]);
+        }
+
+        return response()->json($this->preview($r, $data['date']));
     }
 
     /** File a return: the figures are built from the ledger now and kept as they are. */
@@ -136,6 +163,51 @@ final class TaxReturnController extends Controller
         return $this->show($r->id);
     }
 
+    /**
+     * 172: clear tax customers withheld (withholding receivable): used against profit tax, to the account the profit
+     * tax is owed on, or written off to an expense. Up to what the account holds; one entry, audited.
+     */
+    public function clear(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('tax.file');
+        $data = $request->validate([
+            'how' => ['required', Rule::in(['use', 'write_off'])],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'amount' => ['required', 'decimal:0,2', 'gt:0'],
+            'account_id' => ['required', 'uuid'],
+            'note' => ['required', 'string', 'min:3', 'max:300'],
+        ], ['note.required' => 'Say why: the note is kept with the entry.', 'date.before_or_equal' => 'A clearing is dated today or before.']);
+        $base = $this->current->get()->base_currency;
+        // Through the company-scoped model (CLAUDE.md rule 4): another company's account is not found.
+        $account = \App\Domain\Ledger\Models\Account::query()->find($data['account_id']);
+        if ($account === null || ! TaxReturns::clearsTo($account, $data['how'], $base)) {
+            throw ValidationException::withMessages(['account_id' => [$data['how'] === 'use'
+                ? "Choose the account the profit tax is owed on (Income tax payable), kept in {$base}."
+                : "Choose an expense account kept in {$base}."]]);
+        }
+        $result = $this->returns->clearReceivable($this->current->get(), $data['how'], $data['date'], $data['amount'], $account, trim($data['note']), $request->user()->getKey());
+        $this->audit->record($this->current->id(), 'withholding_receivable_cleared', 'journal_entry', $result['entry']['id'], null,
+            ['how' => $data['how'], 'date' => $data['date'], 'amount' => $data['amount'], 'account' => "{$account->code} {$account->name}",
+                'entry' => $result['entry']['number'], 'balance_after' => $result['balance']], trim($data['note']), $request->user()->getKey());
+
+        return response()->json($result, 201);
+    }
+
+    /** 172: undo a clearing of tax customers withheld: reversed on the day given, with a reason, audited. */
+    public function undoClear(Request $request, \App\Domain\Ledger\Models\JournalEntry $entry): JsonResponse
+    {
+        $this->authorizeCompany('tax.file');
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'reason' => ['required', 'string', 'min:3', 'max:300'],
+        ]);
+        $reversal = $this->returns->undoClearing($entry, $data['date'], $request->user()->getKey());
+        $this->audit->record($this->current->id(), 'withholding_clearing_undone', 'journal_entry', $entry->getKey(), null,
+            ['date' => $data['date'], 'reversal_entry_id' => $reversal['id'], 'reversal' => $reversal['number']], trim($data['reason']), $request->user()->getKey());
+
+        return response()->json(['reversal' => $reversal]);
+    }
+
     /** @return array{0: string, 1: string, 2: string} kind, from, to (to defaults to the end of last month) */
     private function period(Request $request, bool $required): array
     {
@@ -175,6 +247,17 @@ final class TaxReturnController extends Controller
         return ['id' => $r->id, 'kind' => $r->kind, 'period_start' => $r->period_start, 'period_end' => $r->period_end, 'filed_on' => $r->filed_on,
             'reference' => $r->reference, 'output_tax' => (string) $r->output_tax, 'input_tax' => (string) $r->input_tax, 'net' => (string) $r->net,
             'due' => (string) $due, 'filed_by' => $r->filed_by, 'settled_on' => $r->settled_on];
+    }
+
+    /** @return array<string, mixed> */
+    private function preview(object $r, string $date): array
+    {
+        if ($r->kind === 'withholding') {
+            return $this->returns->withholdingOwed($this->current->id(), $r, $date);
+        }
+        $due = (string) $this->row($r)['due'];
+
+        return ['date' => $date, 'due' => $due, 'held_at_end' => null, 'paid_after' => '0.00', 'still_owed' => $due, 'paid' => $due, 'payments' => [], 'covered' => null];
     }
 
     /** The return, if it is this company's; another company's is not found. */

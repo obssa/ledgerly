@@ -29,3 +29,13 @@ export function numberStems(day: string, calendar: string, startMonth: number): 
 export function exampleNumber(prefix: string, stem: string, padding: number, n = 1): string {
   return `${prefix}${stem}${String(n).padStart(Math.min(Math.max(padding, 1), 8), "0")}`;
 }
+
+/**
+ * The number a new document of this kind is given (108): the next in its sequence, or "" where numbers are typed from
+ * a book. The form (InvoiceForm) and the page's title (FormValue) offer the same one.
+ */
+export function suggestedNumber(options: { manualNumbers: boolean; numbers?: { doc_type: string; mode: string; next_number: string }[] }, kind: string): string {
+  const numbering = options.numbers?.find((n) => n.doc_type === kind);
+  const manual = numbering ? numbering.mode === "manual" : options.manualNumbers;
+  return manual ? "" : numbering?.next_number ?? "";
+}

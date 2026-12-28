@@ -4,10 +4,11 @@ import { companyDate } from "@/lib/data";
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly, type TaxRate } from "@/lib/api";
+import { ApiError, ledgerly, type TaxRate, type TaxSettlePreview } from "@/lib/api";
 import { rateFromPercent } from "@/lib/tax";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { entryLabel } from "@/lib/journal";
+import { formatAmount } from "@/lib/format";
 import { getSession } from "@/lib/session";
 
 /* Server Functions behind the tax centre. The API checks who may file and settle returns (tax.file) and every rule. */
@@ -67,6 +68,52 @@ export async function settleTaxReturn(_: FormState | undefined, form: FormData):
     const done = await ledgerly.settleTaxReturn(text(form, "id") ?? "", { date: text(form, "date") ?? "", bank_account_id: text(form, "bank_account_id") ?? null }, ctx);
     refresh();
     return { notice: `Settled on ${await companyDate(done.settled_on)}${done.settlement ? ` (journal ${entryLabel(done.settlement)})` : ""}.` };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+/**
+ * 172: what settling the return on another day would pay, for the form before Save. Null when it cannot be told (a
+ * date outside what the API takes, the session gone): the form then keeps what it showed.
+ */
+export async function settlePreview(id: string, date: string): Promise<TaxSettlePreview | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return await ledgerly.taxSettlePreview(id, date, { token, companyId });
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
+/**
+ * 172: clear tax customers withheld (withholding receivable): used against profit tax, to the account it is owed on,
+ * or written off to an expense. One entry; the API checks the amount against what the account holds, and who may.
+ */
+export async function clearWithheld(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    const done = await ledgerly.clearWithholding({
+      how: text(form, "how") ?? "", date: text(form, "date") ?? "", amount: (text(form, "amount") ?? "").replace(/[,\s]/g, ""),
+      account_id: text(form, "account_id") ?? "", note: text(form, "note") ?? "",
+    }, ctx);
+    refresh();
+    return { notice: `Cleared (journal ${entryLabel(done.entry)}). Tax withheld by customers now holds ${formatAmount(done.balance)}.` };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+/** 172: undo a clearing of tax customers withheld: reversed on the day given, with a reason. */
+export async function undoClearing(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    const done = await ledgerly.undoWithholdingClearing(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "" }, ctx);
+    refresh();
+    return { notice: `Undone (journal ${entryLabel(done.reversal)}): the tax is back to claim.` };
   } catch (error) {
     return refusal(error);
   }

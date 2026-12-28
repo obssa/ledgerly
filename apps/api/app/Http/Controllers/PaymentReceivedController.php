@@ -11,6 +11,7 @@ use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Sales\Actions\AllocatePayment;
 use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReceivePayment;
@@ -36,6 +37,18 @@ final class PaymentReceivedController extends Controller
     use Concerns\FiltersByDate;
 
     public const METHODS = ['cash', 'bank_transfer', 'cheque', 'card', 'mobile_money', 'other'];
+
+    /**
+     * 172: what the country's rules say about tax a customer withholds from the company (the usual rate and the
+     * threshold), for the suggestion on Receive payment and on a cash sale. The amount is the customer's certificate's.
+     */
+    public function withholding(\App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('payments.receive');
+        $company = app(CurrentCompany::class)->get();
+
+        return response()->json($advice->received($company));
+    }
 
     public function index(Request $request): JsonResponse
     {
@@ -119,7 +132,8 @@ final class PaymentReceivedController extends Controller
 
         $data = $this->validated($request);
 
-        return response()->json($receive->handle($data, $request->user()->getKey()), 201);
+        // Money left unallocated becomes the customer's credit: kept only once confirmed (UnallocatedMoney).
+        return response()->json($receive->handle($data, $request->user()->getKey(), $this->acknowledged($request, [UnallocatedMoney::KIND])), 201);
     }
 
     /**
@@ -137,7 +151,7 @@ final class PaymentReceivedController extends Controller
         $data = $this->validated($request, editing: true);
 
         return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership(),
-            $this->acknowledged($request)));
+            $this->acknowledged($request, [UnallocatedMoney::KIND])));
     }
 
     /**

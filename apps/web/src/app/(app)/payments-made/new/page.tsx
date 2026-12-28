@@ -1,4 +1,5 @@
 import Link from "@/components/Link";
+import { EntryPage } from "@/components/entry/EntryPage";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getPayOptions, getTransactionDraft } from "@/lib/data";
 import { field } from "@/lib/transactionDrafts";
@@ -23,12 +24,12 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
   const draft = saved && field(saved.payload, "contact_id") === options.supplier?.id ? saved : null;
 
   return (
-    <>
+    <EntryPage>
       <PageTitle title={draft ? <>Pay bills <Pill>Draft</Pill></> : "Pay bills"}
         actions={<Link href={`/payments-made/scheduled/new${options.supplier ? `?supplier=${encodeURIComponent(options.supplier.id)}` : ""}`} className="btn">Schedule for a later day</Link>} />
-      <Card className="mb-4 max-w-[720px]" label="Supplier">
+      <Card className="mb-4" label="Supplier">
         <form className="flex flex-wrap items-end gap-2.5">
-          <div className="min-w-[240px] flex-1">
+          <div className="min-w-[240px] max-w-[36rem] flex-1">
             <label className="field-label" htmlFor="supplier">Supplier</label>
             <select className="field" id="supplier" name="supplier" defaultValue={options.supplier?.id ?? ""}>
               <option value="">Choose a supplier</option>
@@ -43,6 +44,6 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
       {/* Not keyed by what is owed: after a credit is applied the list is drawn again with what is left, and the form
           keeps everything typed in it (each amount by the id of its row). */}
       {options.supplier && <PayForm key={`${options.supplier.id}-${draft?.id ?? "new"}-${asked ?? ""}`} options={{ ...options, supplier: options.supplier }} draft={draft} askedCurrency={asked} />}
-    </>
+    </EntryPage>
   );
 }

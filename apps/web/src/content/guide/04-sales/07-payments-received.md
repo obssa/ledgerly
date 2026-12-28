@@ -22,8 +22,10 @@ credit. The payment also records the tax the customer withheld and any fee the b
 3. If the customer owes in more than one currency, choose the **Currency** of this payment.
 4. Fill in the payment (see the table below): at least **Amount received**, **Date**, **Payment method** and **Received into**.
 5. In **Invoices settled**, type in the **Settle** column how much goes to each invoice, or click **Settle oldest
-   first** to spread it from the oldest invoice.
-6. Check the totals under the table: **Settles**, **Allocated** and **Customer credit**.
+   first** to spread it from the oldest invoice. Until you type **Amount received**, it follows what you settle, less
+   the tax withheld.
+6. Check the summary under the table: **Received**, **Tax withheld**, **Allocated** and **Not allocated**. When they
+   differ, a note says what to do: see [When allocated and received differ](#when-allocated-and-received-differ).
 7. Click **Record payment**. The payment opens.
 
 ![The payment form for a customer, with the amount, withholding, account and the open invoices to settle](shot:sales-payment-new)
@@ -31,12 +33,12 @@ credit. The payment also records the tax the customer withheld and any fee the b
 | Field | What to enter |
 | --- | --- |
 | **Amount received (ETB)** | What the customer paid, in the payment's currency. Required. |
-| **Tax withheld by the customer** | The amount on the customer's withholding certificate, if they withheld tax. |
+| **Tax withheld by the customer** | The amount on the customer's withholding certificate, if they withheld tax. Once you enter what the payment settles, the hint shows the usual amount, for example "suggested 750.00". |
 | **Their certificate number** | Shown once you enter withholding. Keep the certificate: it backs your credit against profit tax. |
 | **Bank fee kept** | A fee the bank or wallet took off the amount. The account receives the amount less the fee. |
 | **Date** | The day the money arrived. |
 | **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Card** or **Other**. |
-| **Received into** | The bank, cash or mobile money account. Its balance shows under the list, and what it will be after this payment. |
+| **Received into** | The bank, cash or mobile money account, in the payment's currency or your company's. Its balance shows under the list, and what it will be after this payment. An account in another currency is greyed: point at it to see why. Money moves between currencies with a [transfer](guide:banking/transfers-and-cash-counts). |
 | **Cheque number (cheques only)** | The cheque's number. |
 | **Reference (transfer number)** | The bank or wallet transaction number, to find it later on the statement. |
 | **Rate** | For a payment in another currency. Filled in with the rate for the payment's date, and it says whose it is. Type your own to use it. |
@@ -50,9 +52,29 @@ an invoice of ETB 52,900.00 settled by a customer who withheld ETB 920.00 and tr
 See [Withholding](guide:tax/withholding) for how withholding receivable is used.
 
 > [!IMPORTANT]
-> If the customer has open invoices, fill in the **Settle** column, click **Settle oldest first**, or tick **Settle
-> nothing now: keep it all as the customer's credit**. Left empty, no invoice would be marked as paid, so Evenbooks
-> asks you first.
+> If the customer has open invoices, fill in the **Settle** column or click **Settle oldest first**. Left empty, no
+> invoice would be marked as paid, so **Record payment** stays off until you allocate the payment or tick **Keep … as
+> a credit**.
+
+### When allocated and received differ
+
+The summary under the invoices compares what the payment brings, **Received** plus **Tax withheld**, with what you
+allocated. While they differ, a note under it says why, the reason shows beside **Record payment**, and the button
+stays off.
+
+- **More allocated than received** (red): "ETB 500.00 more is allocated than was received. Lower an allocation or
+  raise the amount."
+- **More than an invoice owes** (red, on its row): "INV-0012 owes only 3,000.00."
+- **Less allocated than received** (amber): "ETB 2,000.00 is not allocated. Saved like this it becomes a credit for
+  Abebe Trading, and their balance shows 2,000.00 credit until it is used." Click **Settle oldest first**, or tick
+  **Keep ETB 2,000.00 as a credit** to keep it on purpose.
+
+The tick keeps the amount it names. Leave more over after ticking it and the tick clears, so you confirm the new
+amount. When the customer has no open invoice in the payment's currency, the same tick keeps the whole payment as
+their credit.
+
+Evenbooks checks again when you save. A payment that leaves money over without the tick is not recorded, and the form
+says how much is left and whose credit it would become.
 
 ### A payment in another currency
 
@@ -74,9 +96,11 @@ Editing a posted payment's amount works the ETB amount out again at its rate, un
 
 ### Overpayments and advances
 
-What you do not allocate stays as the **Customer credit**. A customer with no open invoice in that currency sees "No
-open invoices": the whole payment becomes their credit. Use it later on the payment's page (below), or pay it back with
-a refund.
+What you do not allocate, once you tick **Keep … as a credit**, stays as the customer's credit. A customer with no
+open invoice in that currency sees "No open invoices in ETB: the payment becomes the customer's credit." The customer
+list and the customer's page show a credit as **2,000.00 credit**, never as a minus, and it links to **Receive a
+payment**, where **Credits available** lists the payments and credit notes it comes from. Use it later on the
+payment's page (below), or pay it back with a refund.
 
 ### Open in more than one currency
 
@@ -193,13 +217,14 @@ across the page.
 ### Apply credit left on a payment
 
 1. Open the payment and click **Apply to an invoice**. The pop-up shows what is not applied yet.
-2. Choose the **Invoice** and check the **Amount**.
+2. Choose the **Invoice** and check the **Amount**. It starts at what is left, or at what the invoice owes when that
+   is less. More than either shows in red with the reason, and the button stays off.
 3. Click **Apply to the invoice**.
 
 ### Pay an overpayment back
 
 1. Open the payment and click **More**, then **Refund what is left**. In the pop-up, check the **Amount** (at most
-   what is left).
+   what is left: more shows in red, and **Record refund** stays off).
 2. Choose **Paid from**, **Payment method** and **Date**, and add a **Reference** or **Cheque number (cheques only)**.
 3. Click **Record refund**. See [Credit notes and refunds](guide:sales/credit-notes-and-refunds#refund-a-customer).
 
@@ -223,7 +248,8 @@ A recorded payment with a wrong date, account, method, reference, amount or invo
 3. Change the **Amount received**, **Tax withheld by the customer**, **Bank fee kept**, **Date**, **Payment method**,
    **Received into**, **Cheque number** or **Reference**.
 4. In **Invoices settled**, each invoice shows what it would owe without this payment. Change the **Settle** amounts,
-   or move the payment to another of the customer's invoices. What you do not allocate stays as the customer's credit.
+   or move the payment to another of the customer's invoices. What you do not allocate stays as the customer's credit:
+   the tick starts set for what the payment already left over, and leaving more over asks you to tick it again.
 5. Click **Save changes**.
 
 The payment and its entry keep their numbers and show the new figures. An edit is not a reversal: the payments list,

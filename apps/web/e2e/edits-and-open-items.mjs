@@ -25,6 +25,11 @@
 //   H. A line below zero (27 Dec 2026). An invoice with a line of −200.00: the line says what it takes off, the totals
 //      follow as it is typed, a total below zero is refused on the form with Save off, and the saved invoice shows the
 //      same subtotal and total as the form did.
+//   I. Allocated against received (27 Dec 2026). A payment for an invoice of its own: the amount follows what is
+//      settled until it is typed; more received than settled is amber and needs the tick (Keep … as a credit), which
+//      clears when more is left over; more settled than received, or than the invoice owes, is red; Record payment
+//      stays off until it is right, and the payment saved with the tick keeps the rest as the customer's credit. Run
+//      before C, whose closed books would refuse the payment.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -593,9 +598,10 @@ try {
     await landed();
     made.supplierPath = pathOf();
     const balance = await textOf($('section[aria-label="Balance"]').first());
-    check(balance.includes("We owe, less what is not applied"), `the supplier's balance is not headed "We owe, less what is not applied": "${balance.slice(0, 200)}"`);
+    // Paid ahead and used on no bill yet: the balance names it an advance, never a bare minus (27 Dec 2026).
+    check(balance.includes("Paid in advance: not used on a bill yet"), `the supplier's balance is not headed "Paid in advance: not used on a bill yet": "${balance.slice(0, 200)}"`);
     check(/We owe 0\.00 · Not applied [−-]?1,000\.00/.test(balance), `the supplier does not show "We owe 0.00 · Not applied 1,000.00": "${balance.slice(0, 200)}"`);
-    check(/[−-]\s?1,000\.00 ?ETB/.test(balance), `the supplier's net balance is not −1,000.00 ETB: "${balance.slice(0, 200)}"`);
+    check(/1,000\.00 ?ETB advance/.test(balance) && !/[−-]\s?1,000\.00/.test(balance), `the supplier's balance does not read "1,000.00 ETB advance", with no minus: "${balance.slice(0, 200)}"`);
     return `journal ${made.journal}, 1,000.00 not applied for ${OPEN_ITEM_SUPPLIER}`;
   });
 
@@ -832,6 +838,82 @@ try {
     await $("#amount").fill("1800");
     await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
     return `locked as at ${asAt}, bill ${bill} paid after it`;
+  });
+
+  // ----- I. Allocated against received -----
+
+  await step("I1", "a payment that settles less or more than it brings: the note and the tick first, Record off until it is right, the rest kept as a credit", async () => {
+    await postDocument("invoice", async () => {
+      await choose("#contact_id", CUSTOMER);
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
+      if ((await price.inputValue()).trim() === "") await price.fill("6500");
+      await $('input[aria-label="Quantity"]').first().fill("1");
+    });
+    const number = await textOf($("h1 span.num").first());
+    const owed = cents(await figure("Balance due"));
+    check(owed > 0, `the posted invoice owes ${await figure("Balance due")}`);
+    const plain = (c) => (c / 100).toFixed(2);
+    await page.getByRole("link", { name: "Receive payment", exact: true }).first().click();
+    await page.waitForURL(at("/payments/new"));
+    await landed();
+    await discardKept("The payment form");
+
+    const amount = $("#amount").first();
+    const settle = $(`input[aria-label="Settle ${number}"]`).first();
+    const record = page.getByRole("button", { name: "Record payment" }).first();
+    const summary = $("[data-allocation]").first();
+    const note = $("[data-allocation-note]").first();
+    const keep = $('input[name="keep_as_credit"]').first();
+    const blocked = async () => (await $("[data-save-blocked]").count()) ? textOf($("[data-save-blocked]").first()) : "";
+
+    // Settled in full and no amount typed: the amount follows, and the payment can be recorded.
+    await settle.fill(plain(owed));
+    await page.waitForTimeout(300);
+    check((await amount.inputValue()) === money(owed), `with ${money(owed)} settled and nothing typed, Amount received holds "${await amount.inputValue()}"`);
+    check((await summary.getAttribute("data-allocation")) === "even", `settled in full, the summary reads ${await summary.getAttribute("data-allocation")}`);
+    check(await record.isEnabled(), `settled in full, Record payment is off: ${await blocked()}`);
+
+    // 1,000.00 more received than settled: amber, the reason by the button, and Record off until it is ticked.
+    await amount.fill(plain(owed + 100_000));
+    await page.waitForTimeout(300);
+    check((await note.getAttribute("data-allocation-note")) === "under", "1,000.00 more received than settled shows no amber note");
+    const told = await textOf(note);
+    check(told.includes("1,000.00 is not allocated") && /becomes a credit for Addis Conference Centre/.test(told), `the amber note says: "${told}"`);
+    check(!(await record.isEnabled()), "with 1,000.00 not allocated and not ticked, Record payment is on");
+    check(/tick Keep as a credit/.test(await blocked()), `beside the button it says "${await blocked()}", not to allocate or tick`);
+    check(/Keep ETB 1,000\.00 as a credit/.test(told), `the tick does not name ETB 1,000.00: "${told}"`);
+    await keep.check();
+    check(await record.isEnabled(), `ticked, Record payment is still off: ${await blocked()}`);
+
+    // More left over than was ticked: the tick clears, so the new amount is confirmed again.
+    await amount.fill(plain(owed + 150_000));
+    await page.waitForTimeout(300);
+    check(!(await keep.isChecked()), "1,500.00 left over after 1,000.00 was ticked, the tick is still set");
+    check(!(await record.isEnabled()), "1,500.00 left over and not ticked, Record payment is on");
+
+    // Less received than settled: red, Record off.
+    await amount.fill(plain(owed - 10_000));
+    await page.waitForTimeout(300);
+    check((await note.getAttribute("data-allocation-note")) === "over", "100.00 more settled than received shows no red note");
+    check((await textOf(note)).includes("100.00 more is allocated than was received"), `the red note says: "${await textOf(note)}"`);
+    check(!(await record.isEnabled()), "with more settled than received, Record payment is on");
+
+    // More settled than the invoice owes: red on its row.
+    await amount.fill(plain(owed + 100_000));
+    await settle.fill(plain(owed + 1));
+    await page.waitForTimeout(300);
+    const row = `${number} owes only ${money(owed)}.`;
+    check((await mainText()).includes(row), `settling a cent more than ${number} owes does not say "${row}"`);
+    check(!(await record.isEnabled()), "with a row above what its invoice owes, Record payment is on");
+
+    // Right again, ticked, recorded: the rest is the customer's credit.
+    await settle.fill(plain(owed));
+    await page.waitForTimeout(300);
+    await keep.check();
+    await send(record, at(`/payments/${UUID}`));
+    check((await mainText()).includes("1,000.00"), "the recorded payment's page does not show the 1,000.00 kept as a credit");
+    return `invoice ${number} settled with ${money(owed)}, 1,000.00 kept as the customer's credit`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

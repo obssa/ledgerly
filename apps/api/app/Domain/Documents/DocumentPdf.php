@@ -289,8 +289,14 @@ final class DocumentPdf
         }
         // A cash sale was paid in full when it was made: its receipt says so, and how.
         if ($receipt && in_array($document->status, ['posted', 'part_paid', 'paid'], true)) {
+            // 172: the tax the customer withheld, with their certificate's number, and the rest paid.
+            $withheld = (string) ($document->withholding ?? '0');
+            if (bccomp($withheld, '0', 2) > 0) {
+                $totals .= '<tr><td>Tax withheld by you' . ($document->withholding_certificate ? ' (certificate ' . $e($document->withholding_certificate) . ')' : '') . '</td>'
+                    . '<td class="n">' . $e($document->currency) . ' ' . $money($withheld) . '</td></tr>';
+            }
             $totals .= '<tr><td>Paid' . ($document->payment_method ? ' by ' . $e(strtolower(self::METHODS[$document->payment_method] ?? (string) $document->payment_method)) : '') . '</td>'
-                . '<td class="n">' . $e($document->currency) . ' ' . $money($document->total) . '</td></tr>'
+                . '<td class="n">' . $e($document->currency) . ' ' . $money(bcsub((string) $document->total, bccomp($withheld, '0', 2) > 0 ? $withheld : '0', 2)) . '</td></tr>'
                 . '<tr><td><strong>Balance due</strong></td><td class="n"><strong>' . $e($document->currency) . ' 0.00</strong></td></tr>';
         }
         // 113: the deposit taken with it, above what is still due.

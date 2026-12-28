@@ -18,6 +18,7 @@ import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/Quick
 import type { TransactionDraftDetail } from "@/lib/api";
 import { field } from "@/lib/transactionDrafts";
 import { groupAmount } from "@/lib/amountFormat";
+import { applyProblem } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 
 const METHODS: Record<string, string> = {
@@ -54,6 +55,8 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   // The company's currency: every account offered here carries it (getMoneyAccounts).
   const base = accounts.find((a) => a.base)?.base ?? currency;
   const [amount, setAmount] = useState(groupAmount(kept("amount") ?? left));
+  // Never more than is left to give back: said while typing, and Record stays off (the API refuses it too).
+  const tooMuch = applyProblem(amount, left, null, "");
   const [paidOn, setPaidOn] = useState(kept("payment_date") ?? today);
   const rate = usePaymentRate({ base, currency, date: paidOn, amount, cross, keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
   const hosted = useInDialog();
@@ -89,7 +92,9 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {paymentId && <input type="hidden" name="payment_id" value={paymentId} />}
           <div>
             <label className="field-label" htmlFor="refund_amount">Amount</label>
-            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <input className={`field num ${state?.fields?.amount || tooMuch ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required
+              aria-invalid={Boolean(tooMuch) || undefined} aria-describedby={tooMuch ? "refund_amount-limit" : undefined} />
+            {tooMuch && <p id="refund_amount-limit" role="status" className="mt-1.5 text-[13px] font-semibold text-bad">{tooMuch}</p>}
           </div>
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
@@ -125,7 +130,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           <DialogFooter cancelDisabled={pending}>
             {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted refund being edited is saved or left as it is. */}
             {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending || Boolean(tooMuch)}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
           </DialogFooter>
         </ActionForm>
       )}

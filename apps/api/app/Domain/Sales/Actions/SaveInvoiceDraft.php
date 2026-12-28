@@ -113,6 +113,8 @@ final class SaveInvoiceDraft
             }
             $document->status = 'draft'; // a change while awaiting approval sends it back to draft
             $document->forceFill($calc['totals']);
+            // 172: an expense's or a cash sale's tax withheld, checked against the total and the supplier it is saved with.
+            $document->forceFill(\App\Domain\Tax\DocumentWithholding::fields($type, $data, $document, (string) $calc['totals']['total'], (string) $document->contact_id));
             $document->amount_due = $calc['totals']['total'];
             $document->save();
 
@@ -143,6 +145,8 @@ final class SaveInvoiceDraft
         return [
             'number' => $d->number, 'contact_id' => $d->contact_id, 'issue_date' => $date($d->issue_date), 'due_date' => $date($d->due_date),
             'currency' => $d->currency, 'total' => (string) $d->total, 'notes' => $d->notes,
+            ...(in_array($d->type, \App\Domain\Tax\DocumentWithholding::TYPES, true)
+                ? ['withholding' => (string) $d->withholding, 'withholding_certificate' => $d->withholding_certificate] : []),
             'lines' => $d->lines->sortBy('line_no')->map(fn ($l) => trim("{$l->description} × {$l->quantity} @ {$l->unit_price}"))->values()->all(),
         ];
     }
