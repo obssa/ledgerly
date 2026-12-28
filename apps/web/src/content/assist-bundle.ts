@@ -8310,7 +8310,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which statements can be downloaded",
    "statements pack only prints",
    "changes in equity to a spreadsheet",
-   "p&l in csv"
+   "p&l in csv",
+   "download the income statement"
   ]
  },
  "reports/receivables-and-payables": {
