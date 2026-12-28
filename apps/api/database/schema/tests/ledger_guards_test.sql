@@ -7000,6 +7000,231 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T211: a credit applied across two rates names its exchange difference (169). A dollar credit note at 135 applied to a
+-- dollar invoice at 130 is refused with no entry, with another company's, with one made for something else, or with one
+-- made for another application; with the entry made for it, it goes in and both amounts due move. At one rate, and in
+-- birr, there is nothing to name, and naming an entry is refused. One applied before 169 (the rule set aside here, as
+-- the owner) names its difference later, once, while it stands; nothing else of it changes, and the application role
+-- changes no other column. Another company does not reach it.
+-- T212: the reversal of an application that booked a difference names that entry's reversal (169); one that booked none
+-- names nothing. A company of its own, T211, owner f1. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency) VALUES
+  ('00000000-0000-0000-0000-0000002110c0', '00000000-0000-0000-0000-0000000000a0', 'Company T211', 'ET', 'ETB');
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000002110c0', '00000000-0000-0000-0000-0000000000f1', 'owner');
+INSERT INTO company_currencies (company_id, currency) VALUES ('00000000-0000-0000-0000-0000002110c0', 'USD');
+INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+  ('00000000-0000-0000-0000-0000002110a1', '00000000-0000-0000-0000-0000002110c0', 'T211-AR', 'Receivable T211', 'asset', 'receivable', 'accounts_receivable'),
+  ('00000000-0000-0000-0000-0000002110a2', '00000000-0000-0000-0000-0000002110c0', 'T211-S', 'Sales T211', 'income', NULL, NULL),
+  ('00000000-0000-0000-0000-0000002110a3', '00000000-0000-0000-0000-0000002110c0', 'T211-FX', 'Exchange differences T211', 'income', NULL, 'fx_gain_loss');
+INSERT INTO contacts (id, company_id, name, is_customer) VALUES
+  ('00000000-0000-0000-0000-0000002110d1', '00000000-0000-0000-0000-0000002110c0', 'Customer T211', true);
+-- An entry of company A, for test c.
+INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+  ('00000000-0000-0000-0000-0000002110ea', '00000000-0000-0000-0000-00000000000a', 92110, '2027-07-01', 'ETB', 'credit_application');
+INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000002110ea', 1, '00000000-0000-0000-0000-000000000a40', 1, 0, 1),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000002110ea', 2, '00000000-0000-0000-0000-000000000a22', 0, 1, -1);
+-- Its deferred checks run now, as the owner: under the web role, company A's lines are out of sight.
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002110c0', true) \gset ignore_
+DO $$
+DECLARE
+  co     constant uuid := '00000000-0000-0000-0000-0000002110c0';
+  f1     constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  ar     constant uuid := '00000000-0000-0000-0000-0000002110a1';
+  sales  constant uuid := '00000000-0000-0000-0000-0000002110a2';
+  fx     constant uuid := '00000000-0000-0000-0000-0000002110a3';
+  cust   constant uuid := '00000000-0000-0000-0000-0000002110d1';
+  inv    constant uuid := '00000000-0000-0000-0000-0000002110f1';   -- USD 100.00 at 130
+  cn     constant uuid := '00000000-0000-0000-0000-0000002110f2';   -- USD 40.00 at 135
+  cn_one constant uuid := '00000000-0000-0000-0000-0000002110f3';   -- USD 10.00 at 130, the invoice's rate
+  cn_old constant uuid := '00000000-0000-0000-0000-0000002110f4';   -- USD 20.00 at 140, applied before 169
+  inv_b  constant uuid := '00000000-0000-0000-0000-0000002110f5';   -- ETB 1,000.00
+  cn_b   constant uuid := '00000000-0000-0000-0000-0000002110f6';   -- ETB 100.00
+  app    constant uuid := '00000000-0000-0000-0000-000000211aa1';
+  app_b  constant uuid := '00000000-0000-0000-0000-000000211aa2';
+  app_1  constant uuid := '00000000-0000-0000-0000-000000211aa3';
+  old    constant uuid := '00000000-0000-0000-0000-000000211aa4';
+  e_fx   constant uuid := '00000000-0000-0000-0000-0000002110e1';   -- made for app: 10.00 at 135 off, at 130 on, 50.00 gain
+  e_pay  constant uuid := '00000000-0000-0000-0000-0000002110e2';   -- made for something else
+  e_old  constant uuid := '00000000-0000-0000-0000-0000002110e3';   -- made for old: 5.00 at 140 off, at 130 on
+  e_rv   constant uuid := '00000000-0000-0000-0000-0000002110e4';   -- the reversal of e_fx
+  e_rv2  constant uuid := '00000000-0000-0000-0000-0000002110e5';   -- a reversal of something else
+  n      int := 92111;
+  d      record;
+BEGIN
+  -- The documents, each posted with its entry.
+  FOR d IN SELECT * FROM (VALUES
+      (inv, 'invoice', 'INV-T211', 'USD', 130::numeric, 100::numeric, NULL::uuid),
+      (cn, 'credit_note', 'CN-T211', 'USD', 135, 40, inv),
+      (cn_one, 'credit_note', 'CN-T211-1', 'USD', 130, 10, inv),
+      (cn_old, 'credit_note', 'CN-T211-OLD', 'USD', 140, 20, inv),
+      (inv_b, 'invoice', 'INV-T211-B', 'ETB', 1, 1000, NULL),
+      (cn_b, 'credit_note', 'CN-T211-B', 'ETB', 1, 100, inv_b)) AS x(id, type, number, currency, rate, total, original) LOOP
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type)
+      VALUES (('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid, co, n, '2027-07-01', d.currency, d.rate, d.type);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (co, ('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid, 1, ar,
+       CASE WHEN d.type = 'invoice' THEN d.total * d.rate ELSE 0 END, CASE WHEN d.type = 'invoice' THEN 0 ELSE d.total * d.rate END,
+       CASE WHEN d.type = 'invoice' THEN d.total ELSE -d.total END, cust),
+      (co, ('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid, 2, sales,
+       CASE WHEN d.type = 'invoice' THEN 0 ELSE d.total * d.rate END, CASE WHEN d.type = 'invoice' THEN d.total * d.rate ELSE 0 END,
+       CASE WHEN d.type = 'invoice' THEN -d.total ELSE d.total END, NULL);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, fx_rate, total, amount_due, original_document_id)
+      VALUES (d.id, co, d.type, d.number, cust, '2027-07-01', d.currency, d.rate, d.total, d.total, d.original);
+    UPDATE documents SET status = 'posted', journal_entry_id = ('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid WHERE id = d.id;
+    n := n + 1;
+  END LOOP;
+  -- The exchange difference made for app, and an entry made for something else.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_fx, co, 92121, '2027-07-02', 'USD', 135, 'credit_application', app),
+    (e_pay, co, 92122, '2027-07-02', 'ETB', 1, 'payment', app);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_fx, 1, ar, 1350, 0, 10, cust), (co, e_fx, 2, ar, 0, 1300, -10, cust), (co, e_fx, 3, fx, 0, 50, 0, NULL),
+    (co, e_pay, 1, sales, 1, 0, 1, NULL), (co, e_pay, 2, fx, 0, 1, -1, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- a: in dollars at two rates, with no entry: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES (app, co, cn, inv, 10);
+    RAISE EXCEPTION 'FAIL T211a: a dollar credit at 135 was applied to an invoice at 130 with no exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: naming an entry made for something else, or for another application: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app, co, cn, inv, 10, e_pay);
+    RAISE EXCEPTION 'FAIL T211b: a credit application named a payment''s entry as its exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app_1, co, cn, inv, 10, e_fx);
+    RAISE EXCEPTION 'FAIL T211b: a credit application named the exchange difference made for another one';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: another company's entry: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id)
+      VALUES (app, co, cn, inv, 10, '00000000-0000-0000-0000-0000002110ea');
+    RAISE EXCEPTION 'FAIL T211c: a credit application named another company''s entry';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  -- d: with the entry made for it: in, and both amounts due move.
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app, co, cn, inv, 10, e_fx);
+  IF (SELECT amount_due FROM documents WHERE id = inv) <> 90 OR (SELECT amount_due FROM documents WHERE id = cn) <> 30 THEN
+    RAISE EXCEPTION 'FAIL T211d: applying the credit with its exchange difference did not move both amounts due';
+  END IF;
+  -- e: at the invoice's own rate there is nothing to name: in with none, refused with one.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app_1, co, cn_one, inv, 10, e_fx);
+    RAISE EXCEPTION 'FAIL T211e: a credit at the invoice''s own rate named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES (app_1, co, cn_one, inv, 10);
+  -- f: in birr there is nothing to name either.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app_b, co, cn_b, inv_b, 100, e_fx);
+    RAISE EXCEPTION 'FAIL T211f: a credit in birr named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES (app_b, co, cn_b, inv_b, 100);
+END $$;
+
+-- g: one applied before 169, here with the rule set aside as the owner, as it was then.
+RESET ROLE;
+ALTER TABLE credit_applications DISABLE TRIGGER credit_applications_fx;
+INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES
+  ('00000000-0000-0000-0000-000000211aa4', '00000000-0000-0000-0000-0000002110c0', '00000000-0000-0000-0000-0000002110f4', '00000000-0000-0000-0000-0000002110f1', 5);
+ALTER TABLE credit_applications ENABLE TRIGGER credit_applications_fx;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002110c0', true) \gset ignore_
+DO $$
+DECLARE
+  co     constant uuid := '00000000-0000-0000-0000-0000002110c0';
+  f1     constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  ar     constant uuid := '00000000-0000-0000-0000-0000002110a1';
+  sales  constant uuid := '00000000-0000-0000-0000-0000002110a2';
+  fx     constant uuid := '00000000-0000-0000-0000-0000002110a3';
+  cust   constant uuid := '00000000-0000-0000-0000-0000002110d1';
+  app    constant uuid := '00000000-0000-0000-0000-000000211aa1';
+  app_b  constant uuid := '00000000-0000-0000-0000-000000211aa2';
+  old    constant uuid := '00000000-0000-0000-0000-000000211aa4';
+  e_fx   constant uuid := '00000000-0000-0000-0000-0000002110e1';
+  e_pay  constant uuid := '00000000-0000-0000-0000-0000002110e2';
+  e_old  constant uuid := '00000000-0000-0000-0000-0000002110e3';
+  e_rv   constant uuid := '00000000-0000-0000-0000-0000002110e4';
+  e_rv2  constant uuid := '00000000-0000-0000-0000-0000002110e5';
+  n      int;
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_old, co, 92123, '2027-07-03', 'USD', 140, 'credit_application', old);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_old, 1, ar, 700, 0, 5, cust), (co, e_old, 2, ar, 0, 650, -5, cust), (co, e_old, 3, fx, 0, 50, 0, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- The wrong entry, then the right one; once named, it stays.
+  BEGIN
+    UPDATE credit_applications SET fx_entry_id = e_pay WHERE id = old;
+    RAISE EXCEPTION 'FAIL T211g: an application made before 169 named a payment''s entry as its exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE credit_applications SET fx_entry_id = e_old WHERE id = old;
+  IF (SELECT fx_entry_id FROM credit_applications WHERE id = old) IS DISTINCT FROM e_old THEN
+    RAISE EXCEPTION 'FAIL T211g: the application made before 169 did not name its exchange difference';
+  END IF;
+  BEGIN
+    UPDATE credit_applications SET fx_entry_id = e_fx WHERE id = old;
+    RAISE EXCEPTION 'FAIL T211g: a credit application named its exchange difference twice';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE credit_applications SET fx_entry_id = NULL WHERE id = app;
+    RAISE EXCEPTION 'FAIL T211g: a credit application let go of its exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- h: the application role changes nothing else of it.
+  BEGIN
+    UPDATE credit_applications SET amount = 1 WHERE id = old;
+    RAISE EXCEPTION 'FAIL T211h: the application role changed a credit application''s amount';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- i: another company does not reach it.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
+  UPDATE credit_applications SET fx_entry_id = NULL WHERE id = app;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL T211i: another company reached a credit application of T211'; END IF;
+  PERFORM set_config('app.company_id', co::text, true);
+  RAISE NOTICE 'PASS T211 a credit applied across two rates names the exchange difference made for it; at one rate or in birr it names none; one applied before names it later, once, and nothing else of it changes; another company does not reach it';
+
+  -- T212a: reversed with no reversal of its exchange difference, or with a reversal of something else: refused.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_rv, co, 92124, '2027-07-04', 'USD', 135, 'reversal', e_fx),
+    (e_rv2, co, 92125, '2027-07-04', 'ETB', 1, 'reversal', e_pay);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_rv, 1, ar, 0, 1350, -10, cust), (co, e_rv, 2, ar, 1300, 0, 10, cust), (co, e_rv, 3, fx, 50, 0, 0, NULL),
+    (co, e_rv2, 1, fx, 1, 0, 1, NULL), (co, e_rv2, 2, sales, 0, 1, -1, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  BEGIN
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (co, app, f1);
+    RAISE EXCEPTION 'FAIL T212a: a credit application was reversed and the exchange difference it booked left standing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by, fx_reversal_entry_id) VALUES (co, app, f1, e_rv2);
+    RAISE EXCEPTION 'FAIL T212a: a credit application was reversed with the reversal of another entry';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: with the reversal of its own: in, and both amounts due are back.
+  INSERT INTO credit_application_reversals (company_id, application_id, reversed_by, fx_reversal_entry_id) VALUES (co, app, f1, e_rv);
+  IF (SELECT amount_due FROM documents WHERE id = '00000000-0000-0000-0000-0000002110f2') <> 40 THEN
+    RAISE EXCEPTION 'FAIL T212b: reversing the application did not give the credit note its amount back';
+  END IF;
+  -- c: one that booked nothing names nothing.
+  BEGIN
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by, fx_reversal_entry_id) VALUES (co, app_b, f1, e_rv);
+    RAISE EXCEPTION 'FAIL T212c: the reversal of a birr credit application named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (co, app_b, f1);
+  RAISE NOTICE 'PASS T212 a credit application is reversed with the reversal of the exchange difference it booked, and one that booked none names none';
+END $$;
+ROLLBACK;
+
 -- T213: a deposit's rate (170). A deposit in the company's currency is at 1; one in another currency is at its entry's
 -- rate, its entry in its currency; the rate of a posted deposit never changes, for the owner role too. Company A as f1,
 -- a dollar bank account and a birr one. One transaction, rolled back.

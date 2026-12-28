@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Receivables;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -17,6 +18,9 @@ use Illuminate\Validation\ValidationException;
  * posted supplier credit to an open bill of the same supplier and currency (017, 022): one credit application, which
  * lowers both amounts due. The credit note's page, the supplier credit's page and "Credits available" on the pay
  * screens all come here. The database checks every rule again as the row is added.
+ *
+ * In another currency the credit and the document may stand at two rates: the application then books the exchange
+ * difference (169), as a payment applied later does, so the ledger and the open items keep agreeing.
  */
 final class ApplyCredit
 {
@@ -26,8 +30,37 @@ final class ApplyCredit
         'vendor_credit' => ['settles' => 'bill', 'key' => 'bill', 'who' => 'supplier', 'none' => 'This supplier credit has no credit left to apply.'],
     ];
 
-    public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit)
+    public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit, private readonly ExchangeDifference $exchange)
     {
+    }
+
+    /**
+     * The exchange difference of applying $amount of a credit (a credit note, a supplier credit) to a document (an
+     * invoice, a bill) of the same currency at another rate. Each sits on the control account at its own rate: the
+     * amount moves from the one to the other and the gap goes to exchange gain or loss (ExchangeDifference). Posted for
+     * the application $applicationId (source credit_application) on the day it is applied; null in the company's
+     * currency, or when both rates give the same amount, which is when 169 asks for none.
+     */
+    public function difference(Document $credit, Document $target, Money $amount, string $applicationId, string $on, ?string $userId): ?JournalEntry
+    {
+        $receivable = $credit->type === 'credit_note';
+
+        return $this->exchange->post($receivable ? 'receivable' : 'payable', (string) $credit->contact_id, (string) $credit->currency, [[
+            'amount' => $amount, 'credit_rate' => (string) $credit->fx_rate, 'owed_rate' => (string) $target->fx_rate,
+            'credit_label' => ($receivable ? 'Credit note ' : 'Supplier credit ') . "{$credit->number} applied",
+            'owed_label' => ($receivable ? 'Invoice ' : 'Bill ') . "{$target->number} settled",
+        ]], $on, (string) $credit->fx_rate, "Exchange difference on applying {$credit->number} to {$target->number}", 'credit_application', $applicationId, $userId);
+    }
+
+    /**
+     * What applying $amount moves on the control account, in the company's currency: its value at the credit's rate
+     * less its value at the document's. On a credit note more than zero is an exchange gain; on a supplier credit, a loss.
+     */
+    public static function gap(string $base, Money $amount, string $creditRate, string $owedRate): Money
+    {
+        $at = fn (string $rate): Money => $amount->convertTo($base, $rate)->roundToCurrency();
+
+        return $at($creditRate)->minus($at($owedRate));
     }
 
     /**
@@ -69,12 +102,15 @@ final class ApplyCredit
             $id = (string) Str::uuid7();
             // 139: applied on the day given (today), never before either document's date.
             $on = ApplicationDates::latest($date ?? $this->current->today(), $cn->issue_date?->format('Y-m-d'), $doc->issue_date?->format('Y-m-d'));
+            // 169: across two rates, the difference is posted first and the application names it.
+            $fx = $this->difference($cn, $doc, $money, $id, $on, $userId);
             DB::table('credit_applications')->insert([
                 'id' => $id, 'company_id' => $this->current->id(), 'credit_note_id' => $cn->getKey(),
                 'invoice_id' => $doc->getKey(), 'amount' => $money->toDecimalString(), 'created_by' => $userId, 'applied_on' => $on,
+                'fx_entry_id' => $fx?->getKey(),
             ]);
             $this->audit->record($this->current->id(), 'credit_applied', $cn->type, $cn->getKey(), null,
-                [$kind['key'] => $doc->number, 'amount' => $money->toDecimalString()], userId: $userId);
+                [$kind['key'] => $doc->number, 'amount' => $money->toDecimalString(), ...($fx === null ? [] : ['exchange_difference_entry' => $fx->number])], userId: $userId);
 
             return ['id' => $id, 'credit' => $cn->fresh(), 'target' => $doc->fresh(), 'amount' => $money->toDecimalString(), 'applied_on' => $on];
         });

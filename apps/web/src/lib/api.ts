@@ -1970,15 +1970,18 @@ export interface ArAgeing {
   as_of: string;
   /** The company's currency, which every amount is in. */
   currency?: string;
+  /** 169: the control account in the trial balance at the date, every line counted; null filtered by class or location. */
+  ledger?: string | null;
   /** The ageing periods (days per period, how many) and their keys in order: current, days_1_30, … over_90. */
   interval?: number;
   periods?: number;
   buckets?: string[];
   /**
-   * Per party: each period, `not_applied` (credits not applied: negative), `other` (what else the ledger holds for the
-   * party), `credits` (the two together, kept for older readers) and `total` (the ledger balance).
+   * Per party: each period, `not_applied` (credits not applied: negative), `unrealised` (a revaluation on the date, 169),
+   * `other` (what else the ledger holds for the party), `credits` (the three together, kept for older readers) and
+   * `total` (the ledger balance).
    */
-  rows: ({ contact_id: string; name: string; not_applied?: string; other?: string; credits: string; total: string } & Record<string, string>)[];
+  rows: ({ contact_id: string; name: string; not_applied?: string; unrealised?: string; other?: string; credits: string; total: string } & Record<string, string>)[];
   totals: Record<string, string>;
   /** The detail: every open invoice (or bill) at the date, oldest due first; `amount` is what was still due in the company's currency. */
   documents?: { id: string; contact_id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null;
@@ -2002,15 +2005,32 @@ export type AgeingCredit = { id: string; contact_id: string; type: "credit_note"
 export interface PayablesReceivablesCheck {
   as_of: string;
   currency: string;
-  /** How many things to look at: parties that differ, accounts with lines with no party, sub-accounts with a balance. */
+  /** How many things to look at: parties that differ, accounts with lines with no party, sub-accounts with a balance, credits with no exchange difference. */
   problems: number;
+  /** 169: whether this person may post a missing exchange difference (accounting.revalue). */
+  can?: { post_difference: boolean };
   accounts: {
-    side: "receivable" | "payable"; account_id: string; code: string; name: string; ledger: string; open_items: string; difference: string;
-    contacts: { contact_id: string; name: string; ledger: string; open_items: string; difference: string }[];
+    side: "receivable" | "payable"; account_id: string; code: string; name: string; ledger: string; open_items: string;
+    /** A revaluation on the date: in the ledger, in no open item, so not a difference (169). */
+    unrealised?: string;
+    difference: string;
+    contacts: { contact_id: string; name: string; ledger: string; open_items: string; unrealised?: string; difference: string }[];
+    /** 169: credits applied across two rates before the exchange difference was booked with them. */
+    credits_without_difference?: CreditWithoutDifference[];
     no_contact: { count: number; total: string; lines: { date: string; entry_id: string; journal_no: string; source_type: string; memo: string | null; debit: string; credit: string }[] };
     sub_accounts: { account_id: string; code: string; name: string; balance: string }[];
   }[];
 }
+
+/**
+ * A credit note or supplier credit applied to an invoice or bill at another rate with no exchange difference booked
+ * (before 169). `effect` is what posting it moves on the account (natural sign); `size` the gain or loss.
+ */
+export type CreditWithoutDifference = { id: string; contact_id: string; name: string; credit_id: string; credit_number: string; target_id: string; target_number: string;
+  currency: string; amount: string; credit_rate: string; owed_rate: string; applied_on: string; posts_on: string; effect: string; exchange: "gain" | "loss"; size: string };
+
+/** 169: a customer or supplier list against the control account at today (null when searched). */
+export type ListAgreement = { as_of: string; ledger: string; balances: string; difference: string };
 
 /** GET /customers/{id}/statement: the receivable account's lines for the customer, with a running balance. */
 /** A statement line: the ledger line with its transaction (type, number, due date, open balance, foreign amount, who made it). */
@@ -2944,7 +2964,7 @@ export const ledgerly = {
   // 166: a how-to question the guide had no good answer for, with the page it was asked on.
   assistQuestion: (body: { question: string; page: string | null }, ctx: RequestOptions) => api<{ kept: boolean }>("assist/questions", { ...ctx, method: "POST", body }),
   customers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
-    api<{ data: Customer[]; can: { create: boolean; edit: boolean } }>("customers", { ...ctx, query: q }),
+    api<{ data: Customer[]; can: { create: boolean; edit: boolean }; agreement?: ListAgreement | null }>("customers", { ...ctx, query: q }),
   customer: (id: string, ctx: RequestOptions) => api<Customer>(`customers/${encodeURIComponent(id)}`, ctx),
   createCustomer: (body: Record<string, unknown>, ctx: RequestOptions) => api<Customer>("customers", { ...ctx, method: "POST", body }),
   updateCustomer: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
@@ -3046,7 +3066,7 @@ export const ledgerly = {
   customerStatement: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) =>
     api<CustomerStatement>(`customers/${encodeURIComponent(id)}/statement`, { ...ctx, query: q }),
   suppliers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
-    api<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean } }>("suppliers", { ...ctx, query: q }),
+    api<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean }; agreement?: ListAgreement | null }>("suppliers", { ...ctx, query: q }),
   supplier: (id: string, ctx: RequestOptions) => api<Supplier>(`suppliers/${encodeURIComponent(id)}`, ctx),
   createSupplier: (body: Record<string, unknown>, ctx: RequestOptions) => api<Supplier>("suppliers", { ...ctx, method: "POST", body }),
   updateSupplier: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
@@ -3406,6 +3426,10 @@ export const ledgerly = {
   closeChecklist: (periodEnd: string | undefined, ctx: RequestOptions) => api<CloseChecklist>("close-checklist", { ...ctx, query: { period_end: periodEnd } }),
   payablesReceivablesCheck: (asOf: string | undefined, ctx: RequestOptions) =>
     api<PayablesReceivablesCheck>("reports/payables-receivables-check", { ...ctx, query: { as_of: asOf } }),
+  /** 169: the exchange difference of a credit applied before it was booked with it (accounting.revalue). */
+  postCreditDifference: (applicationId: string, ctx: RequestOptions) =>
+    api<{ application_id: string; entry: { id: string; number: string }; date: string; exchange: "gain" | "loss"; amount: string; currency: string }>(
+      `credit-applications/${encodeURIComponent(applicationId)}/exchange-difference`, { ...ctx, method: "POST", body: {} }),
   generalLedger: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<GeneralLedger>("reports/general-ledger", { ...ctx, query: q }),
   journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
   trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
