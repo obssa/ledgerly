@@ -159,7 +159,7 @@ final class ControlCheck
             ->where('c.type', $side === 'receivable' ? 'credit_note' : 'vendor_credit')
             ->where('c.currency', '<>', $base)->whereColumn('c.fx_rate', '<>', 'd.fx_rate')->where('ca.applied_on', '<=', $asOf)
             ->orderBy('ca.applied_on')->orderBy('ca.id')
-            ->get(['ca.id', 'ca.amount', 'ca.applied_on', 'c.id as credit_id', 'c.number as credit_number', 'c.currency', 'c.fx_rate as credit_rate',
+            ->get(['ca.id', 'ca.amount', 'ca.applied_on', 'ca.credit_base', 'ca.owed_base', 'c.id as credit_id', 'c.number as credit_number', 'c.currency', 'c.fx_rate as credit_rate',
                 'c.contact_id', 'p.name', 'd.id as target_id', 'd.number as target_number', 'd.fx_rate as owed_rate']);
         if ($rows->isEmpty()) {
             return [];
@@ -167,7 +167,9 @@ final class ControlCheck
         $bounds = PostCreditDifference::bounds($companyId);
         $out = [];
         foreach ($rows as $r) {
-            $gap = ApplyCredit::gap($base, Money::of((string) $r->amount, (string) $r->currency), (string) $r->credit_rate, (string) $r->owed_rate);
+            // What each side moved, when the application keeps it (175): two rates can still move one amount.
+            $gap = ApplyCredit::gap($base, Money::of((string) $r->amount, (string) $r->currency), (string) $r->credit_rate, (string) $r->owed_rate,
+                $r->credit_base === null ? null : Money::of((string) $r->credit_base, $base), $r->owed_base === null ? null : Money::of((string) $r->owed_base, $base));
             if ($gap->isZero()) {
                 continue;   // two rates, one amount in the company's currency: nothing to book
             }

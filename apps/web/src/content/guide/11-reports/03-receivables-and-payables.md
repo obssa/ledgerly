@@ -47,7 +47,11 @@ When it says **Differs**, or when part of the total is other ledger movement, cl
 in the line: it names the customer and the lines behind it. A line on the account with no customer is the usual cause.
 The line is not shown when the report is filtered by class or location, or narrowed to one customer or column.
 
-Amounts in another currency are shown in birr, each invoice at its own rate.
+Amounts in another currency are shown in birr, each invoice at its own rate. An invoice paid in parts clears to the
+cent: each part comes off at the invoice's rate, and the part that pays it off takes exactly what is left of it in
+birr, so any cent of rounding goes to exchange gains and losses with that last part. The open balance in birr of a
+partly paid invoice is what is still on Accounts receivable for it, so the report and the trial balance agree to the
+cent.
 
 ### Change the ageing periods
 
@@ -129,7 +133,8 @@ one by one.
 
 **Not applied** is the payments made in advance and supplier credits not yet applied to a bill, and the last column
 reads **We owe**. The line at the foot sets the total against Accounts payable in the trial balance: "Trade payables in
-the ledger … This report … No difference."
+the ledger … This report … No difference." A bill in another currency paid in parts clears to the cent the same way:
+the last part books any cent of rounding to exchange gains and losses.
 
 ![The AP ageing detail, every open bill grouped by how late it is](shot:reports-ap-ageing-detail)
 
@@ -168,6 +173,11 @@ differ the report lists:
 - credits applied with no exchange difference (below);
 - lines on the account with no customer or supplier, such as a journal entry. Click the journal number to open it;
 - sub-accounts under the account that hold a balance.
+
+An invoice or bill in another currency paid in parts is not a difference: the part that pays it off clears what is
+left of it to the cent and books the rounding to exchange gains and losses. One paid off in parts before this was done
+may have left a cent on its customer's or supplier's balance, and the check lists that name. Past payments are not
+changed.
 
 ### Credits applied with no exchange difference
 
