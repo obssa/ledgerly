@@ -89,6 +89,26 @@ final class TaxReturnTest extends TestCase
         $this->assertSame((string) BigDecimal::of($s->json('output_tax'))->plus(10)->toScale(2), $after->json('output_tax'));
     }
 
+    public function test_a_bank_deposit_with_vat_on_its_other_money_is_on_the_worksheet_as_the_deposit(): void
+    {
+        $s = $this->sheet();
+        $vat15 = $this->owner()->table('tax_rates')->where(['company_id' => $this->c['company'], 'code' => 'VAT15'])->value('id');
+        // 171: takings of ETB 1,150.00 including VAT 15%, banked with no invoice behind them: 1,000.00 and 150.00 of VAT.
+        $deposit = $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-14', 'bank_account_id' => $this->c['bank'], 'amounts_are' => 'inclusive',
+            'lines' => [['account_id' => $this->c['sales'], 'amount' => '1150', 'description' => 'Market takings', 'tax_rate_id' => $vat15]]], $this->h)
+            ->assertCreated()->json();
+        $after = $this->sheet();
+        $row = collect($after->json('sales.documents'))->firstWhere('type', 'deposit');
+        $this->assertSame([$deposit['id'], 'DEP-' . $deposit['number'], '2026-11-14', '1000.00', '150.00'], [$row['id'], $row['number'], $row['date'], $row['taxable'], $row['tax']]);
+        // VAT payable moved by 150.00, and the deposit explains all of it.
+        $this->assertSame((string) BigDecimal::of($s->json('output_tax'))->plus(150)->toScale(2), $after->json('output_tax'));
+        $this->assertSame($after->json('sales.tax'), $after->json('output_tax'));
+        $this->assertSame('0.00', $after->json('other.output'));
+        $was = collect($s->json('sales.rates'))->firstWhere('code', 'VAT15');
+        $now = collect($after->json('sales.rates'))->firstWhere('code', 'VAT15');
+        $this->assertSame([(string) BigDecimal::of($was['taxable'])->plus(1000)->toScale(2), (string) BigDecimal::of($was['tax'])->plus(150)->toScale(2)], [$now['taxable'], $now['tax']]);
+    }
+
     public function test_a_filed_return_locks_its_period_for_vat_and_is_settled_once(): void
     {
         $this->postJson('/api/v1/tax-returns', ['kind' => 'vat', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'filed_on' => '2026-11-17'], $this->h)

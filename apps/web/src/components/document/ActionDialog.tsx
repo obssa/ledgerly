@@ -26,7 +26,8 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
   title: ReactNode;
   /** One line under the title. */
   intro?: ReactNode;
-  /** A wider pop-up, for a form with several columns. */
+  /** For a form with lines or several columns (receive goods, a delivery, landed cost): nearly the whole window, so
+   *  every column shows without scrolling sideways (28 Dec 2026). A short question stays a small pop-up. */
   wide?: boolean;
   /** Open as the page loads: something was left unfinished in it (a refund saved as a draft). */
   startOpen?: boolean;
@@ -89,7 +90,7 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
         const link = (e.target as Element).closest?.("a[href]");
         if (link && link.getAttribute("target") !== "_blank") dialog.current?.close();
       }}
-      className={`m-auto max-h-[calc(100dvh-32px)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-[0_24px_64px_rgba(12,36,32,0.28)] backdrop:bg-[#0c2420]/40 backdrop:backdrop-blur-[2px] print:hidden ${wide ? "w-[min(720px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]"}`}>
+      className={`m-auto max-h-[calc(100dvh-32px)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-[0_24px_64px_rgba(12,36,32,0.28)] backdrop:bg-[#0c2420]/40 backdrop:backdrop-blur-[2px] print:hidden ${wide ? "w-[min(1600px,calc(100vw-48px))]" : "w-[min(540px,calc(100vw-32px))]"}`}>
       <div className="flex max-h-[calc(100dvh-32px)] flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
           <div className="min-w-0">
@@ -132,6 +133,26 @@ export function CloseDialog({ children = "Cancel", disabled = false }: { childre
   const hosting = useContext(DialogContext);
   if (!hosting) return null;
   return <button type="button" className="btn" disabled={disabled} onClick={hosting.close}>{children}</button>;
+}
+
+/**
+ * The buttons of a form in a pop-up, pinned to the foot of the pop-up while its body scrolls, so they are always in
+ * view (25 Dec 2026): Cancel on the left, the form's own buttons on the right with the main one last, as on an entry
+ * page's save bar. Outside a pop-up (the same form in a card) it is a plain row of the form's buttons.
+ */
+export function DialogFooter({ children, cancelDisabled = false, cancel = "Cancel" }: {
+  children: ReactNode;
+  cancelDisabled?: boolean;
+  cancel?: ReactNode;
+}) {
+  const hosted = useInDialog();
+  if (!hosted) return <div className="flex flex-wrap gap-2">{children}</div>;
+  return (
+    <div data-dialog-footer="" className="sticky bottom-0 z-10 -mx-5 -mb-4 mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-5 py-3">
+      <CloseDialog disabled={cancelDisabled}>{cancel}</CloseDialog>
+      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
 }
 
 /**

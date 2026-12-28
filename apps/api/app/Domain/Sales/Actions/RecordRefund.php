@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Actions;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
+use App\Domain\Receivables\SettledBase;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Purchases\BillPaymentPostingBuilder;
@@ -28,6 +30,7 @@ use Illuminate\Validation\ValidationException;
  *   to a customer:   Dr receivable (the credit), Cr bank. From a credit note's credit left, or the unused part of a payment.
  *   from a supplier: Dr bank, Cr payable (the credit). From a supplier credit's credit left, or the unused part of an advance.
  * The credit leaves the books at the rate it was booked at (the credit's or the payment's); the gap is exchange gain or loss.
+ * A refund that leaves a credit with nothing left takes off what the ledger still holds for it (175, SettledBase).
  */
 final class RecordRefund
 {
@@ -88,7 +91,8 @@ final class RecordRefund
      * @param 'customer'|'supplier' $side
      * @param array<string, mixed> $data as handle() takes it
      * @return array{customer: bool, contact: Contact, account: Account, currency: string, date: string, method: string, reference: ?string,
-     *               moved: ?Money, amount: Money, rate: string, fee: Money, cheque_number: ?string, credit: ?Document, original: ?Payment, booked_rate: string}
+     *               moved: ?Money, amount: Money, rate: string, fee: Money, cheque_number: ?string, credit: ?Document, original: ?Payment, booked_rate: string,
+     *               credit_base: ?Money}  credit_base: what a refund of a credit takes off it in the company's currency (175)
      */
     public function compute(string $side, array $data, ?Payment $editing = null): array
     {
@@ -102,11 +106,12 @@ final class RecordRefund
         if ($account === null || ! in_array($account->subtype, self::MONEY_SUBTYPES, true)) {
             throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company.']]);
         }
-        // An account in the payment's currency, or in the company's with what it moved (107).
-        $moved = PaymentAccount::amountMoved($account, $company, $currency, $data['account_amount'] ?? null);
         $amount = Money::of($data['amount'], $currency);
         $fee = Money::of($data['fee'] ?? '0', $currency);
-        $rate = $moved !== null ? PaymentAccount::rate($moved, $amount) : $this->rates->forDocument($company, $currency, $data['payment_date'], $data['fx_rate'] ?? null);
+        // An account in the payment's currency, or in the company's (107): through the company's, what the bank moved wins
+        // and its rate is the payment's; given only the rate, what it moved is the amount at that rate.
+        ['moved' => $moved, 'rate' => $rate] = PaymentAccount::through($this->rates, $account, $company, $currency, $amount, $data['payment_date'],
+            $data['account_amount'] ?? null, $data['fx_rate'] ?? null);
 
         // What is given back, and the rate it sits at in the books.
         [$credit, $original, $bookedRate] = $this->source($data, $contact, $currency, $amount, $customer, $editing);
@@ -114,8 +119,10 @@ final class RecordRefund
         return [
             'customer' => $customer, 'contact' => $contact, 'account' => $account, 'currency' => $currency, 'date' => $data['payment_date'],
             'method' => $data['method'], 'reference' => $data['reference'] ?? null, 'moved' => $moved, 'amount' => $amount, 'rate' => $rate, 'fee' => $fee,
+            'payment_method_id' => PaymentMethods::idFor($data['payment_method_id'] ?? null, $data['method']),
             'cheque_number' => ($data['method'] ?? null) === 'cheque' ? ($data['cheque_number'] ?? null) : null,
             'credit' => $credit, 'original' => $original, 'booked_rate' => $bookedRate,
+            'credit_base' => $credit === null ? null : SettledBase::part($credit, $amount, (string) $company->base_currency),
         ];
     }
 
@@ -129,7 +136,7 @@ final class RecordRefund
     {
         return [
             'account_id' => $c['account']->getKey(), 'payment_date' => $c['date'],
-            'method' => $c['method'], 'reference' => $c['reference'], 'fx_rate' => $c['rate'],
+            'method' => $c['method'], 'payment_method_id' => $c['payment_method_id'], 'reference' => $c['reference'], 'fx_rate' => $c['rate'],
             'amount' => $c['amount']->toDecimalString(), 'fee' => $c['fee']->toDecimalString(), 'withholding' => '0', 'account_amount' => $c['moved']?->toDecimalString(),
             'cheque_number' => $c['cheque_number'],
         ];
@@ -150,9 +157,9 @@ final class RecordRefund
 
         return $customer
             ? $this->out->paid(...$common, supplierId: $contact->getKey(), payableAccountId: Account::system('accounts_receivable')->getKey(),
-                allocations: [['amount' => $c['amount'], 'bill_rate' => $c['booked_rate']]], memo: "Refund to {$contact->name}", settledLabel: 'Credit refunded')
+                allocations: [['amount' => $c['amount'], 'bill_rate' => $c['booked_rate'], 'base' => $c['credit_base'] ?? null]], memo: "Refund to {$contact->name}", settledLabel: 'Credit refunded')
             : $this->in->received(...$common, customerId: $contact->getKey(), receivableAccountId: Account::system('accounts_payable')->getKey(),
-                allocations: [['amount' => $c['amount'], 'invoice_rate' => $c['booked_rate']]], memo: "Refund from {$contact->name}", settledLabel: 'Credit refunded');
+                allocations: [['amount' => $c['amount'], 'invoice_rate' => $c['booked_rate'], 'base' => $c['credit_base'] ?? null]], memo: "Refund from {$contact->name}", settledLabel: 'Credit refunded');
     }
 
     /** A refund of a credit takes the amount off the credit left (006), dated the later of the two dates (139). @param array<string, mixed> $c */
@@ -163,7 +170,7 @@ final class RecordRefund
         }
         DB::table('payment_allocations')->insert([
             'id' => (string) Str::uuid7(), 'company_id' => $this->current->id(), 'payment_id' => $refundId,
-            'document_id' => $c['credit']->getKey(), 'amount' => $c['amount']->toDecimalString(),
+            'document_id' => $c['credit']->getKey(), 'amount' => $c['amount']->toDecimalString(), 'base_amount' => $c['credit_base']?->toDecimalString(),   // 175
             'applied_on' => ApplicationDates::latest($c['date'], $c['credit']->issue_date?->format('Y-m-d')),   // 139
         ]);
     }

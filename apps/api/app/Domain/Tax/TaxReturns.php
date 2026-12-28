@@ -27,11 +27,16 @@ use Illuminate\Validation\ValidationException;
  * whose lines carry a tax code (159) is counted with the documents, rate by rate, as a journal.
  *
  *   VAT          output: VAT payable (sales); input: VAT receivable (purchases); net = output - input.
- *   Withholding  what was withheld from suppliers' payments (withholding payable), to pay the authority. Tax customers
- *                withheld from the company (withholding receivable) is a credit against profit tax, not part of it.
+ *   Withholding  what was withheld from suppliers' payments and expenses (withholding payable), to pay the authority.
+ *                Tax customers withheld from the company on payments and cash sales (withholding receivable) is a
+ *                credit against profit tax, not part of it; so is tax paid in advance on a bill or an expense (at
+ *                customs, say). A bill's or an expense's line on withholding payable pays the authority: like a
+ *                settlement, it is left out of the period's withholding and listed on its own (172). What customers
+ *                withheld is cleared from the register: used against profit tax or written off (clearReceivable).
  *
  * Filing records the return with its figures (039); its period is then locked for that tax's accounts. Settling posts
- * one entry: VAT payable against VAT receivable and the bank for what is due, or withholding payable against the bank.
+ * one entry: VAT payable against VAT receivable and the bank for what is due, or withholding payable against the bank
+ * for what is still owed (what was paid to the authority after the period counts first: withholdingOwed).
  *
  * A VAT credit (input above output) carries forward: the next VAT return brings it forward and sets it against what it
  * owes, and whatever is still left carries on to the one after. The credit stays in VAT receivable until a settlement
@@ -50,6 +55,12 @@ final class TaxReturns
     private const POSTED = ['posted', 'part_paid', 'paid'];
 
     private const ACCOUNTS = ['vat' => ['vat_payable', 'vat_receivable'], 'withholding' => ['withholding_payable', 'withholding_receivable'], 'tot' => ['tot_payable', null]];
+
+    /** 172: the entry that clears tax customers withheld (JournalSources). */
+    public const CLEARED = 'withholding_cleared';
+
+    /** 172: the payable accounts that are not the profit tax: what is withheld is never used against them. */
+    private const NOT_PROFIT_TAX = ['vat_payable', 'withholding_payable', 'tot_payable'];
 
     public function __construct(private readonly PostingService $posting, private readonly WithholdingBase $withholdingBase)
     {
@@ -105,14 +116,26 @@ final class TaxReturns
             $documentsInput = Money::zero($base);
         } else {
             $register = $this->withholdingRegister($id, $from, $to, 'out');
-            $explained = $register['entries'];
-            $sides = ['withheld' => $register, 'withheld_by_customers' => $this->withholdingRegister($id, $from, $to, 'in')];
+            // 172: paid to the authority on a bill's or an expense's line: a payment of the tax, as a settlement is, so it
+            // is added back (the period's withholding is what was withheld) and listed on its own.
+            $register['paid_to_authority'] = $this->withholdingLines($id, $payable, $from, $to);
+            $output = $output->plus(Money::of($register['paid_to_authority']['total'], $base));
+            // The credits side, outside the return: what customers withheld, tax paid in advance, and what was cleared.
+            $credits = $this->withholdingRegister($id, $from, $to, 'in');
+            $credits['paid_in_advance'] = $this->withholdingLines($id, $receivable, $from, $to);
+            $credits['cleared'] = $this->clearings($id, $receivable, $from, $to);
+            $explained = [...$register['entries'], ...$register['paid_to_authority']['entries'], ...$credits['entries'],
+                ...$credits['paid_in_advance']['entries'], ...$credits['cleared']['entries']];
+            $sides = ['withheld' => $register, 'withheld_by_customers' => $credits,
+                // What each account holds at the end of the period: still owed to the authority, still to claim back.
+                'balances' => ['payable' => $this->balanceOn($id, $payable, $to, true), 'receivable' => $this->balanceOn($id, $receivable, $to, false)]];
             $documentsOutput = Money::of($register['tax'], $base);
             $documentsInput = Money::zero($base);
         }
+        // Every other movement on the tax's accounts (172: both withholding accounts, as both VAT accounts).
         $other = DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
-            ->where('l.company_id', $id)->whereIn('l.account_id', $kind === 'vat' ? [$payable, $receivable] : [$payable])
+            ->where('l.company_id', $id)->whereIn('l.account_id', array_values(array_unique([$payable, $receivable])))
             ->whereBetween('l.entry_date', [$from, $to])->where('e.source_type', '<>', 'tax_settlement')
             ->where('e.status', '<>', Standing::REPLACED)   // 142: what an edit replaced, and what cancels it, is no movement
             ->whereNotIn('e.id', array_values(array_unique($explained)))
@@ -135,7 +158,11 @@ final class TaxReturns
             'credit_carried_forward' => ($kind === 'vat' && $owed->isNegative() ? $owed->negated() : Money::zero($base))->toDecimalString(),
             ...$sides,
             'other' => [
-                'output' => $output->minus($documentsOutput)->toDecimalString(), 'input' => $input->minus($documentsInput)->toDecimalString(),
+                'output' => $output->minus($documentsOutput)->toDecimalString(),
+                // 172: on a withholding worksheet, what moved withholding receivable otherwise (outside the return).
+                'input' => $kind === 'withholding'
+                    ? (string) $other->reduce(fn ($t, $e) => $t->plus((string) $e->input), BigDecimal::zero())->toScale(2)
+                    : $input->minus($documentsInput)->toDecimalString(),
                 'entries' => $other->map(fn ($e) => ['id' => $e->id, 'number' => (int) $e->number, 'display_number' => $numbers[$e->id]['display_number'] ?? null, 'date' => $e->entry_date, 'memo' => $e->memo,
                     'source_type' => $e->source_type, 'output' => $e->output, 'input' => $e->input])->values()->all(),
             ],
@@ -176,6 +203,10 @@ final class TaxReturns
      */
     public function settle(Company $company, object $return, string $date, ?string $bankAccountId, string $userId): array
     {
+        // 172: a withholding return pays only what is still owed (settleWithholding); VAT and turnover tax as before.
+        if ($return->kind === 'withholding') {
+            return $this->settleWithholding($company, $return, $date, $bankAccountId, $userId);
+        }
         $base = $company->base_currency;
         $output = Money::of((string) $return->output_tax, $base);
         $input = Money::of((string) $return->input_tax, $base);
@@ -217,6 +248,106 @@ final class TaxReturns
 
             return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'paid' => $paid->toDecimalString()];
         });
+    }
+
+    /**
+     * 172: settle a withholding return for what it still owes on the day (withholdingOwed): the tax withheld in its
+     * period, less what was already paid to the authority after it, on a bill or an expense line, by a void or by an
+     * earlier return's settlement. One entry: withholding payable against the bank for that amount. Debiting the whole
+     * return when part of it was paid on a bill would take the account below zero; nothing left to pay is refused, as a
+     * return is never marked settled without its entry (039).
+     *
+     * @return array{entry: array{id: string, number: int}, paid: string}
+     */
+    private function settleWithholding(Company $company, object $return, string $date, ?string $bankAccountId, string $userId): array
+    {
+        $base = $company->base_currency;
+        if (! BigDecimal::of((string) $return->output_tax)->isPositive()) {
+            throw ValidationException::withMessages(['date' => ['Nothing is due on this return: there is nothing to settle (a credit carries forward).']]);
+        }
+        $draftFor = function (Money $paid, Account $bank) use ($company, $return, $date, $base): JournalDraft {
+            $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1',
+                "Withholding tax return {$return->period_start} to {$return->period_end} settled" . ($return->reference ? " ({$return->reference})" : ''), 'tax_settlement', $return->id);
+            $draft->add(JournalLineDraft::debit(Account::system('withholding_payable')->getKey(), $paid, null, 'Withholding tax due for the period'));
+            $draft->add(JournalLineDraft::credit($bank->getKey(), $paid, null, 'Paid to the tax authority'));
+
+            return $draft;
+        };
+
+        return DB::transaction(function () use ($company, $return, $date, $bankAccountId, $userId, $base, $draftFor) {
+            // No posting slips in between what is still owed and the settlement (the exclusive period lock, as filing takes).
+            DB::select('select pg_advisory_xact_lock(ledger_period_lock_key(?::uuid))', [$company->getKey()]);
+            $owed = $this->withholdingOwed($company->getKey(), $return, $date);
+            if ($owed['covered'] !== null) {
+                throw ValidationException::withMessages(['date' => [$owed['covered']]]);
+            }
+            $paid = Money::of($owed['paid'], $base);
+            $bank = $bankAccountId === null ? null : Account::query()->whereKey($bankAccountId)->whereIn('subtype', ['bank', 'cash', 'mobile_money'])->where('is_active', true)->first();
+            if ($bank === null || ($bank->currency !== null && $bank->currency !== $base)) {
+                throw ValidationException::withMessages(['bank_account_id' => ["Choose the bank, wallet or cash account the {$paid->toDecimalString()} was paid from, in {$base}."]]);
+            }
+            $entry = $this->posting->post($draftFor($paid, $bank), $userId);
+            DB::table('tax_returns')->where(['company_id' => $return->company_id, 'id' => $return->id])
+                ->update(['settlement_entry_id' => $entry->getKey(), 'settled_on' => $date]);
+
+            return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'paid' => $paid->toDecimalString()];
+        });
+    }
+
+    /**
+     * 172: what a withholding return still owes on a day, and what it would pay. Withholding payable at the end of its
+     * period, less every debit to it after the period up to the day (bill and expense lines paying the authority, voids,
+     * earlier returns' settlements): money paid after a period pays the oldest debt first. Settlements of returns for
+     * later periods are left out, so returns settled out of order each still pay their own. What is paid is the
+     * return's due, at most what is still owed, never below zero; `covered` says why nothing is left, when nothing is.
+     *
+     * @return array{date: string, due: string, held_at_end: string, paid_after: string, still_owed: string, paid: string,
+     *     payments: list<array<string, mixed>>, covered: ?string}
+     */
+    public function withholdingOwed(string $companyId, object $return, string $date): array
+    {
+        $payable = Account::system('withholding_payable')->getKey();
+        $end = (string) $return->period_end;
+        $later = DB::table('tax_returns')->where(['company_id' => $companyId, 'kind' => 'withholding'])->where('period_start', '>', $end)
+            ->whereNotNull('settlement_entry_id')->pluck('settlement_entry_id')->all();
+        $debits = fn () => DB::table('journal_lines as l')
+            ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+            ->where(['l.company_id' => $companyId, 'l.account_id' => $payable])->where('l.debit', '>', 0)
+            ->where('l.entry_date', '>', $end)->where('l.entry_date', '<=', $date)
+            ->where('e.status', '<>', Standing::REPLACED)   // 142: what an edit replaced, and what cancels it, is no payment
+            ->whereNotIn('e.id', $later);
+        // The whole of it, however many entries; the list below shows the first 500.
+        $after = BigDecimal::of((string) $debits()->selectRaw('coalesce(sum(l.debit), 0)::numeric(20,2)::text AS b')->value('b'));
+        $rows = $debits()
+            ->groupBy('e.id', 'e.number', 'e.entry_date', 'e.memo')
+            ->orderBy('e.entry_date')->orderBy('e.number')
+            ->select('e.id', 'e.number', 'e.entry_date', 'e.memo')
+            ->selectRaw('sum(l.debit)::numeric(20,2)::text AS amount')
+            ->limit(500)->get();
+        $numbers = EntryNumbers::for($companyId, $rows->pluck('id'));   // the journal number people see, and the record behind it
+        $payments = $rows->map(fn ($r) => ['id' => (string) $r->id, 'number' => (int) $r->number, 'display_number' => $numbers[$r->id]['display_number'] ?? null,
+            'source' => EntryNumbers::sourceOf($numbers, (string) $r->id), 'date' => substr((string) $r->entry_date, 0, 10), 'memo' => $r->memo,
+            'amount' => $r->amount])->values()->all();
+
+        $held = BigDecimal::of($this->balanceOn($companyId, $payable, $end, true));
+        $still = $held->minus($after);
+        $still = $still->isNegative() ? BigDecimal::zero() : $still;
+        $due = BigDecimal::of((string) $return->output_tax);   // withholding: what was withheld in the period, nothing set against it
+        $paid = $due->isGreaterThan($still) ? $still : $due;
+        $paid = $paid->isNegative() ? BigDecimal::zero() : $paid;
+        $two = fn (BigDecimal $v) => (string) $v->toScale(2);
+        $named = array_map(fn (array $p) => match (true) {
+            ($p['source']['type'] ?? null) === 'tax_settlement' => "an earlier return's settlement (journal " . EntryNumbers::label($p['display_number'], $p['number']) . ')',
+            in_array($p['source']['type'] ?? null, ['bill', 'expense', 'vendor_credit', 'payment_made', 'refund'], true) && ($p['source']['number'] ?? null) !== null
+                => str_replace('_', ' ', (string) $p['source']['type']) . ' ' . $p['source']['number'],
+            default => 'journal ' . EntryNumbers::label($p['display_number'], $p['number']),
+        }, $payments);
+        $covered = ! $paid->isZero() ? null : ($after->isPositive()
+            ? "Already paid: {$two($after)} was paid to the tax authority after this period (" . implode(', ', array_slice($named, 0, 5)) . (count($named) > 5 ? ', …' : '') . '), which covers this return.'
+            : 'Already paid: withholding tax payable held nothing to pay at the end of this period (what was withheld in it was already paid to the tax authority), which covers this return.');
+
+        return ['date' => $date, 'due' => $two($due), 'held_at_end' => $two($held), 'paid_after' => $two($after), 'still_owed' => $two($still),
+            'paid' => $two($paid), 'payments' => $payments, 'covered' => $covered];
     }
 
     /**
@@ -396,9 +527,9 @@ final class TaxReturns
     }
 
     /**
-     * The lines of manual journals in the period that carry a tax code (159), in the entries that stand (an edited
-     * journal and the entry that cancels it are left out; a reversal names the same rates, so a reversed journal comes
-     * to nothing). Amounts in the company's currency.
+     * The lines of manual journals and of bank deposits in the period that carry a tax code (159, 171), in the entries
+     * that stand (an edited journal and the entry that cancels it are left out; a reversal names the same rates, so a
+     * reversed journal comes to nothing). Amounts in the company's currency.
      */
     private function journalTaxLines(string $companyId, string $from, string $to): \Illuminate\Support\Collection
     {
@@ -415,10 +546,10 @@ final class TaxReturns
 
     /**
      * One side of a return with the journals that carry a tax code added to it: each journal as one more row of the
-     * documents (type journal), and its amounts in the rates. A line is a sale when it is on an income account or is a
-     * credit to an account that is neither an expense nor an asset (ManualJournal::taxAccount); its tax counts when it
-     * went to the return's account (VAT payable or turnover tax payable for sales, VAT receivable for purchases), not
-     * when it was kept in the cost.
+     * documents (type journal; a bank deposit's entry, type deposit, under the deposit's number), and its amounts in the
+     * rates. A line is a sale when it is on an income account or is a credit to an account that is neither an expense
+     * nor an asset (LineTax::taxAccount); its tax counts when it went to the return's account (VAT payable or turnover
+     * tax payable for sales, VAT receivable for purchases), not when it was kept in the cost.
      *
      * @param array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>} $side
      * @return array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>}
@@ -467,7 +598,11 @@ final class TaxReturns
                 $rates[$code] = $was;
             }
             $row = $e['row'];
-            $side['documents'][] = ['id' => $id, 'type' => 'journal', 'number' => $numbers[$id]['display_number'] ?? null, 'reference' => $row->reference,
+            // A bank deposit's other money (171) is the deposit's row, under its number, and opens the deposit.
+            $source = $numbers[$id]['source'] ?? null;
+            $deposit = ($source['type'] ?? null) === 'deposit' && $source['id'] !== null;
+            $side['documents'][] = ['id' => $deposit ? $source['id'] : $id, 'type' => $deposit ? 'deposit' : 'journal',
+                'number' => $deposit ? $source['number'] : ($numbers[$id]['display_number'] ?? null), 'reference' => $row->reference,
                 'date' => substr((string) $row->entry_date, 0, 10), 'due_date' => null, 'currency' => trim((string) $row->currency), 'exchange_rate' => (string) $row->fx_rate,
                 'contact' => $row->contact, 'tax_id' => $row->tax_id, 'taxable' => (string) $taxable->toScale(2), 'tax' => (string) $tax->toScale(2), 'by_rate' => $byRate];
             $side['entries'][] = $id;
@@ -481,10 +616,167 @@ final class TaxReturns
     }
 
     /**
-     * The withholding register: payments to suppliers with tax withheld ('out', the return), or payments from customers
-     * who withheld tax ('in', a credit against profit tax, kept with their certificates).
+     * 172: clear tax customers withheld (withholding receivable): used against profit tax (to the account the profit tax
+     * is owed on) or written off to an expense. One entry through PostingService, dated by the person, never more than
+     * the account holds on that day nor today. The account is the company's own, loaded and checked by the caller
+     * (clearsTo).
      *
-     * @return array{payments: list<array<string, mixed>>, gross: string, tax: string, entries: list<string>}
+     * @return array{entry: array{id: string, number: int}, balance: string}
+     */
+    public function clearReceivable(Company $company, string $how, string $date, string $amount, Account $account, string $note, string $userId): array
+    {
+        $base = $company->base_currency;
+        $receivable = Account::system('withholding_receivable')->getKey();
+        $money = Money::of($amount, $base);
+        $memo = ($how === 'use' ? 'Tax withheld by customers used against profit tax' : 'Tax withheld by customers written off') . ': ' . $note;
+        $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1', mb_substr($memo, 0, 500), 'withholding_cleared');   // self::CLEARED, written out for JournalSourcesTest
+        $draft->add(JournalLineDraft::debit($account->getKey(), $money, null, $note));
+        $draft->add(JournalLineDraft::credit($receivable, $money, null, $note));
+
+        return DB::transaction(function () use ($company, $receivable, $money, $draft, $date, $base, $userId) {
+            // No posting slips in between the balance read and the clearing (the exclusive period lock, as filing takes).
+            DB::select('select pg_advisory_xact_lock(ledger_period_lock_key(?::uuid))', [$company->getKey()]);
+            $onDay = $this->balanceOn($company->getKey(), $receivable, $date, false);
+            $now = $this->balanceOn($company->getKey(), $receivable, '9999-12-31', false);
+            $held = BigDecimal::of($onDay)->isLessThan($now) ? $onDay : $now;
+            if (Money::of($held, $base)->minus($money)->isNegative()) {
+                throw ValidationException::withMessages(['amount' => [BigDecimal::of($held)->isPositive()
+                    ? "Tax withheld by customers holds {$held} {$base} on {$date}: clear at most that."
+                    : "Tax withheld by customers holds nothing to clear on {$date}."]]);
+            }
+            $entry = $this->posting->post($draft, $userId);
+
+            return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number],
+                'balance' => $this->balanceOn($company->getKey(), $receivable, '9999-12-31', false)];
+        });
+    }
+
+    /**
+     * 172: undo a clearing of tax customers withheld: the clearing is reversed on the day given (a correction is a
+     * reversal), and the tax is back to claim.
+     *
+     * @return array{id: string, number: int}
+     */
+    public function undoClearing(object $entry, string $date, string $userId): array
+    {
+        if ($entry->source_type !== self::CLEARED) {
+            throw ValidationException::withMessages(['date' => ['Only a clearing of tax customers withheld is undone here: correct any other entry where it was made.']]);
+        }
+        if ($entry->status !== 'posted') {
+            throw ValidationException::withMessages(['date' => ['This clearing was undone already.']]);
+        }
+        if ($date < substr((string) $entry->entry_date, 0, 10)) {
+            throw ValidationException::withMessages(['date' => ['A clearing is undone on or after its own day (' . substr((string) $entry->entry_date, 0, 10) . ').']]);
+        }
+        $reversal = $this->posting->reverse((string) $entry->id, new DateTimeImmutable($date), $userId);
+
+        return ['id' => $reversal->getKey(), 'number' => (int) $reversal->number];
+    }
+
+    /** 172: whether tax customers withheld may be cleared to this account: the profit tax owed, or an expense. */
+    public static function clearsTo(Account $account, string $how, string $base): bool
+    {
+        if (! $account->is_active || ($account->currency !== null && $account->currency !== $base)) {
+            return false;
+        }
+
+        return $how === 'use'
+            ? $account->type === 'liability' && $account->subtype === 'tax_payable' && ! in_array($account->system_key, self::NOT_PROFIT_TAX, true)
+            : $account->type === 'expense';
+    }
+
+    /**
+     * 172: the accounts the clearing form offers, with the usual one of each (income tax payable, income tax expense).
+     *
+     * @return array{use: list<array<string, string>>, write_off: list<array<string, string>>, default_use: ?string, default_write_off: ?string}
+     */
+    public static function clearingAccounts(string $base): array
+    {
+        $accounts = Account::query()->where('is_active', true)->where(fn ($q) => $q->whereNull('currency')->orWhere('currency', $base))
+            ->where(fn ($q) => $q->where('type', 'expense')->orWhere(fn ($l) => $l->where('type', 'liability')->where('subtype', 'tax_payable')))
+            ->orderBy('code')->limit(500)->get(['id', 'code', 'name', 'type', 'subtype', 'system_key', 'currency', 'is_active']);
+        $pick = fn (string $how) => $accounts->filter(fn (Account $a) => self::clearsTo($a, $how, $base))
+            ->map(fn (Account $a) => ['id' => (string) $a->getKey(), 'code' => (string) $a->code, 'name' => (string) $a->name])->values()->all();
+
+        return [
+            'use' => $pick('use'), 'write_off' => $pick('write_off'),
+            'default_use' => $accounts->firstWhere('system_key', 'income_tax_payable')?->getKey(),
+            'default_write_off' => $accounts->firstWhere('system_key', 'income_tax_expense')?->getKey(),
+        ];
+    }
+
+    /** What an account holds on a day, from the ledger: credit less debit, or debit less credit. Fixed expressions only. */
+    private function balanceOn(string $companyId, string $accountId, string $date, bool $credit): string
+    {
+        return (string) DB::table('journal_lines')->where(['company_id' => $companyId, 'account_id' => $accountId])->where('entry_date', '<=', $date)
+            ->selectRaw($credit ? 'coalesce(sum(credit - debit), 0)::numeric(20,2)::text AS b' : 'coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS b')
+            ->value('b');
+    }
+
+    /**
+     * 172: bill and expense lines on a withholding account, in the company's currency, from the ledger: tax withheld
+     * paid to the authority (withholding payable), or tax paid in advance (withholding receivable). The current entry
+     * of a posted document only; a void one's entries are other movements, which cancel out.
+     *
+     * @return array{lines: list<array<string, mixed>>, total: string, entries: list<string>}
+     */
+    private function withholdingLines(string $companyId, string $accountId, string $from, string $to): array
+    {
+        $rows = DB::table('journal_lines as l')
+            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'l.company_id')->on('d.journal_entry_id', '=', 'l.journal_entry_id'))
+            ->leftJoin('contacts as c', 'c.id', '=', 'd.contact_id')
+            ->where(['l.company_id' => $companyId, 'l.account_id' => $accountId])->whereIn('d.type', ['bill', 'expense'])->whereIn('d.status', self::POSTED)
+            ->where('l.debit', '>', 0)->whereBetween('l.entry_date', [$from, $to])
+            ->groupBy('d.id', 'd.type', 'd.number', 'd.issue_date', 'd.reference', 'c.name', 'l.journal_entry_id')
+            ->orderBy('d.issue_date')->orderBy('d.number')
+            ->select('d.id', 'd.type', 'd.number', 'd.issue_date', 'd.reference', 'c.name as contact', 'l.journal_entry_id')
+            ->selectRaw('sum(l.debit)::numeric(20,2)::text AS amount')
+            ->limit(2000)->get();
+
+        return [
+            'lines' => $rows->map(fn ($r) => ['id' => $r->id, 'type' => $r->type, 'number' => $r->number, 'date' => substr((string) $r->issue_date, 0, 10),
+                'contact' => $r->contact, 'reference' => $r->reference, 'amount' => $r->amount])->values()->all(),
+            'total' => (string) $rows->reduce(fn ($t, $r) => $t->plus((string) $r->amount), BigDecimal::zero())->toScale(2),
+            'entries' => $rows->pluck('journal_entry_id')->filter()->unique()->values()->all(),
+        ];
+    }
+
+    /**
+     * 172: what was cleared of tax customers withheld in the period (used against profit tax, written off), and any
+     * clearing undone, from the ledger. An amount is what left withholding receivable (an undoing is below zero).
+     *
+     * @return array{rows: list<array<string, mixed>>, total: string, entries: list<string>}
+     */
+    private function clearings(string $companyId, string $receivable, string $from, string $to): array
+    {
+        $rows = DB::table('journal_entries as e')
+            ->join('journal_lines as l', fn ($j) => $j->on('l.company_id', '=', 'e.company_id')->on('l.journal_entry_id', '=', 'e.id'))
+            ->leftJoin('journal_entries as o', fn ($j) => $j->on('o.company_id', '=', 'e.company_id')->on('o.id', '=', 'e.source_id'))
+            ->where(['e.company_id' => $companyId, 'l.account_id' => $receivable])->whereBetween('e.entry_date', [$from, $to])
+            ->where(fn ($q) => $q->where('e.source_type', self::CLEARED)->orWhere(fn ($r) => $r->where('e.source_type', 'reversal')->where('o.source_type', self::CLEARED)))
+            ->groupBy('e.id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.status')
+            ->orderBy('e.entry_date')->orderBy('e.number')
+            ->select('e.id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.status')
+            ->selectRaw('sum(l.credit - l.debit)::numeric(20,2)::text AS amount')
+            ->limit(500)->get();
+        $numbers = EntryNumbers::for($companyId, $rows->pluck('id'));
+
+        return [
+            'rows' => $rows->map(fn ($e) => ['id' => $e->id, 'number' => (int) $e->number, 'display_number' => $numbers[$e->id]['display_number'] ?? null,
+                'date' => substr((string) $e->entry_date, 0, 10), 'memo' => $e->memo, 'amount' => $e->amount,
+                'undoing' => $e->source_type === 'reversal', 'undone' => $e->source_type === self::CLEARED && $e->status !== 'posted'])->values()->all(),
+            'total' => (string) $rows->reduce(fn ($t, $r) => $t->plus((string) $r->amount), BigDecimal::zero())->toScale(2),
+            'entries' => $rows->pluck('id')->values()->all(),
+        ];
+    }
+
+    /**
+     * The withholding register: payments to suppliers with tax withheld and expenses with tax withheld from the
+     * supplier ('out', the return), or payments from customers who withheld tax and cash sales they withheld from ('in',
+     * a credit against profit tax, kept with their certificates). One list by date; a row's type says which (payment,
+     * expense, sales_receipt), in the company's currency.
+     *
+     * @return array{payments: list<array<string, mixed>>, gross: string, base: string, tax: string, entries: list<string>}
      */
     private function withholdingRegister(string $companyId, string $from, string $to, string $direction): array
     {
@@ -502,13 +794,34 @@ final class TaxReturns
                 ? (string) BigDecimal::of($bases[$r->id]['base'])->multipliedBy((string) $r->fx_rate)->toScale(2, Rounding::halfUp())
                 : (string) $r->gross;
         }
-        $sum = fn (string $col) => $rows->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), BigDecimal::zero())->toScale(2)->__toString();
+        // 172: the expenses (out) or cash sales (in) with tax withheld, from the document, in the company's currency.
+        $documents = DB::table('documents as d')->leftJoin('contacts as c', 'c.id', '=', 'd.contact_id')
+            ->where(['d.company_id' => $companyId, 'd.type' => $direction === 'in' ? 'sales_receipt' : 'expense'])->whereIn('d.status', self::POSTED)
+            ->where('d.withholding', '>', 0)->whereBetween('d.issue_date', [$from, $to])->orderBy('d.issue_date')->orderBy('d.number')
+            ->select('d.id', 'd.type', 'd.number', 'd.issue_date', 'd.reference', 'd.withholding_certificate', 'c.name as contact', 'c.tax_id', 'd.journal_entry_id', 'd.fx_rate')
+            ->selectRaw('round(d.total * d.fx_rate, 2)::numeric(20,2)::text AS gross')
+            ->selectRaw('round(d.withholding * d.fx_rate, 2)::numeric(20,2)::text AS withheld')
+            ->limit(2000)->get();
+        $documentBases = $this->withholdingBase->ofDocuments($companyId, $documents->pluck('id')->all());
+        foreach ($documents as $d) {
+            $d->base = isset($documentBases[$d->id])
+                ? (string) BigDecimal::of($documentBases[$d->id]['base'])->multipliedBy((string) $d->fx_rate)->toScale(2, Rounding::halfUp())
+                : (string) $d->gross;
+        }
+        $all = $rows->concat($documents);
+        $sum = fn (string $col) => $all->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), BigDecimal::zero())->toScale(2)->__toString();
+        $list = [
+            ...$rows->map(fn ($p) => ['id' => $p->id, 'type' => 'payment', 'number' => null, 'date' => substr((string) $p->payment_date, 0, 10), 'contact' => $p->contact, 'tax_id' => $p->tax_id,
+                'reference' => $p->reference, 'certificate' => $p->withholding_certificate, 'gross' => $p->gross, 'base' => $p->base, 'withheld' => $p->withheld])->all(),
+            ...$documents->map(fn ($d) => ['id' => $d->id, 'type' => $d->type, 'number' => $d->number, 'date' => substr((string) $d->issue_date, 0, 10), 'contact' => $d->contact, 'tax_id' => $d->tax_id,
+                'reference' => $d->reference, 'certificate' => $d->withholding_certificate, 'gross' => $d->gross, 'base' => $d->base, 'withheld' => $d->withheld])->all(),
+        ];
+        usort($list, fn (array $a, array $b) => [$a['date'], $a['type'] === 'payment' ? 0 : 1, (string) $a['number']] <=> [$b['date'], $b['type'] === 'payment' ? 0 : 1, (string) $b['number']]);
 
         return [
-            'payments' => $rows->map(fn ($p) => ['id' => $p->id, 'date' => $p->payment_date, 'contact' => $p->contact, 'tax_id' => $p->tax_id,
-                'reference' => $p->reference, 'certificate' => $p->withholding_certificate, 'gross' => $p->gross, 'base' => $p->base, 'withheld' => $p->withheld])->values()->all(),
+            'payments' => $list,   // the key filed returns keep; expenses and cash sales are in it too (172)
             'gross' => $sum('gross'), 'base' => $sum('base'), 'tax' => $sum('withheld'),
-            'entries' => $rows->pluck('journal_entry_id')->filter()->values()->all(),
+            'entries' => $all->pluck('journal_entry_id')->filter()->values()->all(),
         ];
     }
 }

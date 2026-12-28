@@ -36,7 +36,7 @@ final class CloseChecklistTest extends TestCase
     {
         $list = $this->getJson('/api/v1/close-checklist?period_end=2026-11-10', $this->h)->assertOk()->assertJsonPath('period_end', '2026-11-10');
         $items = collect($list->json('items'))->keyBy('key');
-        $this->assertSame(['banks_reconciled', 'statement_lines', 'stock_valued', 'receivables_payables', 'unapplied_credits', 'wrong_side', 'suspense', 'open_documents', 'journal_requests',
+        $this->assertSame(['opening_locked', 'banks_reconciled', 'statement_lines', 'stock_valued', 'receivables_payables', 'unapplied_credits', 'wrong_side', 'suspense', 'open_documents', 'journal_requests',
             'unusual_entries', 'depreciation', 'undeposited', 'foreign_revalued', 'tax_return', 'balanced'], $items->keys()->all());
         $this->assertSame('warn', $items['banks_reconciled']['status']);
         $this->assertContains("/banking/{$this->c['bank']}/reconcile", array_column($items['banks_reconciled']['items'], 'link'));
@@ -46,6 +46,7 @@ final class CloseChecklistTest extends TestCase
         $this->assertSame('warn', $items['open_documents']['status']);
         $this->assertSame('warn', $items['journal_requests']['status']);
         $this->assertSame('ok', $items['balanced']['status']);
+        $this->assertSame('/opening-balances', $items['opening_locked']['link']);   // 168: open until an owner or admin locks them
         $this->assertSame($items->where('status', '!=', 'ok')->count(), $list->json('warnings'));
 
         // Closing is not blocked; the record keeps which items were open.

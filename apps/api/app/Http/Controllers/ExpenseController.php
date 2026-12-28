@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
@@ -54,6 +55,9 @@ final class ExpenseController extends Controller
             // 150: what an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line,
             // closed books). These are not refusals: can.correct stays true, and the screen asks.
             'edit_warnings' => $posted ? $this->editWarnings($expense->journal_entry_id) : [],
+            // 172: what the tax withheld was worked out on (before VAT, goods and services), for the certificate.
+            'withholding_base' => bccomp((string) $expense->withholding, '0', 2) > 0
+                ? app(\App\Domain\Purchases\WithholdingBase::class)->ofDocuments($this->current->id(), [$expense->getKey()])[$expense->getKey()] ?? null : null,
             'can' => [
                 'void' => $expense->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // A draft is changed and posted by whoever may record expenses (posting it is what recording did).
@@ -63,6 +67,20 @@ final class ExpenseController extends Controller
                 'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
             ],
         ], $status);
+    }
+
+    /**
+     * 172: what the country's rules say about withholding on an expense paid to this supplier (the rate, the threshold,
+     * an exemption), for the suggestion on the form. Whoever records expenses may ask.
+     */
+    public function withholding(\App\Domain\Sales\Models\Contact $supplier, \App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('expenses.create');
+        if (! $supplier->is_vendor) {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
+
+        return response()->json($advice->for($this->current->get(), $supplier));
     }
 
     public function index(Request $request): JsonResponse
@@ -124,7 +142,7 @@ final class ExpenseController extends Controller
                 throw new LedgerException("Expense {$expense->number} is posted: it is not saved back as a draft. Edit it with a reason, or void it.");
             }
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
-            $data = $this->validated($request);
+            $data = $this->validated($request, keep: $expense->payment_method_id);
 
             return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
@@ -132,7 +150,7 @@ final class ExpenseController extends Controller
         if (! $expense->isEditable()) {
             throw new LedgerException("Expense {$expense->number} is {$expense->status}: it is not changed. Record it again.");
         }
-        $data = $this->validated($request, draft: true);
+        $data = $this->validated($request, draft: true, keep: $expense->payment_method_id);
 
         $saved = $save->handle($data, $expense, $userId);
         if (($data['intent'] ?? 'draft') === 'post') {
@@ -167,11 +185,12 @@ final class ExpenseController extends Controller
     /**
      * The expense as sent, checked: a supplier, one of the company's money accounts in the expense's currency or the
      * company's, cost lines kept in the company's currency. A draft is checked the same way, so posting it later
-     * needs nothing more. intent: draft or post (store: post when not sent; update: draft when not sent).
+     * needs nothing more. intent: draft or post (store: post when not sent; update: draft when not sent). How it was paid
+     * is one of the company's methods (PaymentMethods); a change keeps one since switched off ($keep).
      *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, bool $draft = false): array
+    private function validated(Request $request, bool $draft = false, ?string $keep = null): array
     {
         $base = $this->current->get()->base_currency;
         $data = $request->validate([
@@ -180,7 +199,7 @@ final class ExpenseController extends Controller
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_vendor', true)],
             'paid_from_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')
                 ->where(fn (Builder $q) => $q->where('is_active', true)->whereIn('subtype', ['bank', 'cash', 'mobile_money']))],
-            'payment_method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules('payment_method'),
             'reference' => ['nullable', 'string', 'max:60'],   // the receipt's number
             'issue_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'currency' => ['required', Rule::in(Currency::all())],
@@ -189,10 +208,16 @@ final class ExpenseController extends Controller
             // 110: the tax mode (Amounts are). Given, it decides; else prices_include_tax does (exclusive or inclusive).
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // 172: the tax withheld from the supplier (less than the total, none from an exempt supplier: DocumentWithholding)
+            // and the number of the withholding certificate given for it.
+            'withholding' => ['nullable', 'decimal:0,2', 'min:0'],
+            'withholding_certificate' => ['nullable', 'string', 'max:60'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.description' => ['required', 'string', 'max:500'],
-            'lines.*.quantity' => ['required', 'decimal:0,2', 'gt:0'],
-            'lines.*.unit_price' => ['required', 'decimal:0,2', 'gt:0'],
+            // As on a bill, a line may be below zero (a discount, a deposit returned); the total is above zero and a stock
+            // item's quantity is not below it (LineSigns, in SaveInvoiceDraft).
+            'lines.*.quantity' => ['required', 'decimal:0,2', 'not_in:0'],
+            'lines.*.unit_price' => ['required', 'decimal:0,2'],
             // As a bill's line (LineAccounts): kept in the company's currency (137), each refusal saying why.
             'lines.*.account_id' => ['required', 'uuid', \App\Domain\Purchases\LineAccounts::rule(\App\Domain\Purchases\LineAccounts::BILL, $base)],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
@@ -206,6 +231,7 @@ final class ExpenseController extends Controller
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
         ]);
         $data['intent'] ??= $draft ? 'draft' : 'post';
+        $data = PaymentMethods::resolve($data, 'payment_method', keep: $keep);
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the expense's.
         $account = Account::query()->findOrFail($data['paid_from_account_id']);

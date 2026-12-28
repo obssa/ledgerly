@@ -72,7 +72,10 @@ final class EditPostedInvoice
             return "Only posted invoices, credit notes, bills, expenses and cash sales are edited this way ({$invoice->number} is {$invoice->status}).";
         }
         if ($invoice->opening) {
-            return "{$invoice->number} was brought in from the old books: void it and enter it again with the right amount.";
+            // 168: once the opening balances are locked it is never voided either; a credit corrects it.
+            return \App\Domain\Ledger\OpeningLock::until((string) $invoice->company_id) !== null
+                ? "{$invoice->number} came from the old books and the opening balances are locked: issue {$credit} for what was wrong."
+                : "{$invoice->number} was brought in from the old books: void it and enter it again with the right amount.";
         }
         // Goods that moved on the document itself go back and move again with the edit (below). Goods that moved on a
         // delivery note or a goods received note are that note's: the document is matched to it line by line.
@@ -156,7 +159,9 @@ final class EditPostedInvoice
         $data['salesperson_id'] = in_array($invoice->type, ['invoice', 'sales_receipt'], true) ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
         \App\Domain\Tax\ReverseCharge::assertLines((string) $invoice->type, $data['lines'] ?? []);   // 164
         \App\Domain\Tax\VatRegistration::assertSale($company, (string) $invoice->type, $data, $invoice->issue_date?->format('Y-m-d'));
+        \App\Domain\Sales\LineSigns::assertStockQuantities((string) $invoice->type, $data['lines'] ?? []);
         $calc = $this->calculator->calculate($data);
+        \App\Domain\Sales\LineSigns::assertTotal((string) $invoice->type, $calc['totals']['total']);
         if (in_array($invoice->type, ['bill', 'expense'], true)) {
             // As when the bill (or expense, step 10) was first saved: a line with a stock item is inventory, whatever account was chosen.
             // Without this an edited bill charged the goods to that account and brought them into stock at no value.
@@ -167,6 +172,9 @@ final class EditPostedInvoice
             $this->calculator->assertCreditable($original, $calc['totals']['total'], $invoice);
         }
         $calc['lock_version'] = $data['lock_version'] ?? null;
+        // 172: an expense's or a cash sale's tax withheld goes with the edit (kept when not sent), checked against the new total.
+        $calc['withholding'] = \App\Domain\Tax\DocumentWithholding::fields((string) $invoice->type, $data, $invoice, (string) $calc['totals']['total'],
+            (string) ($calc['header']['contact_id'] ?? $invoice->contact_id));
 
         // Closed period: admin only, and only once it is confirmed.
         $closedUntil = $company->books_closed_until?->format('Y-m-d');
@@ -240,6 +248,7 @@ final class EditPostedInvoice
             // 3. Apply the corrected lines and put the corrected entry in the place of the original.
             SaveInvoiceDraft::writeLines($invoice, $calc['lines']);
             $invoice->fill($calc['header']);
+            $invoice->forceFill($calc['withholding']);   // before the entry is built: it posts what was withheld
             if ($invoice->type === 'bill') {
                 app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $invoice->contact_id, $invoice->reference, $invoice->getKey(), $invoice->claimed_by === null);
             }
@@ -350,7 +359,8 @@ final class EditPostedInvoice
     /** The fields compared before and after an edit, lines included. */
     private function summary(array $doc): array
     {
-        $fields = ['contact_id', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'fx_rate', 'notes', 'salesperson_id', 'subtotal', 'tax_total', 'total', 'amount_due'];
+        $fields = ['contact_id', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'fx_rate', 'notes', 'salesperson_id', 'subtotal', 'tax_total', 'total', 'amount_due',
+            'withholding', 'withholding_certificate'];
         $out = array_intersect_key($doc, array_flip($fields));
         $out['lines'] = array_map(
             fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'description', 'quantity', 'unit_price', 'discount_rate', 'tax_rate_id', 'account_id', 'line_subtotal', 'line_tax'])),
@@ -361,6 +371,9 @@ final class EditPostedInvoice
             $account = \App\Domain\Ledger\Models\Account::query()->find($doc['paid_from_account_id'] ?? null, ['id', 'code', 'name']);
             $out['paid_from'] = $account === null ? null : trim("{$account->code} {$account->name}");
             $out['payment_method'] = $doc['payment_method'] ?? null;
+            // 173: which of the company's methods, by its name.
+            $out['payment_method_name'] = isset($doc['payment_method'])
+                ? \App\Domain\Banking\PaymentMethods::name($doc['payment_method_id'] ?? null, $doc['payment_method']) : null;
         }
 
         return $out;

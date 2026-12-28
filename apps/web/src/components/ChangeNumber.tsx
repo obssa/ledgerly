@@ -2,8 +2,9 @@
 
 import { useActionState } from "react";
 import { ActionForm } from "@/components/ActionForm";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { renumberDocument } from "@/app/(app)/renumber-actions";
+import { LineText } from "@/components/LineText";
 
 /**
  * Another number for a posted document, from the More menu's pop-up. A posted invoice or credit note changes its
@@ -29,13 +30,12 @@ export function ChangeNumber({ id, current, field, noun }: { id: string; current
       </div>
       <div>
         <label className="field-label" htmlFor="renumber-reason">Why</label>
-        <input className={`field ${state?.fields?.reason ? "!border-bad" : ""}`} id="renumber-reason" name="reason" minLength={3} maxLength={500} required
+        <LineText className={`field ${state?.fields?.reason ? "!border-bad" : ""}`} id="renumber-reason" name="reason" minLength={3} maxLength={500} required
           placeholder="For example: matches the printed copy" />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save new number"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

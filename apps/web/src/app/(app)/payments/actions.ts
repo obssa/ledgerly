@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
-import { settleProblem, settledIn } from "@/lib/payments";
+import { paymentAcknowledge, settleProblem, settledIn } from "@/lib/payments";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { acknowledgeOf } from "@/lib/editWarnings";
 import { paymentBody } from "@/lib/payments";
@@ -37,7 +37,8 @@ export async function receivePayment(_: FormState | undefined, form: FormData): 
   const missing = form.get("intent") === "draft" ? null : settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "invoice");
   if (missing) return { error: missing };
   try {
-    const body = paymentBody(form);
+    // Money left unallocated is kept as the customer's credit only when ticked (the API asks otherwise).
+    const body = { ...paymentBody(form), ...paymentAcknowledge(form) };
     const step = await draftStep("receive_payment", form, body, ctx);
     if (step && "saved" in step) to = savedDraftHref("receive_payment");
     else if (step) to = postedHref(step.posted);
@@ -61,7 +62,7 @@ export async function editPayment(_: FormState | undefined, form: FormData): Pro
   try {
     const body = paymentBody(form);
     delete body.items;   // amounts owed by journal are applied on the payment's page
-    await ledgerly.updatePaymentReceived(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+    await ledgerly.updatePaymentReceived(id, { ...body, reason: text(form, "reason") ?? "", ...paymentAcknowledge(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded payment. Ask your admin." };
     return refusal(error);

@@ -31,6 +31,15 @@ describe("invoiceBody", () => {
     expect(invoiceBody(form([["number", "202601-22"], ["number_suggested", "INV-2027-0022"], ["lines", "[]"]]))).toMatchObject({ number: "202601-22" });
   });
 
+  it("sends an expense's payment method with the kind it works like, and the kind alone without one (173)", () => {
+    expect(invoiceBody(form([["payment_method", "mobile_money"], ["payment_method_id", "pm-telebirr"], ["payment_method_choice", "pm-telebirr"], ["lines", "[]"]])))
+      .toMatchObject({ payment_method: "mobile_money", payment_method_id: "pm-telebirr" });
+    const kindOnly = invoiceBody(form([["payment_method", "cash"], ["payment_method_id", ""], ["lines", "[]"]]));
+    expect(kindOnly).toMatchObject({ payment_method: "cash" });
+    expect(kindOnly).not.toHaveProperty("payment_method_id");
+    expect(kindOnly).not.toHaveProperty("payment_method_choice");
+  });
+
   it("sends Amounts are, and inclusive as prices that include tax", () => {
     expect(invoiceBody(form([["tax_mode", "out_of_scope"], ["lines", "[]"]]))).toMatchObject({ tax_mode: "out_of_scope", prices_include_tax: false });
     expect(invoiceBody(form([["tax_mode", "inclusive"], ["lines", "[]"]]))).toMatchObject({ tax_mode: "inclusive", prices_include_tax: true });
@@ -55,6 +64,14 @@ describe("invoiceBody", () => {
   it("sends the term with the due date it set, and no term when none is chosen", () => {
     expect(invoiceBody(form([["payment_terms_id", "t30"], ["due_date", "2026-12-02"], ["lines", "[]"]]))).toMatchObject({ payment_terms_id: "t30", due_date: "2026-12-02" });
     expect(invoiceBody(form([["payment_terms_id", ""], ["lines", "[]"]]))).not.toHaveProperty("payment_terms_id");
+  });
+
+  it("sends an expense's or cash sale's tax withheld with its certificate, none as zero, and nothing when the form has no field", () => {
+    expect(invoiceBody(form([["withholding", "1,060.50"], ["withholding_certificate", " WHT-0042 "], ["lines", "[]"]]))).toMatchObject({ withholding: "1060.50", withholding_certificate: "WHT-0042" });
+    expect(invoiceBody(form([["withholding", "60"], ["lines", "[]"]]))).toMatchObject({ withholding: "60", withholding_certificate: null });
+    // Emptied: nothing withheld, and the certificate goes with it.
+    expect(invoiceBody(form([["withholding", ""], ["withholding_certificate", "WHT-0042"], ["lines", "[]"]]))).toMatchObject({ withholding: "0", withholding_certificate: null });
+    expect(invoiceBody(form([["lines", "[]"]]))).not.toHaveProperty("withholding");
   });
 });
 

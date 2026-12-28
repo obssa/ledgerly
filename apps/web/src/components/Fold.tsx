@@ -4,6 +4,7 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode } from 
 import Link from "@/components/Link";
 import { collapseParam, toggleCollapse, type Collapse } from "@/lib/trialTree";
 import { collapseOf, isFolded, isHidden, NOTHING_FOLDED, withCollapse } from "@/lib/fold";
+import { shownAll } from "@/lib/shownPage";
 
 /*
  * Folding a report's groups and parent accounts in place (lib/fold.ts): the ▸/▾, "Collapse all" and "Expand all"
@@ -43,7 +44,7 @@ function setCollapse(next: Collapse) {
 }
 
 /** Every group and parent on the page that folds ("Collapse all" while all are folded, then one opened). */
-const pageKeys = () => [...new Set([...document.querySelectorAll<HTMLElement>("[data-fold-key]")].map((b) => b.dataset.foldKey!))];
+const pageKeys = () => [...new Set(shownAll("[data-fold-key]").map((b) => b.dataset.foldKey!))];
 
 /** A report row: hidden while a group or parent it sits in is folded (or, for a folded line, while its own is open). */
 export function FoldRow({ hiders, variantOf, hidden, className, children }: {

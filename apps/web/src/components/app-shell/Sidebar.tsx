@@ -229,6 +229,18 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
     setOpen(null);
     if (focusRail) document.getElementById(`rail-${focusRail}`)?.focus();
   };
+  // Opened by a pointer that moves onto an item, not by the rail appearing under one that is still: the browser says the
+  // pointer entered when the rail comes back under it (a form closed with Cancel, at the foot on the left, brought the
+  // Settings card up over the page). One call per item entered.
+  const entered = useRef<string | null>(null);
+  const moveOn = (s: NavSection) => {
+    if (entered.current === s.id) return;
+    entered.current = s.id;
+    point(s);
+  };
+  const moveOff = (s: NavSection) => {
+    if (entered.current === s.id) entered.current = null;
+  };
   const toFlyout = (s: NavSection) => {
     if (s.items.length < 2) return;
     window.clearTimeout(timer.current);
@@ -275,7 +287,7 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
     if (single?.soon) {
       return (
         // Not a link yet: pointing at it shows a small card saying it is coming.
-        <div id={`rail-${s.id}`} className={`${look} cursor-default`} onMouseEnter={() => point(s)}>
+        <div id={`rail-${s.id}`} className={`${look} cursor-default`} onMouseMove={() => moveOn(s)} onMouseLeave={() => moveOff(s)}>
           <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${showing ? "bg-white/[0.06] text-side-label" : "text-side-label/55"}`}>
             <Icon name={s.icon} className="size-[19px]" />
           </span>
@@ -287,7 +299,8 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
       <Link
         id={`rail-${s.id}`}
         href={(single ?? firstPage(s)).href}
-        onMouseEnter={() => point(s)}
+        onMouseMove={() => moveOn(s)}
+        onMouseLeave={() => moveOff(s)}
         onClick={() => close()}
         onKeyDown={(e) => {
           // The keyboard opens a section's pages with the right arrow (or Space); Enter opens its first page.

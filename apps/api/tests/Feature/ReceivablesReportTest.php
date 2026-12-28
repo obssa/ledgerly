@@ -33,7 +33,7 @@ final class ReceivablesReportTest extends TestCase
     public function test_the_ageing_buckets_open_invoices_and_each_total_is_the_customers_receivable_balance(): void
     {
         // A payment of 300.00 that is not allocated: the customer's credit.
-        $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
+        $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '300'], $this->h)->assertCreated();
 
         $ageing = $this->getJson('/api/v1/reports/ar-ageing?as_of=2026-11-30', $this->h)->assertOk();

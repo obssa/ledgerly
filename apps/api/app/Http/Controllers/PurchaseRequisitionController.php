@@ -215,6 +215,8 @@ final class PurchaseRequisitionController extends Controller
             'lines.*.account_id.required' => 'Choose what it is bought as.',
             'lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$this->current->get()->base_currency}.",
             'needed_by.after_or_equal' => 'Needed by is today or later.',
+            'lines.*.quantity.gt' => \App\Domain\Sales\LineSigns::REQUISITION_LINE,
+            'lines.*.unit_price.min' => \App\Domain\Sales\LineSigns::REQUISITION_LINE,
         ];
     }
 

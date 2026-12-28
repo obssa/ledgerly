@@ -31,7 +31,9 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
 The credit opens on its own page as a draft. Approve it as you would a bill: click **Approve and post**, or **Send for
 approval** if your role does not approve bills.
 
-A credit can never take back more than the bill still has to credit: Evenbooks refuses a credit larger than that.
+A credit can never take back more than the bill still has to credit: Evenbooks refuses a credit larger than that. Its
+lines are above zero, as the credit itself takes the amount away: a minus in **Qty** or **Unit price** is refused as you
+type.
 
 ## Fix a mistake
 
@@ -86,6 +88,9 @@ Approving a supplier credit posts the opposite of a bill:
 As with bills, VAT goes back through **VAT receivable** only when your company is registered for VAT on the date;
 otherwise it is part of the cost.
 
+Applying it to a bill posts nothing, except in another currency when the bill is at another rate: then Accounts
+payable moves from the credit's rate to the bill's, and the difference goes to exchange gains and losses.
+
 At the same moment, the credit is applied to its original bill for as much as that bill still owes. If the bill is
 already paid, or owes less than the credit, the rest stays on the credit to use later.
 
@@ -104,10 +109,17 @@ The summary beside it shows the **Remaining credit**.
 
 1. Click **Apply credit**, at the top of the page. The pop-up shows the **Credit left**.
 2. Choose the **Bill**. Only the same supplier's open bills in the same currency are offered.
-3. Type the **Amount** to apply.
+3. Type the **Amount** to apply. More than the credit left, or than the bill owes, shows in red with the reason, and
+   the button stays off.
 4. Click **Apply credit**.
 
 If the supplier has no other open bill, the pop-up says so and the credit waits for their next bill.
+
+In another currency, the supplier credit keeps the rate of the bill it corrects, and the bill you apply it to may have
+been entered at another rate. Applying it then books the difference to exchange gains and losses, so Accounts payable
+in the trial balance and the supplier's open bills keep agreeing. For example, USD 40.00 of a credit at 130
+(ETB 5,200.00) settling USD 40.00 of a bill at 135 (ETB 5,400.00) books an exchange gain of ETB 200.00. Un-applying
+it, or voiding the credit, reverses that entry.
 
 ### Use a credit
 
@@ -134,7 +146,7 @@ on dates and closed books.
 When the supplier pays you the money back instead:
 
 1. Open the credit and click **More**, then **Record a refund**.
-2. Type the **Amount** (at most what is left).
+2. Type the **Amount** (at most what is left: more shows in red, and the button stays off).
 3. Choose where it went in **Received into**: a bank, cash or mobile money account.
 4. Choose the **Payment method** and **Date**. For a cheque, type the **Cheque number (cheques only)**.
 5. Add a **Reference** and click **Record refund received**.

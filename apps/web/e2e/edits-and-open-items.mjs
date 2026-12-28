@@ -12,6 +12,28 @@
 //      keeps its figures and lists the change, and the books are closed again after the edit.
 //   D. A bill on any account. A cost accrued by journal on 2100 Accrued expenses, then billed on 2100: the account
 //      offered under Liabilities, the accrual cleared in the general ledger, the cost on 6500 once.
+//   E. The opening balances, finished and locked (168). A bill from the old books brought in, then the lock with
+//      Opening balance equity moved to Retained earnings: the page is read-only, a journal dated on the conversion
+//      date is refused with the reason, and the bill is still paid. A lock is for good: run before C, whose closed
+//      books would refuse the bill and its payment, and after A, B and D, which it would not change.
+//   F. Closing a form. A form opened from a list, and one opened from a customer: Close at the top right of the header
+//      bar goes back to the page it was opened from, and the side menu is there at once, every time (27 Dec 2026: the
+//      router keeps the pages just left in the document, hidden, and the closed form kept the menu away).
+//   G. A phone nobody typed. A new customer added without a phone: the phone field is empty as the form opens, after a
+//      click in it, after another country is picked, after only a country's code is typed and left, and on the saved
+//      customer's page (27 Dec 2026: the field used to fill "+251 " in by itself, as if a number had been entered).
+//   H. A line below zero (27 Dec 2026). An invoice with a line of −200.00: the line says what it takes off, the totals
+//      follow as it is typed, a total below zero is refused on the form with Save off, and the saved invoice shows the
+//      same subtotal and total as the form did.
+//   I. Allocated against received (27 Dec 2026). A payment for an invoice of its own: the amount follows what is
+//      settled until it is typed; more received than settled is amber and needs the tick (Keep … as a credit), which
+//      clears when more is left over; more settled than received, or than the invoice owes, is red; Record payment
+//      stays off until it is right, and the payment saved with the tick keeps the rest as the customer's credit. Run
+//      before C, whose closed books would refuse the payment.
+//   J. What is open for the name on a deposit line (28 Dec 2026). A customer with an open invoice chosen on a bank
+//      deposit's other-money line: the note under it says what they owe, Receive against them opens a small payment
+//      with the line's amount filled oldest first, and the payment recorded into undeposited funds is ticked on the
+//      deposit in the line's place. The deposit is not saved. Run before C, whose closed books would refuse the payment.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -574,9 +596,10 @@ try {
     await landed();
     made.supplierPath = pathOf();
     const balance = await textOf($('section[aria-label="Balance"]').first());
-    check(balance.includes("We owe, less what is not applied"), `the supplier's balance is not headed "We owe, less what is not applied": "${balance.slice(0, 200)}"`);
+    // Paid ahead and used on no bill yet: the balance names it an advance, never a bare minus (27 Dec 2026).
+    check(balance.includes("Paid in advance: not used on a bill yet"), `the supplier's balance is not headed "Paid in advance: not used on a bill yet": "${balance.slice(0, 200)}"`);
     check(/We owe 0\.00 · Not applied [−-]?1,000\.00/.test(balance), `the supplier does not show "We owe 0.00 · Not applied 1,000.00": "${balance.slice(0, 200)}"`);
-    check(/[−-]\s?1,000\.00 ?ETB/.test(balance), `the supplier's net balance is not −1,000.00 ETB: "${balance.slice(0, 200)}"`);
+    check(/1,000\.00 ?ETB advance/.test(balance) && !/[−-]\s?1,000\.00/.test(balance), `the supplier's balance does not read "1,000.00 ETB advance", with no minus: "${balance.slice(0, 200)}"`);
     return `journal ${made.journal}, 1,000.00 not applied for ${OPEN_ITEM_SUPPLIER}`;
   });
 
@@ -681,9 +704,6 @@ try {
     return says;
   });
 
-  // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
-  // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
-
   // Before C2, which closes the books through today: D1 posts today.
   await step("D1", "a bill on an accrual: its line clears the journal's accrual on 2100, and the cost is not posted again", async () => {
     const ACCRUED = /^2100 /;
@@ -723,6 +743,219 @@ try {
     check(cost.length === 1 && !cost.some((r) => r.some((c) => c.includes(ours))), `6500 shows the cost more than once (the bill posted to it as well): ${JSON.stringify(cost)}`);
     return `journal ${number} accrued 2,000.00 on 2100; bill ${billNo} (${ours}) cleared it`;
   });
+
+  // ----- E. The opening balances, finished and locked -----
+  // Before C, whose closed books would refuse the bill from the old books and its payment. Everything C does is dated
+  // after the conversion date, so it also shows the work after a lock going on as before.
+
+
+  await step("E1", "the opening balances locked with the equity move: read-only, a journal on the conversion date refused, a bill from the old books still paid", async () => {
+    await open("/opening-balances");
+    const finish = page.getByRole("button", { name: "Finish and lock…" });
+    if (!(await finish.count()) && /Locked on /.test(await mainText())) throw new Skip("the demo company's opening balances are locked already");
+    check(await finish.count(), "the opening balances page offers the owner no Finish and lock…");
+
+    // A bill still owed to a supplier on the conversion date, brought in before the lock and paid after it.
+    await page.getByLabel("A bill still owed to a supplier").check();
+    await choose("#supplier_id", new RegExp(`^${OPEN_ITEM_SUPPLIER}$`));
+    await $("#reference").fill(`E2E-E1-${stamp}`);
+    // The conversion date, from the lock pop-up's link to the trial balance as at it (the pop-up is in the page, closed).
+    const href = await page.locator('dialog a[href*="/reports/trial-balance?as_of="]').first().getAttribute("href");
+    const asAt = new URL(href ?? "/", base).searchParams.get("as_of");
+    check(/^\d{4}-\d{2}-\d{2}$/.test(asAt ?? ""), `the lock pop-up links to no trial balance as at the conversion date: ${href}`);
+    const [y, m, d] = asAt.split("-");
+    await $("#issue_date").fill(`${d}/${m}/${y}`);
+    await $("#amount").fill("1800");
+    await page.getByRole("button", { name: "Bring in the bill" }).click();
+    let bill = "";
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      bill = /Bill (\S+) brought in\./.exec(await mainText())?.[1] ?? "";
+      if (bill) break;
+      const refused = await refusals();
+      check(!refused, `bringing in the bill was refused: ${refused}`);
+      check(Date.now() < until, "bringing in the bill led nowhere");
+    }
+
+    await open("/opening-balances");
+    await page.getByRole("button", { name: "Finish and lock…" }).click();
+    const dialog = $("dialog[open]").first();
+    await dialog.waitFor();
+    check(/Lock the opening balances as at/.test(await textOf(dialog)), `the pop-up is not "Lock the opening balances as at …": ${(await textOf(dialog)).slice(0, 120)}`);
+    const lock = dialog.getByRole("button", { name: "Lock opening balances" });
+    check(await lock.isDisabled(), "Lock opening balances can be pressed before the tick");
+    const equity = dialog.locator('[data-assist="lock-equity"]');
+    check(await equity.count(), "the pop-up offers no move of Opening balance equity: the demo's opening stock leaves some on it");
+    await equity.getByRole("radio", { name: /Move it to/ }).check();
+    await choose(dialog.locator('select[name="move_equity_to"]'), /Retained earnings/);
+    await dialog.getByRole("checkbox").check();
+    await lock.click();
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      if (await $('[data-assist="opening-locked"]').count()) break;
+      const refused = (await dialog.locator("[role=alert]").allInnerTexts().catch(() => [])).map(tidy).join(" ");
+      check(!refused, `locking was refused: ${refused}`);
+      check(Date.now() < until, "locking led nowhere");
+    }
+    await open("/opening-balances");
+    const text = await mainText();
+    check(/Locked on .+ by .+, as at /.test(text), `the page does not say when, by whom and as at when it was locked: ${text.slice(0, 300)}`);
+    check(!(await page.getByRole("button", { name: /^(Post|Replace) opening balances$|^Bring in the/ }).count()), "the locked page still offers to post or bring in balances");
+    check(!(await page.getByRole("button", { name: "Finish and lock…" }).count()), "the locked page still offers Finish and lock…");
+    check(/How to correct a mistake now/.test(text), "the locked page does not say how to correct a mistake now");
+
+    // Opening balance equity now reads zero on the trial balance as at the conversion date.
+    await open(`/reports/trial-balance?as_of=${asAt}`);
+    const obe = (await cellsOf("main tbody tr")).find((r) => r.some((c) => /Opening balance equity/.test(c)));
+    // Its row's amounts only (the row also holds its name, and a fold or code when shown): none, or every one zero.
+    const amounts = (obe ?? []).filter((c) => /^[−-]?[\d,]+\.\d{2}$/.test(c));
+    check(amounts.every((c) => cents(c) === 0), `Opening balance equity is not zero as at the conversion date: ${JSON.stringify(obe)}`);
+
+    // A journal dated on the conversion date is refused, with the reason.
+    await fillJournal({ memo: `E2E E1 ${stamp}: dated in the old books`, lines: [{ account: MARKETING, debit: "100" }, { account: BANK, credit: "100" }] });
+    await $("#date").fill(`${d}/${m}/${y}`);
+    await page.getByRole("button", { name: "Save and close" }).click();
+    let told = "";
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      told = await refusals();
+      if (told) break;
+      check(!at(JOURNAL)(new URL(page.url())), "a journal dated on the conversion date was posted after the lock");
+      check(Date.now() < until, "the journal dated on the conversion date was neither posted nor refused");
+    }
+    check(/opening balances are locked/.test(told), `the journal was refused, but not because the opening balances are locked: ${told}`);
+
+    // The bill from the old books is still paid as any other: opened from the table of what was brought in.
+    await open("/opening-balances");
+    await $("main").getByRole("link", { name: bill, exact: true }).first().click();
+    await page.waitForURL(at(`/bills/${UUID}`));
+    await landed();
+    check(!(await page.getByRole("button", { name: "Void", exact: true }).count()), `bill ${bill} from the old books still offers Void after the lock`);
+    await page.getByRole("link", { name: "Pay this bill", exact: true }).click();
+    await page.waitForURL(at("/payments-made/new"));
+    await landed();
+    await $(`input[aria-label="Pay ${bill}"]`).fill("1800");
+    await $("#amount").fill("1800");
+    await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
+    return `locked as at ${asAt}, bill ${bill} paid after it`;
+  });
+
+  // ----- I. Allocated against received -----
+
+  await step("I1", "a payment that settles less or more than it brings: the note and the tick first, Record off until it is right, the rest kept as a credit", async () => {
+    await postDocument("invoice", async () => {
+      await choose("#contact_id", CUSTOMER);
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
+      if ((await price.inputValue()).trim() === "") await price.fill("6500");
+      await $('input[aria-label="Quantity"]').first().fill("1");
+    });
+    const number = await textOf($("h1 span.num").first());
+    const owed = cents(await figure("Balance due"));
+    check(owed > 0, `the posted invoice owes ${await figure("Balance due")}`);
+    const plain = (c) => (c / 100).toFixed(2);
+    await page.getByRole("link", { name: "Receive payment", exact: true }).first().click();
+    await page.waitForURL(at("/payments/new"));
+    await landed();
+    await discardKept("The payment form");
+
+    const amount = $("#amount").first();
+    const settle = $(`input[aria-label="Settle ${number}"]`).first();
+    const record = page.getByRole("button", { name: "Record payment" }).first();
+    const summary = $("[data-allocation]").first();
+    const note = $("[data-allocation-note]").first();
+    const keep = $('input[name="keep_as_credit"]').first();
+    const blocked = async () => (await $("[data-save-blocked]").count()) ? textOf($("[data-save-blocked]").first()) : "";
+
+    // Settled in full and no amount typed: the amount follows, and the payment can be recorded.
+    await settle.fill(plain(owed));
+    await page.waitForTimeout(300);
+    check((await amount.inputValue()) === money(owed), `with ${money(owed)} settled and nothing typed, Amount received holds "${await amount.inputValue()}"`);
+    check((await summary.getAttribute("data-allocation")) === "even", `settled in full, the summary reads ${await summary.getAttribute("data-allocation")}`);
+    check(await record.isEnabled(), `settled in full, Record payment is off: ${await blocked()}`);
+
+    // 1,000.00 more received than settled: amber, the reason by the button, and Record off until it is ticked.
+    await amount.fill(plain(owed + 100_000));
+    await page.waitForTimeout(300);
+    check((await note.getAttribute("data-allocation-note")) === "under", "1,000.00 more received than settled shows no amber note");
+    const told = await textOf(note);
+    check(told.includes("1,000.00 is not allocated") && /becomes a credit for Addis Conference Centre/.test(told), `the amber note says: "${told}"`);
+    check(!(await record.isEnabled()), "with 1,000.00 not allocated and not ticked, Record payment is on");
+    check(/tick Keep as a credit/.test(await blocked()), `beside the button it says "${await blocked()}", not to allocate or tick`);
+    check(/Keep ETB 1,000\.00 as a credit/.test(told), `the tick does not name ETB 1,000.00: "${told}"`);
+    await keep.check();
+    check(await record.isEnabled(), `ticked, Record payment is still off: ${await blocked()}`);
+
+    // More left over than was ticked: the tick clears, so the new amount is confirmed again.
+    await amount.fill(plain(owed + 150_000));
+    await page.waitForTimeout(300);
+    check(!(await keep.isChecked()), "1,500.00 left over after 1,000.00 was ticked, the tick is still set");
+    check(!(await record.isEnabled()), "1,500.00 left over and not ticked, Record payment is on");
+
+    // Less received than settled: red, Record off.
+    await amount.fill(plain(owed - 10_000));
+    await page.waitForTimeout(300);
+    check((await note.getAttribute("data-allocation-note")) === "over", "100.00 more settled than received shows no red note");
+    check((await textOf(note)).includes("100.00 more is allocated than was received"), `the red note says: "${await textOf(note)}"`);
+    check(!(await record.isEnabled()), "with more settled than received, Record payment is on");
+
+    // More settled than the invoice owes: red on its row.
+    await amount.fill(plain(owed + 100_000));
+    await settle.fill(plain(owed + 1));
+    await page.waitForTimeout(300);
+    const row = `${number} owes only ${money(owed)}.`;
+    check((await mainText()).includes(row), `settling a cent more than ${number} owes does not say "${row}"`);
+    check(!(await record.isEnabled()), "with a row above what its invoice owes, Record payment is on");
+
+    // Right again, ticked, recorded: the rest is the customer's credit.
+    await settle.fill(plain(owed));
+    await page.waitForTimeout(300);
+    await keep.check();
+    await send(record, at(`/payments/${UUID}`));
+    check((await mainText()).includes("1,000.00"), "the recorded payment's page does not show the 1,000.00 kept as a credit");
+    return `invoice ${number} settled with ${money(owed)}, 1,000.00 kept as the customer's credit`;
+  });
+
+  await step("J1", "a deposit line from a customer with an open invoice: the note, Receive against them, the payment ticked in the line's place", async () => {
+    await postDocument("invoice", async () => {
+      await choose("#contact_id", CUSTOMER);
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
+      if ((await price.inputValue()).trim() === "") await price.fill("6500");
+      await $('input[aria-label="Quantity"]').first().fill("1");
+    });
+    await open("/banking/deposits/new");
+    await discardKept("The deposit form");
+
+    // The name chosen on an other-money line: what is open for it, under the line.
+    await choose($('select[aria-label="Line 1 received from"]').first(), CUSTOMER);
+    await $('input[aria-label="Line 1 amount"]').first().fill("1000");
+    const note = $('[data-name-note="customer"]').first();
+    await note.waitFor({ timeout: WAIT });
+    const told = await textOf(note);
+    check(/^Addis Conference Centre has \d+ open invoices?, ETB [\d,]+\.\d{2}\./.test(told), `the note under the line says: "${told}"`);
+    check(told.includes("Keep as other money"), `the note offers no Keep as other money: "${told}"`);
+
+    // Receive against them: the line's amount, filled oldest first, recorded into undeposited funds.
+    await note.getByRole("button", { name: "Receive against them" }).click();
+    const dialog = page.getByRole("dialog", { name: "Receive a payment from Addis Conference Centre" });
+    await dialog.waitFor();
+    check((await dialog.locator('input[name="amount"]').inputValue()) === "1,000.00", `the dialog's amount is "${await dialog.locator('input[name="amount"]').inputValue()}", not the line's 1,000.00`);
+    const first = await dialog.locator('input[name^="alloc:"]').first().inputValue();
+    check(first !== "" && cents(first) > 0, `the oldest invoice is not filled: "${first}"`);
+    const record = dialog.getByRole("button", { name: "Record payment" });
+    check(await record.isEnabled(), `Record payment is off: ${await dialog.locator("[data-save-blocked]").allInnerTexts()}`);
+    await record.click();
+    await dialog.waitFor({ state: "detached", timeout: WAIT });
+    await page.waitForTimeout(300);
+
+    // Ticked in the line's place, and the line gone.
+    const recorded = "Payment from Addis Conference Centre, ETB 1,000.00, is recorded into undeposited funds and ticked on this deposit.";
+    check((await mainText()).includes(recorded), `the deposit does not say "${recorded}"`);
+    check((await page.locator('input[aria-label="Deposit 1,000.00 from Addis Conference Centre"]:checked').count()) >= 1, "no payment of 1,000.00 from Addis Conference Centre is ticked among the payments waiting");
+    check((await $('input[aria-label="Line 1 amount"]').first().inputValue()) === "", "the line of 1,000.00 is still on the deposit");
+    return "the note, the payment of 1,000.00 recorded from the line and ticked in its place (the deposit itself not saved)";
+  });
+
+  // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
+  // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
 
   await step("C1", "a reconciled expense, edited: the pop-up first, Cancel changes nothing, Yes saves, the reconciliation lists the change", async () => {
     await open("/expenses/new");
@@ -827,6 +1060,123 @@ try {
     await open(`/close?period_end=${today}`);
     check(/The books are closed through/.test(await mainText()), "after the confirmed edit the books are no longer closed");
     return `invoice ${number}, ${money(before)} to ${money(after)}, books closed through ${today}`;
+  });
+
+  // ----- F. Closing a form -----
+
+  await step("F1", "a form closed from the top right goes back to where it was opened from, with the side menu at once", async () => {
+    const rail = page.locator("[data-rail]").first();
+    const close = $("[data-entry-close]");
+    /** Opens the form from the link on this page, sees it fill the window, and leaves it by `leave`, back to `back`. */
+    const roundTrip = async (link, form, leave, back, label, n = 0) => {
+      await link.click();
+      await page.waitForURL(at(form), { timeout: WAIT });
+      await landed();
+      check(!(await rail.isVisible()), `${label}: the side menu still shows on the form`);
+      check(await close.count() === 1 && /Close/.test(await textOf(close.first())), `${label}: no Close at the top right of the form`);
+      const box = await close.first().boundingBox();
+      check(box && box.y < 120 && box.x + box.width > 1366 - 200, `${label}: Close is not at the top right (${JSON.stringify(box)})`);
+      await leave();
+      await page.waitForURL(back, { timeout: WAIT });
+      await rail.waitFor({ state: "visible", timeout: 3_000 }).catch(() => {});
+      check(await rail.isVisible(), `${label}: back on ${pathOf()}, the side menu is not there`);
+      check(!(await close.count()), `${label}: Close still shows on ${pathOf()}`);
+      // The menu comes back under a pointer that has not moved (Cancel is at the foot on the left): it opens no card by itself.
+      await page.waitForTimeout(500);
+      check(!(await page.locator("#rail-pages").isVisible()), `${label}: a card of the side menu opened by itself under the pointer on ${pathOf()}`);
+      // The form just left is still in the document, hidden by the router (the cause of the bug): noted, not checked.
+      if (n === 1) note(`after closing the form, ${await page.locator('[style*="display: none"] [data-entry-bar]').count()} hidden form(s) kept in the document`);
+      await landed();
+    };
+
+    await open("/bills?status=open");
+    check(await rail.isVisible(), "the bills list shows no side menu");
+    const fromList = (u) => u.pathname === "/bills" && u.searchParams.get("status") === "open";
+    // Three times in a row: the side menu came back only after two more pages had pushed a closed form out.
+    for (const n of [1, 2, 3]) {
+      await roundTrip($('main a[href="/bills/new"]').first(), "/bills/new", () => close.first().click(), fromList, `from the list, round ${n}`, n);
+    }
+    await roundTrip($('main a[href="/bills/new"]').first(), "/bills/new",
+      () => $("[data-entry-bar]").getByRole("link", { name: "Cancel", exact: true }).click(), fromList, "Cancel at the foot");
+
+    await open("/customers");
+    await page.getByRole("link", { name: CUSTOMER }).first().click();
+    await page.waitForURL(at(`/customers/${UUID}`), { timeout: WAIT });
+    await landed();
+    const customer = pathOf();
+    await roundTrip($('main a[href^="/invoices/new?customer="]').first(), "/invoices/new", () => close.first().click(),
+      (u) => u.pathname === customer, "from a customer");
+    return `a bill from the list four times, an invoice from ${customer}`;
+  });
+
+  // ----- G. A phone nobody typed -----
+
+  await step("G1", "a new customer with no phone: the phone field stays empty as it opens, after a click, after another country, and once saved", async () => {
+    const phone = $('main input[name="phone"]').first();
+    const name = $('main input[name="name"]').first();
+    const empty = async (when) => {
+      const held = await phone.inputValue();
+      check(held === "", `${when}, the phone field holds "${held}" though nobody typed a number`);
+    };
+    await open("/customers/new");
+    await discardKept("New customer");
+    await empty("as the form opens");
+    await phone.click();
+    await empty("after a click in it");
+    await name.click(); // leaves the phone field
+    await empty("after leaving it");
+    await choose('main select[name="address.country"]', /Kenya/);
+    await page.waitForTimeout(300);
+    await empty("after Kenya is picked");
+    check(/\+254/.test((await phone.getAttribute("placeholder")) ?? ""), "the grey example does not show Kenya's code once Kenya is picked");
+    await phone.fill("+254 ");
+    await name.click();
+    await empty("after only Kenya's code is typed and the field is left");
+    await name.fill(`E2E G1 ${stamp}`);
+    await send($("[data-entry-bar]").getByRole("button", { name: "Add customer" }), at(`/customers/${UUID}`));
+    await empty("on the saved customer's page");
+    return `${pathOf()} saved with no phone`;
+  });
+
+  // ----- H. A line below zero -----
+
+  await step("H1", "an invoice with a line below zero: the line says what it takes off, the totals follow as it is typed, the saved invoice shows the same", async () => {
+    await open("/invoices/new");
+    await discardKept("The invoice form");
+    await choose("#contact_id", CUSTOMER);
+    const cell = (label, i) => $(`[aria-label="${label}"]`).nth(i);
+    const noTax = async (i) => { if (await $('select[aria-label="Tax"]').count()) await cell("Tax", i).selectOption(""); };   // plain sums
+    await cell("Description", 0).fill(`E2E H1 ${stamp}: roasted coffee`);
+    await cell("Quantity", 0).fill("1");
+    await cell("Unit price", 0).fill("1000");
+    await noTax(0);
+    await page.getByRole("button", { name: "+ Add line" }).first().click();
+    await cell("Description", 1).fill(`E2E H1 ${stamp}: bottles returned`);
+    await cell("Quantity", 1).fill("1");
+    await noTax(1);
+
+    // Below zero in all: said on the form, and Save is off.
+    await cell("Unit price", 1).fill("-2000");
+    await page.waitForTimeout(300);
+    const refused = await refusals();
+    check(refused.includes("The total is −1,000.00. Record a credit note instead."), `a total of −1,000.00 is not refused on the form: "${refused || "nothing in red"}"`);
+    const save = page.getByRole("button", { name: "Save draft" }).first();
+    check(await save.isDisabled(), "Save draft is on while the total is below zero");
+
+    // A line of −200.00: what it takes off, and the totals at once, before Save.
+    await cell("Unit price", 1).fill("-200");
+    await page.waitForTimeout(300);
+    check((await mainText()).includes("Takes 200.00 off the subtotal."), "the line of −200.00 does not say what it takes off the subtotal");
+    check(!(await refusals()).includes("The total is"), `a total of 800.00 is still refused: ${await refusals()}`);
+    const typed = [cents(await figure("Subtotal")), cents(await figure("Total"))];
+    check(typed[0] === 80000 && typed[1] === 80000, `the form shows a subtotal of ${money(typed[0])} and a total of ${money(typed[1])}, not 800.00 and 800.00`);
+    check(!(await save.isDisabled()), "Save draft is still off with a total of 800.00");
+
+    await send(save, at(`/invoices/${UUID}`));
+    const saved = [cents(await figure("Subtotal")), cents(await figure("Total"))];
+    check(saved[0] === typed[0] && saved[1] === typed[1], `the saved invoice shows ${money(saved[0])} and ${money(saved[1])}, the form showed ${money(typed[0])} and ${money(typed[1])}`);
+    check((await textOf($("main table").first())).includes("−200.00"), "the saved invoice does not list the line of −200.00");
+    return `subtotal and total ${money(saved[1])} on the form and on the saved invoice`;
   });
 
 } catch (error) {

@@ -39,12 +39,13 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 3. In **Pay now**, type what you are paying on each bill. Or click **Pay all, with withholding** to pay every bill in
    full with the suggested withholding, or type the amount first and click **Spread the amount** to share it over the
    oldest bills.
-4. Under **Payment**, check **Amount paid**: what reaches the supplier.
+4. Under **Payment**, check **Amount paid**: what reaches the supplier. Until you type it, it follows what you put in
+   **Pay now**, less the tax withheld.
 5. Check **Tax withheld** and type the **Withholding receipt number** you give the supplier (see below).
 6. Type any **Bank fee** the bank charged you.
 7. Set the **Date**, the **Payment method** and **Paid from**: the account the money left.
 8. Type the transfer number in **Reference (transfer number)**. For a cheque, type the **Cheque number**.
-9. Check the totals above the form, then click **Record payment**.
+9. Check the summary under the bills, then click **Record payment**.
 
 ![Paying Ethio Telecom's open bills, with the amounts filled in](shot:purchases-pay-bills)
 
@@ -55,18 +56,30 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 | **Withholding receipt number** | The number of the withholding receipt you give the supplier. |
 | **Bank fee** | What the bank charged for the transfer. It is added to what leaves the account. |
 | **Date** | When the money left. |
-| **Payment method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
+| **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money**, **Card**, **Other**, or one of your company's own. **+ Add new** adds another: see [Payment methods of your own](#payment-methods-of-your-own). A payment from an account that is not a bank, cash or wallet account cannot be by cheque. |
 | **Paid from** | The bank, cash or mobile money account the money left, or another account marked **Can pay bills**. Under the list you see its balance and what it will be after this payment, for example **Balance ETB 1,250,000.00 · after this payment ETB 950,000.00**; the line turns red when a bank, wallet or cash account would go below zero. Only roles that may see the books or the bank see balances. |
 | **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
 | **Reference** | The bank's transfer number, or anything that identifies the payment. |
 
-Above the **Payment** section, three totals keep you right:
+### When allocated and paid differ
 
-- **Settles**: the amount paid plus the tax withheld. That is what comes off the bills.
-- **Allocated**: what you typed against bills.
-- **Advance**: what settles but is not allocated. It stays with the supplier as an advance for their next bill.
+Above the **Payment** section, the summary shows **Paid**, **Tax withheld** (when there is), **Allocated** and **Not
+allocated**. The amount paid plus the tax withheld is what comes off the bills. While it differs from what you
+allocated, a note says why, the reason shows beside **Record payment**, and the button stays off.
 
-To pay a supplier in advance with no bill, tick **Pay no bill now: keep it all as an advance to the supplier**.
+- **More allocated than paid** (red): "ETB 500.00 more is allocated than was paid and withheld. Lower an allocation or
+  raise the amount."
+- **More than a bill owes** (red, on its row): "BILL-0031 owes only 3,000.00."
+- **Less allocated than paid** (amber): "ETB 2,000.00 is not allocated. Saved like this it becomes an advance to Selam
+  Supplies, and their balance shows 2,000.00 advance until it is used." Click **Spread the amount**, or tick **Keep
+  ETB 2,000.00 as an advance** to keep it on purpose, for their next bill.
+
+To pay a supplier in advance with no bill, type the amount and tick **Keep … as an advance**. The tick keeps the amount
+it names: leave more over after ticking it and it clears, so you confirm the new amount. Evenbooks checks again when
+you save, and a payment that leaves money over without the tick is not recorded.
+
+The supplier list and the supplier's page show an advance as **2,000.00 advance**, never as a minus, linked to **Pay
+bills**, where **Credits available** lists the payments it comes from.
 
 ### Withholding tax
 
@@ -114,11 +127,67 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 
 ### Foreign-currency bills
 
-If the supplier bills you in another currency, choose it in **Currency**. Paying from an account in that currency, you
-can type the **Rate**; leave it empty for the company's rate for the date, or the official rate when the company
-entered none. Paying from a birr account, type **Amount
-paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
-gain or loss.
+If the supplier bills you in another currency, choose it in **Currency**. **Paid from** offers the accounts in that
+currency and in your company's; one in a third currency is greyed, and pointing at it says why (money moves between
+currencies with a [transfer](guide:banking/transfers-and-cash-counts)). The **Rate** is filled in for the payment's
+date and says whose it is: your company's own rate of that day, otherwise the official rate with its source and day.
+It follows the date until you type your own.
+
+Paying from a birr account, **Amount paid in ETB, before the bank's fee** is the amount at the rate, with the sum under
+it, for example **USD 2,000.00 × 132.50 = ETB 265,000.00**. When the bank took another ETB amount, type it from the
+bank slip and the rate is worked out from it. Whichever you typed last stays.
+
+Each bill is settled at the rate it was entered at, and the difference is an exchange gain or loss. The form shows it
+before you save, for example "Exchange loss ETB 2,500.00: BILL-0042 was entered at 131.25." The payment's page shows the
+rate, the amount in ETB and the gain or loss booked. **Confirm** on a scheduled payment, and a refund in another
+currency, fill in the rate the same way.
+
+A bill paid in parts clears to the cent. Each part comes off at the bill's rate, and the payment that pays it off takes
+exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The payment's
+page can show that cent where the form did not.
+
+### Open in more than one currency
+
+A supplier can have bills open in more than one currency, for example one in ETB and two in USD. The form shows one
+currency at a time, so Evenbooks points to the others:
+
+- The form opens on a currency with something open: the supplier's own currency if anything is open in it, otherwise
+  the currency of the bill due first.
+- Above the bills, a note names what is open in each other currency, for example "Also open in USD: 2 bills,
+  USD 1,200.00". Click **Switch to USD** to see those bills instead. It does the same as choosing USD in **Currency**:
+  **Paid from** starts again from an account that can pay in USD, and the **Pay now** amounts are cleared.
+- When nothing is open in the currency shown, "No open bills in ETB" is followed by the currencies that have open
+  bills, each with its switch.
+
+A supplier credit or an advance is used only in its own currency. When a USD supplier credit has nothing open in USD
+to go to, **Apply credit** says so and how many bills are open in other currencies, for example "No other open bill in
+USD. 1 is open in ETB; a credit applies only in its own currency." A USD payment with an advance left says the same on
+its page.
+
+## Payment methods of your own
+
+Besides the six methods every company has, you can name the ways you really pay, such as each bank's transfers or
+cheques. Each method you add works like one of the six, for good, and follows its rules.
+
+For example, you pay some suppliers by cheques from your Dashen Bank cheque book:
+
+1. On **Pay bills**, open **Payment method** and choose **+ Add new**.
+2. In **Method name**, type "Dashen cheque". In **Works like**, choose **A cheque (needs its number)**.
+3. Click **Save method**. It is chosen on the form, and **Cheque number** appears.
+4. Type the cheque's number, for example 000301, and record the payment.
+
+What each kind brings with it:
+
+| Works like | On a payment made |
+| --- | --- |
+| **A cheque** | Needs the **Cheque number**, and can be printed from the payment's page. It is not offered in **Pay many bills**: cheques are written one supplier at a time. |
+| **A bank transfer** or **Mobile money** | Its payments are in the [bank payment file](#make-a-bank-payment-file) under **Bank transfer** or **Mobile money**. A method "Dashen transfer" that works like a bank transfer is in the file with your other transfers. |
+| **Cash** | Gets the warning when a payment in cash is above the limit. |
+
+The payment list, the payment's page and the transactions report name the method. To rename it or switch it off, go
+to [Settings › Sales › Payment methods](guide:settings/sales-settings#payment-methods-of-your-own): a method switched
+off is no longer offered, and the payments and scheduled payments that have it keep it, so confirming a payment
+scheduled by it still works.
 
 ## Use a credit
 
@@ -233,7 +302,8 @@ A recorded payment with a wrong date, account, method, reference, amount, withho
 1. Open the payment and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. In **Reason for the change**, say why, for example "The transfer was 5,000, on the 13th". Required.
 3. In **Bills to pay**, each bill shows what it would owe without this payment. Change the **Pay** amounts, or move
-   the payment to another of the supplier's bills. What you do not allocate is an advance to the supplier.
+   the payment to another of the supplier's bills. What you do not allocate is an advance to the supplier: the tick
+   starts set for what the payment already left over, and leaving more over asks you to tick it again.
 4. Change the amount, the tax withheld and its receipt number, the bank fee, the date, the method, the account, the
    cheque number or the reference.
 5. Click **Save changes**.
@@ -271,6 +341,7 @@ the change.
 
 1. Go to **Purchases › Pay many bills**.
 2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
+   **Pay from** offers the accounts in your company's currency; one in another currency is greyed.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills
@@ -286,6 +357,13 @@ first (see [Use a credit](#use-a-credit)), then come back for the rest.
 
 ![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
 
+### Bills open in other currencies
+
+A run pays only in your company's currency. When bills are open in another currency, a note above the suppliers says
+how many and how much in each, for example "Also open in USD: 3 bills, USD 4,500.00", with a link for each supplier,
+such as **Pay Abay Freight in USD**. The link opens **Pay bills** for that supplier, already in USD. Pay them there,
+one supplier at a time.
+
 ## Schedule a payment for later
 
 A scheduled payment is a plan, not money: nothing is in the books until someone confirms the money went out.
@@ -299,6 +377,9 @@ A scheduled payment is a plan, not money: nothing is in the books until someone 
 6. Click **Schedule payment**.
 
 A bill can be in only one scheduled payment at a time. The bill's page shows the plan, with **Pay now instead**.
+
+A plan is in one currency. When the supplier's bills are open in more than one, choose it in **Currency**; the form
+opens on one as **Pay bills** does, and a note names what is open in the others, each with its switch.
 
 ![Scheduled payments still to pay](shot:purchases-scheduled-payments)
 

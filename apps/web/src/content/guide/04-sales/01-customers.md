@@ -19,7 +19,10 @@ Conference Centre and Hamburg Kaffee Import GmbH.
 
 Go to **Sales › Customers**. The list shows each customer's **Name**, **TIN**, **Terms**, **Credit limit** and what they
 **Owes**, in your company's currency: their open invoices, less anything of theirs that is not applied yet. A
-customer who owes in another currency shows that amount in small type under the total.
+customer with something open in another currency shows it in small type under the total, in that currency, with how
+many invoices are open in it. **USD 1,200.00 · 2** means two invoices are open in dollars, and USD 1,200.00 is what they
+come to, less anything of theirs in dollars that is not applied yet. An amount a journal entry put on their account
+counts as an invoice here.
 
 - Type part of a name or a TIN in **Search by name or TIN** and click **Search**.
 - Tick **Include archived** to see customers you have archived as well.
@@ -34,7 +37,7 @@ Every page that shows what a customer owes reads the same three figures from the
 | --- | --- |
 | **Owes** | What is still open on their posted invoices, and on amounts a journal entry put on their account as owed |
 | **Not applied** | What they have that is waiting to be used: credit notes, payments not applied to an invoice, and credits a journal entry put on their account |
-| The main figure | **Owes** less **Not applied**. It is below zero when more is waiting than they owe |
+| The main figure | **Owes** less **Not applied**. When more is waiting than they owe, it reads as their credit, for example **2,000.00 credit**, never as a minus |
 
 When nothing is waiting, only the main figure shows. When something is, **Owes** and **Not applied** show in small type
 under it, with **Use credits**: it opens **Receive a payment** for that customer, where the credit is applied to an
@@ -60,7 +63,7 @@ the credit limit, the statements and the AR ageing all agree, because they all r
 | --- | --- |
 | **Name** | The name to print on invoices, for example "Sheger Grand Hotel". Required. |
 | **Email** | Where invoices, statements and reminders are sent. Without it, you can still print or share by WhatsApp. |
-| **Phone** | The customer's number. The country code follows the country you choose below. WhatsApp messages go to this number. |
+| **Phone** | The customer's number. Type it as you dial it: 0911 234 567 becomes +251 911 234 567 when you leave the field, with the code of the country you choose below. The grey +251 is only an example: a customer without a phone keeps the field empty. WhatsApp messages go to this number. |
 | **Website** | Optional, for example `example.com`. |
 | **Terms** | The payment terms that set the due date on their invoices, for example Net 30. |
 | **Credit limit** | The most they should owe you. Empty means no limit. Going over it warns; it does not block. |
@@ -90,17 +93,51 @@ Click a customer's name in the list to open their page.
 
 - **Balance** shows what they owe on open invoices. When something of theirs is not applied, the label reads
   **Owes, less what is not applied**, and **Owes**, **Not applied** and **Use credits** show under the figure. If any of
-  it is past its due date, **Overdue** shows how much. If they owe in another currency, the page shows that amount too.
-  When the balance is over the credit limit, the limit is shown with **: over the limit**.
+  it is past its due date, **Overdue** shows how much. When something is open in another currency, **Open in each
+  currency** lists every currency on its own row (see below). When the balance is over the credit limit, the limit is
+  shown with **: over the limit**.
+- **Open quotes and orders** shows their live quotes and open sales orders, when they have any (see below).
 - **Recent invoices** lists their latest posted invoices with what is still due and a status such as **Paid**,
   **Due in 12 days** or **Overdue 5 days**.
 - **Customer details** is the same form as above. Change what you need and click **Save customer**.
 
-The buttons at the top start new work with this customer already chosen:
+The buttons at the top start new work with this customer already chosen. Each shows only to a role that may do that
+work, and not on an archived customer:
 
 - **New invoice** opens a new invoice for them.
 - **Receive payment** opens the payment form with their open invoices.
 - **Statement** opens their statement. See [Statements and reminders](guide:sales/statements-and-reminders).
+
+### Open in more than one currency
+
+The main figure on **Balance** is all of it in your company's currency, each invoice at its own rate. When the
+customer also has something open in another currency, the card adds **Open in each currency**: one row for each
+currency, your company's own first, saying what is open in it and how many. For example **USD · 2 invoices,
+USD 1,200.00, less USD 100.00 not applied**: two dollar invoices are open for USD 1,200.00, and USD 100.00 of theirs
+(a credit note or a payment) is waiting to be used. Each row has two buttons:
+
+- **Receive payment in USD** opens **Receive a payment** for the customer with USD chosen, so the form lists their
+  dollar invoices. It shows only to a role that may record payments received, and not on an archived customer.
+- **See them** opens **Sales › Invoices** with only this customer's open invoices in USD. The list says so above it,
+  for example **Open invoices of Hamburg Kaffee Import GmbH in USD**. Click **Show all** to see every invoice again.
+
+When nothing is open in your company's currency but something is in another, the card says so first, for example
+"Nothing open in ETB. Open in USD: 2 invoices, USD 1,200.00." That way a customer who owes only in dollars never
+looks settled. An amount a journal entry put on their account in that currency counts as well, for example
+**1 invoice and 1 amount owed by journal**; **See them** lists the invoices.
+
+### Open quotes and orders
+
+When the customer has live quotes or open sales orders, **Open quotes and orders** shows under **Balance**, one row
+for each currency, for example **2 quotes, USD 550.00** and **1 sales order, USD 600.00**. Click one to open
+**Sales › Quotes** or **Sales › Sales orders** with only this customer's, in that currency.
+
+- A quote counts while it is **Sent** and its **Expiration date** has not passed, and once it is **Accepted**, until
+  it is converted. A sent quote past its date no longer counts, even before it shows as **Expired**. Drafts, declined
+  and cancelled quotes do not count.
+- A sales order counts once it is **Confirmed**, at its whole amount, until it is **Invoiced** or cancelled.
+
+Quotes and orders are not part of the balance: nothing is owed until you invoice them.
 
 ## Credit limits
 

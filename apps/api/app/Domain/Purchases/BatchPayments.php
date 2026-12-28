@@ -73,7 +73,8 @@ final class BatchPayments
                 try {
                     $payment = $this->pay->handle([
                         'contact_id' => (string) $supplier->getKey(), 'account_id' => $data['account_id'], 'payment_date' => $data['payment_date'],
-                        'method' => $data['method'], 'reference' => $data['reference'] ?? null, 'currency' => $currency, 'fx_rate' => $data['fx_rate'] ?? null,
+                        'method' => $data['method'], 'payment_method_id' => $data['payment_method_id'] ?? null,
+                        'reference' => $data['reference'] ?? null, 'currency' => $currency, 'fx_rate' => $data['fx_rate'] ?? null,
                         'amount' => $cash->toDecimalString(), 'withholding' => $withholding->isZero() ? null : $withholding->toDecimalString(),
                         'withholding_certificate' => $wh['certificate'] ?? null, 'allocations' => $allocations,
                     ], $userId);

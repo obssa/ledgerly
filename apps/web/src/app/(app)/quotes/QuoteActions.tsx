@@ -4,7 +4,8 @@ import { DateInput } from "@/components/DateInput";
 import { EmailNotSaved } from "@/components/EmailNotSaved";
 
 import { useActionState, useState, type ReactNode } from "react";
-import type { QuoteDetail } from "@/lib/api";
+import type { PaymentMethodList, QuoteDetail } from "@/lib/api";
+import { PaymentMethodSelect } from "@/components/QuickAdd";
 import { todayIn } from "@/lib/dates";
 import { invoiceRecipients } from "@/lib/invoice";
 import { convertQuote, deliverGoods, emailQuote, takeOrderDeposit } from "./actions";
@@ -16,9 +17,10 @@ import { GoodsWarehouse } from "@/components/GoodsWarehouse";
 import { stockNeeds } from "@/lib/onHand";
 import { pickWarehouse, type WarehouseChoice } from "@/lib/warehouses";
 import { OnHandHint, useStockOnHand } from "@/components/StockOnHand";
-import { ActionMessages, ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
+import { LineText } from "@/components/LineText";
 
 /*
  * What can be done with a quote or sales order, each in its pop-up on the document's page (QuoteView): email it, make
@@ -67,13 +69,12 @@ export function QuoteStepForm({ doc, step, intro, button, busy, note, until, dan
       {note && (
         <div>
           <label className="field-label" htmlFor={`${step}-note`}>{note}</label>
-          <input className="field" id={`${step}-note`} name="note" maxLength={500} />
+          <LineText className="field" id={`${step}-note`} name="note" maxLength={500} />
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className={danger ? DANGER_BUTTON : "btn btn-primary"} disabled={pending}>{pending ? busy : button}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -100,12 +101,11 @@ export function QuoteEmail({ doc }: { doc: QuoteDetail }) {
       </div>
       <div>
         <label className="field-label" htmlFor="quote-note">Message</label>
-        <input className="field" id="quote-note" name="note" maxLength={500} />
+        <LineText className="field" id="quote-note" name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || mailTo.trim() === ""}>{pending ? "Sending…" : "Send"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -153,18 +153,14 @@ export function QuoteConvert({ doc }: { doc: QuoteDetail }) {
         <label className="field-label mt-2" htmlFor="convert-number">Number of the new document</label>
         <input className="field" id="convert-number" name="number" maxLength={40} />
       </details>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" name="to" value="invoice" className="btn btn-primary" disabled={pending}>{pending ? "Making…" : quote ? "Make an invoice" : "Make the invoice"}</button>
         {quote && <button type="submit" name="to" value="sales_order" className="btn" disabled={pending}>Make a sales order</button>}
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
 
-const METHODS: Record<string, string> = {
-  bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
-};
 
 /** A bank, cash or wallet account the deposit can go into (getMoneyAccounts); its balance only when the member may see it. */
 export type DepositAccount = { id: string; code: string; name: string; currency?: string; base?: string; parent_id?: string | null; balance?: string };
@@ -173,7 +169,7 @@ export type DepositAccount = { id: string; code: string; name: string; currency?
  * 161: money the customer pays on a confirmed order before it is invoiced. It is recorded as a payment received, held as
  * the customer's credit, and each invoice made from the order uses it when approved. At most what is still to be paid.
  */
-export function QuoteDeposit({ doc, accounts }: { doc: QuoteDetail; accounts: DepositAccount[] }) {
+export function QuoteDeposit({ doc, accounts, paymentMethods }: { doc: QuoteDetail; accounts: DepositAccount[]; paymentMethods?: PaymentMethodList }) {
   const [state, action, pending] = useActionState(takeOrderDeposit, undefined);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
@@ -216,21 +212,17 @@ export function QuoteDeposit({ doc, accounts }: { doc: QuoteDetail; accounts: De
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className="field-label" htmlFor="deposit-method">Payment method</label>
-          <select className="field" id="deposit-method" name="method" defaultValue="bank_transfer" required>
-            {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </div>
+        {/* 173: one of the company's payment methods, sent with the kind it works like. */}
+        <PaymentMethodSelect id="deposit-method" methods={paymentMethods?.data ?? []} defaultKind="bank_transfer" canAdd={Boolean(paymentMethods?.can.add)}
+          invalid={Boolean(state?.fields?.method || state?.fields?.payment_method_id)} />
         <div>
           <label className="field-label" htmlFor="deposit-reference">Reference</label>
           <input className="field" id="deposit-reference" name="reference" maxLength={100} placeholder={`Deposit on ${doc.number ?? "the order"}`} />
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the deposit"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -303,12 +295,11 @@ export function QuoteDeliver({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
       </div>
       <div>
         <label className="field-label" htmlFor="delivered-note">Note</label>
-        <input className="field" id="delivered-note" name="note" maxLength={500} />
+        <LineText className="field" id="delivered-note" name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the delivery note"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

@@ -84,12 +84,13 @@ final class CreditNoteController extends Controller
             'lines.*.unit_price' => ['required', 'decimal:0,2', 'gt:0'],
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'income')],
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id'), \App\Http\Requests\SaveInvoiceRequest::notWithholding()],   // 172
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')],   // the company's own (row-level security)
             'restock' => ['sometimes', 'boolean'],   // the goods came back into stock (058)
-        ], ['notes.required' => 'Say why: the reason is printed on the credit note.']);
+        ], ['notes.required' => 'Say why: the reason is printed on the credit note.',
+            'lines.*.quantity.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE, 'lines.*.unit_price.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE]);
 
         // The customer is the invoice's: exempt from VAT, a line sent without a tax choice takes the exempt rate (CustomerExemption).
         $data = \App\Domain\Tax\CustomerExemption::withDefaults(app(CurrentCompany::class)->get(), [...$data, 'tax_mode' => $invoice->tax_mode], (string) $invoice->contact_id);

@@ -6855,6 +6855,1052 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T210: the opening balances are locked once, for good (168). A company is never created locked; an accountant
+-- cannot lock; the lock needs when and by whom and a conversion date. Once locked: nothing posts on or before the
+-- conversion date (the day after does), the opening entry is never reversed, no stock moves on or before it, no
+-- invoice from the old books is added, one there keeps what it was brought in with and is never voided (its notes
+-- may change), and the lock, its author and the conversion date never change, for the owner role too. Another
+-- company is not touched. A company of its own, T210, owner f1, accountant c4. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency, conversion_date) VALUES
+  ('00000000-0000-0000-0000-0000002100c0', '00000000-0000-0000-0000-0000000000a0', 'Company T210', 'ET', 'ETB', '2026-06-30');
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000002100c0', '00000000-0000-0000-0000-0000000000f1', 'owner'),
+  ('00000000-0000-0000-0000-0000002100c0', '00000000-0000-0000-0000-0000000000c4', 'accountant');
+INSERT INTO accounts (id, company_id, code, name, type) VALUES
+  ('00000000-0000-0000-0000-0000002100a1', '00000000-0000-0000-0000-0000002100c0', 'T210-1', 'Cash T210', 'asset'),
+  ('00000000-0000-0000-0000-0000002100a2', '00000000-0000-0000-0000-0000002100c0', 'T210-2', 'Capital T210', 'equity');
+INSERT INTO contacts (id, company_id, name, is_customer) VALUES
+  ('00000000-0000-0000-0000-0000002100d1', '00000000-0000-0000-0000-0000002100c0', 'Customer T210', true);
+INSERT INTO items (id, company_id, sku, name, type) VALUES
+  ('00000000-0000-0000-0000-0000002100b1', '00000000-0000-0000-0000-0000002100c0', 'T210-SKU', 'Coffee T210', 'inventory');
+INSERT INTO warehouses (id, company_id, name) VALUES
+  ('00000000-0000-0000-0000-0000002100b2', '00000000-0000-0000-0000-0000002100c0', 'Store T210');
+DO $$ BEGIN
+  -- a: a company is not created locked.
+  BEGIN
+    INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency, conversion_date, opening_locked_at, opening_locked_by) VALUES
+      ('00000000-0000-0000-0000-0000002100c9', '00000000-0000-0000-0000-0000000000a0', 'Born locked T210', 'ET', 'ETB', '2026-06-30', now(), '00000000-0000-0000-0000-0000000000f1');
+    RAISE EXCEPTION 'FAIL T210a: a company was created with its opening balances locked';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002100c0', true) \gset ignore_
+DO $$
+DECLARE
+  co      constant uuid := '00000000-0000-0000-0000-0000002100c0';
+  cash    constant uuid := '00000000-0000-0000-0000-0000002100a1';
+  capital constant uuid := '00000000-0000-0000-0000-0000002100a2';
+  item    constant uuid := '00000000-0000-0000-0000-0000002100b1';
+  store   constant uuid := '00000000-0000-0000-0000-0000002100b2';
+  opening constant uuid := '00000000-0000-0000-0000-0000002100e1';
+  old_inv constant uuid := '00000000-0000-0000-0000-0000002100f1';
+  day     date;
+BEGIN
+  -- b: before the lock, the opening entry, stock on hand and an invoice from the old books go in on or before the date.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (opening, co, 1, '2026-06-30', 'ETB', 'opening');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (co, opening, 1, cash, 1000, 0, 1000), (co, opening, 2, capital, 0, 1000, -1000);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, reference) VALUES
+    (co, item, store, '2026-06-30', 'opening', 10, 50, 'Opening T210');
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, due_date, currency, total, amount_due, opening) VALUES
+    (old_inv, co, 'invoice', 'OLD-T210', '00000000-0000-0000-0000-0000002100d1', '2026-06-15', '2026-07-15', 'ETB', 100, 100, true);
+  -- c: an accountant cannot lock.
+  PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000c4', true);
+  BEGIN
+    UPDATE companies SET opening_locked_at = now(), opening_locked_by = '00000000-0000-0000-0000-0000000000c4' WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210c: an accountant locked the opening balances';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  -- d: the lock needs when and by whom.
+  BEGIN
+    UPDATE companies SET opening_locked_at = now() WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210d: the opening balances were locked without saying by whom';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- e: the owner locks; another company's row is not reached from here.
+  UPDATE companies SET opening_locked_at = now(), opening_locked_by = '00000000-0000-0000-0000-0000000000f1' WHERE id = co;
+  UPDATE companies SET opening_locked_at = now(), opening_locked_by = '00000000-0000-0000-0000-0000000000f1' WHERE id = '00000000-0000-0000-0000-00000000000a';
+  -- f: nothing posts on or before the conversion date; the day after does.
+  FOREACH day IN ARRAY ARRAY['2026-06-30', '2026-01-02']::date[] LOOP
+    BEGIN
+      INSERT INTO journal_entries (company_id, number, entry_date, currency, source_type) VALUES (co, 2, day, 'ETB', 'manual');
+      RAISE EXCEPTION 'FAIL T210f: an entry dated % posted after the opening balances were locked', day;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES ('00000000-0000-0000-0000-0000002100e2', co, 3, '2026-07-01', 'ETB', 'manual');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (co, '00000000-0000-0000-0000-0000002100e2', 1, cash, 5, 0, 5), (co, '00000000-0000-0000-0000-0000002100e2', 2, capital, 0, 5, -5);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- g: the opening entry is never reversed.
+  BEGIN
+    UPDATE journal_entries SET status = 'reversed' WHERE id = opening;
+    RAISE EXCEPTION 'FAIL T210g: the opening entry was reversed after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- h: no stock moves on or before the conversion date; the day after they do.
+  BEGIN
+    INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, reference) VALUES
+      (co, item, store, '2026-06-30', 'opening', 1, 50, 'Late T210');
+    RAISE EXCEPTION 'FAIL T210h: stock moved on the conversion date after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, reference) VALUES
+    (co, item, store, '2026-07-01', 'purchase', 1, 50, 'Bought T210');
+  -- i: no invoice from the old books is added; one there keeps what it came with and is never voided; its notes change.
+  BEGIN
+    INSERT INTO documents (company_id, type, number, contact_id, issue_date, currency, total, amount_due, opening) VALUES
+      (co, 'invoice', 'OLD-T210-2', '00000000-0000-0000-0000-0000002100d1', '2026-06-20', 'ETB', 100, 100, true);
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books was added after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET due_date = '2026-08-15' WHERE id = old_inv;
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books changed its due date after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET total = 999 WHERE id = old_inv;
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books changed its amount after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET status = 'void' WHERE id = old_inv;
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books was voided after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE documents SET notes = 'Customer asked for a copy' WHERE id = old_inv;
+  -- j: the lock, its author and the conversion date never change.
+  BEGIN
+    UPDATE companies SET opening_locked_at = NULL, opening_locked_by = NULL WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210j: the opening balances were unlocked';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE companies SET opening_locked_by = '00000000-0000-0000-0000-0000000000c4' WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210j: who locked the opening balances changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE companies SET conversion_date = '2026-05-31' WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210j: the conversion date moved after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+-- k: the owner role cannot unlock or post before the date either; company A was never locked.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE companies SET opening_locked_at = NULL, opening_locked_by = NULL WHERE id = '00000000-0000-0000-0000-0000002100c0';
+    RAISE EXCEPTION 'FAIL T210k: the owner role unlocked the opening balances';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO journal_entries (company_id, number, entry_date, currency, source_type) VALUES ('00000000-0000-0000-0000-0000002100c0', 4, '2026-06-30', 'ETB', 'manual');
+    RAISE EXCEPTION 'FAIL T210k: the owner role posted on the conversion date after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT opening_locked_at FROM companies WHERE id = '00000000-0000-0000-0000-00000000000a') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL T210e: another company was locked from this one';
+  END IF;
+  RAISE NOTICE 'PASS T210 the opening balances are locked once, by an owner, for good: nothing on or before the conversion date posts, moves, is added, changed or voided, for every role; another company is untouched';
+END $$;
+ROLLBACK;
+
+-- T211: a credit applied across two rates names its exchange difference (169). A dollar credit note at 135 applied to a
+-- dollar invoice at 130 is refused with no entry, with another company's, with one made for something else, or with one
+-- made for another application; with the entry made for it, it goes in and both amounts due move. At one rate, and in
+-- birr, there is nothing to name, and naming an entry is refused. One applied before 169 (the rule set aside here, as
+-- the owner) names its difference later, once, while it stands; nothing else of it changes, and the application role
+-- changes no other column. Another company does not reach it.
+-- T212: the reversal of an application that booked a difference names that entry's reversal (169); one that booked none
+-- names nothing. A company of its own, T211, owner f1. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency) VALUES
+  ('00000000-0000-0000-0000-0000002110c0', '00000000-0000-0000-0000-0000000000a0', 'Company T211', 'ET', 'ETB');
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000002110c0', '00000000-0000-0000-0000-0000000000f1', 'owner');
+INSERT INTO company_currencies (company_id, currency) VALUES ('00000000-0000-0000-0000-0000002110c0', 'USD');
+INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+  ('00000000-0000-0000-0000-0000002110a1', '00000000-0000-0000-0000-0000002110c0', 'T211-AR', 'Receivable T211', 'asset', 'receivable', 'accounts_receivable'),
+  ('00000000-0000-0000-0000-0000002110a2', '00000000-0000-0000-0000-0000002110c0', 'T211-S', 'Sales T211', 'income', NULL, NULL),
+  ('00000000-0000-0000-0000-0000002110a3', '00000000-0000-0000-0000-0000002110c0', 'T211-FX', 'Exchange differences T211', 'income', NULL, 'fx_gain_loss');
+INSERT INTO contacts (id, company_id, name, is_customer) VALUES
+  ('00000000-0000-0000-0000-0000002110d1', '00000000-0000-0000-0000-0000002110c0', 'Customer T211', true);
+-- An entry of company A, for test c.
+INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+  ('00000000-0000-0000-0000-0000002110ea', '00000000-0000-0000-0000-00000000000a', 92110, '2027-07-01', 'ETB', 'credit_application');
+INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000002110ea', 1, '00000000-0000-0000-0000-000000000a40', 1, 0, 1),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000002110ea', 2, '00000000-0000-0000-0000-000000000a22', 0, 1, -1);
+-- Its deferred checks run now, as the owner: under the web role, company A's lines are out of sight.
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002110c0', true) \gset ignore_
+DO $$
+DECLARE
+  co     constant uuid := '00000000-0000-0000-0000-0000002110c0';
+  f1     constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  ar     constant uuid := '00000000-0000-0000-0000-0000002110a1';
+  sales  constant uuid := '00000000-0000-0000-0000-0000002110a2';
+  fx     constant uuid := '00000000-0000-0000-0000-0000002110a3';
+  cust   constant uuid := '00000000-0000-0000-0000-0000002110d1';
+  inv    constant uuid := '00000000-0000-0000-0000-0000002110f1';   -- USD 100.00 at 130
+  cn     constant uuid := '00000000-0000-0000-0000-0000002110f2';   -- USD 40.00 at 135
+  cn_one constant uuid := '00000000-0000-0000-0000-0000002110f3';   -- USD 10.00 at 130, the invoice's rate
+  cn_old constant uuid := '00000000-0000-0000-0000-0000002110f4';   -- USD 20.00 at 140, applied before 169
+  inv_b  constant uuid := '00000000-0000-0000-0000-0000002110f5';   -- ETB 1,000.00
+  cn_b   constant uuid := '00000000-0000-0000-0000-0000002110f6';   -- ETB 100.00
+  app    constant uuid := '00000000-0000-0000-0000-000000211aa1';
+  app_b  constant uuid := '00000000-0000-0000-0000-000000211aa2';
+  app_1  constant uuid := '00000000-0000-0000-0000-000000211aa3';
+  old    constant uuid := '00000000-0000-0000-0000-000000211aa4';
+  e_fx   constant uuid := '00000000-0000-0000-0000-0000002110e1';   -- made for app: 10.00 at 135 off, at 130 on, 50.00 gain
+  e_pay  constant uuid := '00000000-0000-0000-0000-0000002110e2';   -- made for something else
+  e_old  constant uuid := '00000000-0000-0000-0000-0000002110e3';   -- made for old: 5.00 at 140 off, at 130 on
+  e_rv   constant uuid := '00000000-0000-0000-0000-0000002110e4';   -- the reversal of e_fx
+  e_rv2  constant uuid := '00000000-0000-0000-0000-0000002110e5';   -- a reversal of something else
+  n      int := 92111;
+  d      record;
+BEGIN
+  -- The documents, each posted with its entry.
+  FOR d IN SELECT * FROM (VALUES
+      (inv, 'invoice', 'INV-T211', 'USD', 130::numeric, 100::numeric, NULL::uuid),
+      (cn, 'credit_note', 'CN-T211', 'USD', 135, 40, inv),
+      (cn_one, 'credit_note', 'CN-T211-1', 'USD', 130, 10, inv),
+      (cn_old, 'credit_note', 'CN-T211-OLD', 'USD', 140, 20, inv),
+      (inv_b, 'invoice', 'INV-T211-B', 'ETB', 1, 1000, NULL),
+      (cn_b, 'credit_note', 'CN-T211-B', 'ETB', 1, 100, inv_b)) AS x(id, type, number, currency, rate, total, original) LOOP
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type)
+      VALUES (('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid, co, n, '2027-07-01', d.currency, d.rate, d.type);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (co, ('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid, 1, ar,
+       CASE WHEN d.type = 'invoice' THEN d.total * d.rate ELSE 0 END, CASE WHEN d.type = 'invoice' THEN 0 ELSE d.total * d.rate END,
+       CASE WHEN d.type = 'invoice' THEN d.total ELSE -d.total END, cust),
+      (co, ('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid, 2, sales,
+       CASE WHEN d.type = 'invoice' THEN 0 ELSE d.total * d.rate END, CASE WHEN d.type = 'invoice' THEN d.total * d.rate ELSE 0 END,
+       CASE WHEN d.type = 'invoice' THEN -d.total ELSE d.total END, NULL);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, fx_rate, total, amount_due, original_document_id)
+      VALUES (d.id, co, d.type, d.number, cust, '2027-07-01', d.currency, d.rate, d.total, d.total, d.original);
+    UPDATE documents SET status = 'posted', journal_entry_id = ('00000000-0000-0000-0000-0000002111' || right(d.id::text, 2))::uuid WHERE id = d.id;
+    n := n + 1;
+  END LOOP;
+  -- The exchange difference made for app, and an entry made for something else.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_fx, co, 92121, '2027-07-02', 'USD', 135, 'credit_application', app),
+    (e_pay, co, 92122, '2027-07-02', 'ETB', 1, 'payment', app);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_fx, 1, ar, 1350, 0, 10, cust), (co, e_fx, 2, ar, 0, 1300, -10, cust), (co, e_fx, 3, fx, 0, 50, 0, NULL),
+    (co, e_pay, 1, sales, 1, 0, 1, NULL), (co, e_pay, 2, fx, 0, 1, -1, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- a: in dollars at two rates, with no entry: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES (app, co, cn, inv, 10);
+    RAISE EXCEPTION 'FAIL T211a: a dollar credit at 135 was applied to an invoice at 130 with no exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: naming an entry made for something else, or for another application: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app, co, cn, inv, 10, e_pay);
+    RAISE EXCEPTION 'FAIL T211b: a credit application named a payment''s entry as its exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app_1, co, cn, inv, 10, e_fx);
+    RAISE EXCEPTION 'FAIL T211b: a credit application named the exchange difference made for another one';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: another company's entry: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id)
+      VALUES (app, co, cn, inv, 10, '00000000-0000-0000-0000-0000002110ea');
+    RAISE EXCEPTION 'FAIL T211c: a credit application named another company''s entry';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  -- d: with the entry made for it: in, and both amounts due move.
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app, co, cn, inv, 10, e_fx);
+  IF (SELECT amount_due FROM documents WHERE id = inv) <> 90 OR (SELECT amount_due FROM documents WHERE id = cn) <> 30 THEN
+    RAISE EXCEPTION 'FAIL T211d: applying the credit with its exchange difference did not move both amounts due';
+  END IF;
+  -- e: at the invoice's own rate there is nothing to name: in with none, refused with one.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app_1, co, cn_one, inv, 10, e_fx);
+    RAISE EXCEPTION 'FAIL T211e: a credit at the invoice''s own rate named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES (app_1, co, cn_one, inv, 10);
+  -- f: in birr there is nothing to name either.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, fx_entry_id) VALUES (app_b, co, cn_b, inv_b, 100, e_fx);
+    RAISE EXCEPTION 'FAIL T211f: a credit in birr named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES (app_b, co, cn_b, inv_b, 100);
+END $$;
+
+-- g: one applied before 169, here with the rule set aside as the owner, as it was then.
+RESET ROLE;
+ALTER TABLE credit_applications DISABLE TRIGGER credit_applications_fx;
+INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount) VALUES
+  ('00000000-0000-0000-0000-000000211aa4', '00000000-0000-0000-0000-0000002110c0', '00000000-0000-0000-0000-0000002110f4', '00000000-0000-0000-0000-0000002110f1', 5);
+ALTER TABLE credit_applications ENABLE TRIGGER credit_applications_fx;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002110c0', true) \gset ignore_
+DO $$
+DECLARE
+  co     constant uuid := '00000000-0000-0000-0000-0000002110c0';
+  f1     constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  ar     constant uuid := '00000000-0000-0000-0000-0000002110a1';
+  sales  constant uuid := '00000000-0000-0000-0000-0000002110a2';
+  fx     constant uuid := '00000000-0000-0000-0000-0000002110a3';
+  cust   constant uuid := '00000000-0000-0000-0000-0000002110d1';
+  app    constant uuid := '00000000-0000-0000-0000-000000211aa1';
+  app_b  constant uuid := '00000000-0000-0000-0000-000000211aa2';
+  old    constant uuid := '00000000-0000-0000-0000-000000211aa4';
+  e_fx   constant uuid := '00000000-0000-0000-0000-0000002110e1';
+  e_pay  constant uuid := '00000000-0000-0000-0000-0000002110e2';
+  e_old  constant uuid := '00000000-0000-0000-0000-0000002110e3';
+  e_rv   constant uuid := '00000000-0000-0000-0000-0000002110e4';
+  e_rv2  constant uuid := '00000000-0000-0000-0000-0000002110e5';
+  n      int;
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_old, co, 92123, '2027-07-03', 'USD', 140, 'credit_application', old);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_old, 1, ar, 700, 0, 5, cust), (co, e_old, 2, ar, 0, 650, -5, cust), (co, e_old, 3, fx, 0, 50, 0, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- The wrong entry, then the right one; once named, it stays.
+  BEGIN
+    UPDATE credit_applications SET fx_entry_id = e_pay WHERE id = old;
+    RAISE EXCEPTION 'FAIL T211g: an application made before 169 named a payment''s entry as its exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE credit_applications SET fx_entry_id = e_old WHERE id = old;
+  IF (SELECT fx_entry_id FROM credit_applications WHERE id = old) IS DISTINCT FROM e_old THEN
+    RAISE EXCEPTION 'FAIL T211g: the application made before 169 did not name its exchange difference';
+  END IF;
+  BEGIN
+    UPDATE credit_applications SET fx_entry_id = e_fx WHERE id = old;
+    RAISE EXCEPTION 'FAIL T211g: a credit application named its exchange difference twice';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE credit_applications SET fx_entry_id = NULL WHERE id = app;
+    RAISE EXCEPTION 'FAIL T211g: a credit application let go of its exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- h: the application role changes nothing else of it.
+  BEGIN
+    UPDATE credit_applications SET amount = 1 WHERE id = old;
+    RAISE EXCEPTION 'FAIL T211h: the application role changed a credit application''s amount';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- i: another company does not reach it.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
+  UPDATE credit_applications SET fx_entry_id = NULL WHERE id = app;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL T211i: another company reached a credit application of T211'; END IF;
+  PERFORM set_config('app.company_id', co::text, true);
+  RAISE NOTICE 'PASS T211 a credit applied across two rates names the exchange difference made for it; at one rate or in birr it names none; one applied before names it later, once, and nothing else of it changes; another company does not reach it';
+
+  -- T212a: reversed with no reversal of its exchange difference, or with a reversal of something else: refused.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_rv, co, 92124, '2027-07-04', 'USD', 135, 'reversal', e_fx),
+    (e_rv2, co, 92125, '2027-07-04', 'ETB', 1, 'reversal', e_pay);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_rv, 1, ar, 0, 1350, -10, cust), (co, e_rv, 2, ar, 1300, 0, 10, cust), (co, e_rv, 3, fx, 50, 0, 0, NULL),
+    (co, e_rv2, 1, fx, 1, 0, 1, NULL), (co, e_rv2, 2, sales, 0, 1, -1, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  BEGIN
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (co, app, f1);
+    RAISE EXCEPTION 'FAIL T212a: a credit application was reversed and the exchange difference it booked left standing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by, fx_reversal_entry_id) VALUES (co, app, f1, e_rv2);
+    RAISE EXCEPTION 'FAIL T212a: a credit application was reversed with the reversal of another entry';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: with the reversal of its own: in, and both amounts due are back.
+  INSERT INTO credit_application_reversals (company_id, application_id, reversed_by, fx_reversal_entry_id) VALUES (co, app, f1, e_rv);
+  IF (SELECT amount_due FROM documents WHERE id = '00000000-0000-0000-0000-0000002110f2') <> 40 THEN
+    RAISE EXCEPTION 'FAIL T212b: reversing the application did not give the credit note its amount back';
+  END IF;
+  -- c: one that booked nothing names nothing.
+  BEGIN
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by, fx_reversal_entry_id) VALUES (co, app_b, f1, e_rv);
+    RAISE EXCEPTION 'FAIL T212c: the reversal of a birr credit application named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (co, app_b, f1);
+  RAISE NOTICE 'PASS T212 a credit application is reversed with the reversal of the exchange difference it booked, and one that booked none names none';
+END $$;
+ROLLBACK;
+
+-- T230: a payment allocation keeps what it moved in the company's currency (175, base_amount), never below zero; the
+-- application log keeps it with the allocation, + when applied and - when removed (an allocation made with none logs
+-- none), and the application role never changes it.
+-- T231: a credit application keeps what each side moved (175, owed_base and credit_base), both or neither, never below
+-- zero. At one rate, two sides a cent apart are applied with the exchange difference made for it and refused without;
+-- two sides the same name none and are refused with one. The application role never changes them.
+-- T232: a write-off keeps what it moved (175), never below zero, and keeps it as made when it is reversed.
+-- A company of its own, T230, owner f1, birr with dollars at 130.005. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency) VALUES
+  ('00000000-0000-0000-0000-0000002300c0', '00000000-0000-0000-0000-0000000000a0', 'Company T230', 'ET', 'ETB');
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000002300c0', '00000000-0000-0000-0000-0000000000f1', 'owner');
+INSERT INTO company_currencies (company_id, currency) VALUES ('00000000-0000-0000-0000-0000002300c0', 'USD');
+INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+  ('00000000-0000-0000-0000-0000002300a1', '00000000-0000-0000-0000-0000002300c0', 'T230-AR', 'Receivable T230', 'asset', 'receivable', 'accounts_receivable'),
+  ('00000000-0000-0000-0000-0000002300a2', '00000000-0000-0000-0000-0000002300c0', 'T230-S', 'Sales T230', 'income', NULL, NULL),
+  ('00000000-0000-0000-0000-0000002300a3', '00000000-0000-0000-0000-0000002300c0', 'T230-FX', 'Exchange differences T230', 'income', NULL, 'fx_gain_loss'),
+  ('00000000-0000-0000-0000-0000002300a4', '00000000-0000-0000-0000-0000002300c0', 'T230-B', 'Bank T230', 'asset', 'bank', NULL),
+  ('00000000-0000-0000-0000-0000002300a5', '00000000-0000-0000-0000-0000002300c0', 'T230-BD', 'Bad debts T230', 'expense', NULL, NULL);
+INSERT INTO contacts (id, company_id, name, is_customer) VALUES
+  ('00000000-0000-0000-0000-0000002300d1', '00000000-0000-0000-0000-0000002300c0', 'Customer T230', true);
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002300c0', true) \gset ignore_
+DO $$
+DECLARE
+  co     constant uuid := '00000000-0000-0000-0000-0000002300c0';
+  f1     constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  ar     constant uuid := '00000000-0000-0000-0000-0000002300a1';
+  sales  constant uuid := '00000000-0000-0000-0000-0000002300a2';
+  fx     constant uuid := '00000000-0000-0000-0000-0000002300a3';
+  bank   constant uuid := '00000000-0000-0000-0000-0000002300a4';
+  bad    constant uuid := '00000000-0000-0000-0000-0000002300a5';
+  cust   constant uuid := '00000000-0000-0000-0000-0000002300d1';
+  inv_e  constant uuid := '00000000-0000-0000-0000-0000002300f1';   -- ETB 1,000.00
+  inv    constant uuid := '00000000-0000-0000-0000-0000002300f2';   -- USD 301.00 at 130.005: ETB 39,131.51
+  cn     constant uuid := '00000000-0000-0000-0000-0000002300f3';   -- USD 101.00 at 130.005: ETB 13,130.51
+  cn2    constant uuid := '00000000-0000-0000-0000-0000002300f4';   -- USD 50.00 at 130.005: ETB 6,500.25
+  inv_w  constant uuid := '00000000-0000-0000-0000-0000002300f5';   -- USD 99.00 at 130.005: ETB 12,870.50
+  p1     constant uuid := '00000000-0000-0000-0000-0000002300b1';
+  p2     constant uuid := '00000000-0000-0000-0000-0000002300b2';
+  app    constant uuid := '00000000-0000-0000-0000-000000230aa1';
+  app2   constant uuid := '00000000-0000-0000-0000-000000230aa2';
+  w1     constant uuid := '00000000-0000-0000-0000-000000230ab1';
+  e_fx   constant uuid := '00000000-0000-0000-0000-0000002300e1';   -- made for app: 13,130.51 off the credit, 13,130.50 off the invoice
+  e_w    constant uuid := '00000000-0000-0000-0000-0000002300e2';   -- w1's bad-debt entry
+  e_wr   constant uuid := '00000000-0000-0000-0000-0000002300e3';   -- its reversal
+  a1     uuid;
+  a2     uuid;
+  n      int := 92300;
+  d      record;
+BEGIN
+  -- The documents, each posted with its entry.
+  FOR d IN SELECT * FROM (VALUES
+      (inv_e, 'invoice', 'INV-T230-E', 'ETB', 1::numeric, 1000::numeric, 1000::numeric, NULL::uuid),
+      (inv, 'invoice', 'INV-T230', 'USD', 130.005, 301, 39131.51, NULL),
+      (cn, 'credit_note', 'CN-T230', 'USD', 130.005, 101, 13130.51, inv),
+      (cn2, 'credit_note', 'CN-T230-2', 'USD', 130.005, 50, 6500.25, inv),
+      (inv_w, 'invoice', 'INV-T230-W', 'USD', 130.005, 99, 12870.50, NULL)) AS x(id, type, number, currency, rate, total, base, original) LOOP
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type)
+      VALUES (('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid, co, n, '2027-07-01', d.currency, d.rate, d.type);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (co, ('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid, 1, ar,
+       CASE WHEN d.type = 'invoice' THEN d.base ELSE 0 END, CASE WHEN d.type = 'invoice' THEN 0 ELSE d.base END,
+       CASE WHEN d.type = 'invoice' THEN d.total ELSE -d.total END, cust),
+      (co, ('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid, 2, sales,
+       CASE WHEN d.type = 'invoice' THEN 0 ELSE d.base END, CASE WHEN d.type = 'invoice' THEN d.base ELSE 0 END,
+       CASE WHEN d.type = 'invoice' THEN -d.total ELSE d.total END, NULL);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, fx_rate, total, amount_due, original_document_id)
+      VALUES (d.id, co, d.type, d.number, cust, '2027-07-01', d.currency, d.rate, d.total, d.total, d.original);
+    UPDATE documents SET status = 'posted', journal_entry_id = ('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid WHERE id = d.id;
+    n := n + 1;
+  END LOOP;
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, amount) VALUES
+    (p1, co, 'in', cust, bank, '2027-07-02', 'cash', 'ETB', 300), (p2, co, 'in', cust, bank, '2027-07-02', 'cash', 'ETB', 200);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- T230a: below zero: refused.
+  BEGIN
+    INSERT INTO payment_allocations (company_id, payment_id, document_id, amount, base_amount) VALUES (co, p1, inv_e, 300, -1);
+    RAISE EXCEPTION 'FAIL T230a: an allocation kept less than nothing as what it moved';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: kept, it is logged with the allocation; made with none, the log keeps none.
+  INSERT INTO payment_allocations (company_id, payment_id, document_id, amount, base_amount) VALUES (co, p1, inv_e, 300, 300) RETURNING id INTO a1;
+  INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (co, p2, inv_e, 200) RETURNING id INTO a2;
+  IF (SELECT base_amount FROM application_log WHERE allocation_id = a1 AND event = 'applied') IS DISTINCT FROM 300.00
+     OR (SELECT count(*) FROM application_log WHERE allocation_id = a2 AND event = 'applied' AND base_amount IS NULL) <> 1 THEN
+    RAISE EXCEPTION 'FAIL T230b: the log does not keep what an allocation moved as it was applied';
+  END IF;
+  -- c: the application role never changes it.
+  BEGIN
+    UPDATE payment_allocations SET base_amount = 1 WHERE id = a1;
+    RAISE EXCEPTION 'FAIL T230c: the application role changed what an allocation moved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- d: removed, the log keeps it back, as a minus.
+  PERFORM set_config('ledgerly.removed_on', '2027-07-03', true);
+  DELETE FROM payment_allocations WHERE id IN (a1, a2);
+  PERFORM set_config('ledgerly.removed_on', '', true);
+  IF (SELECT base_amount FROM application_log WHERE allocation_id = a1 AND event = 'removed') IS DISTINCT FROM -300.00
+     OR (SELECT base_amount FROM application_log WHERE allocation_id = a2 AND event = 'removed') IS NOT NULL
+     OR (SELECT amount_due FROM documents WHERE id = inv_e) <> 1000 THEN
+    RAISE EXCEPTION 'FAIL T230d: removing the allocations did not log what came back';
+  END IF;
+  RAISE NOTICE 'PASS T230 a payment allocation keeps what it moved, never below zero; the log keeps it as applied and as removed; the application role never changes it';
+
+  -- T231. The exchange difference made for app: the credit's 13,130.51 off, the invoice's 13,130.50 off, a cent gained.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_fx, co, 92320, '2027-07-02', 'USD', 130.005, 'credit_application', app);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_fx, 1, ar, 13130.51, 0, 101, cust), (co, e_fx, 2, ar, 0, 13130.50, -101, cust), (co, e_fx, 3, fx, 0, 0.01, 0, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- a: at one rate, two sides a cent apart with no entry: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base) VALUES (app, co, cn, inv, 101, 13130.50, 13130.51);
+    RAISE EXCEPTION 'FAIL T231a: a credit moving a cent more than the invoice took off was applied with no exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: one side kept without the other, or below zero: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base) VALUES (app, co, cn, inv, 101, 13130.51);
+    RAISE EXCEPTION 'FAIL T231b: a credit application kept one side only';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base, fx_entry_id)
+      VALUES (app, co, cn, inv, 101, -13130.50, 13130.51, e_fx);
+    RAISE EXCEPTION 'FAIL T231b: a credit application kept less than nothing on a side';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: with the entry made for it: in, both amounts due move.
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base, fx_entry_id)
+    VALUES (app, co, cn, inv, 101, 13130.50, 13130.51, e_fx);
+  IF (SELECT amount_due FROM documents WHERE id = inv) <> 200 OR (SELECT amount_due FROM documents WHERE id = cn) <> 0 THEN
+    RAISE EXCEPTION 'FAIL T231c: applying the credit with its exchange difference did not move both amounts due';
+  END IF;
+  -- d: both sides the same: refused with an entry, in with none.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base, fx_entry_id)
+      VALUES (app2, co, cn2, inv, 50, 6500.25, 6500.25, e_fx);
+    RAISE EXCEPTION 'FAIL T231d: a credit moving the same on both sides named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base) VALUES (app2, co, cn2, inv, 50, 6500.25, 6500.25);
+  -- e: the application role never changes what a side moved.
+  BEGIN
+    UPDATE credit_applications SET owed_base = 13130.51 WHERE id = app;
+    RAISE EXCEPTION 'FAIL T231e: the application role changed what a credit application moved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T231 a credit application keeps what each side moved, both or neither, never below zero; at one rate a cent apart it names its exchange difference, the same on both sides it names none; the application role never changes them';
+
+  -- T232. The write-off of the 99.00 the invoice owes, which the ledger holds at 12,870.50 (here 12,870.49 is kept, as
+  -- the last part of an invoice paid in parts keeps it), and the reversal of its entry.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_w, co, 92321, '2027-07-03', 'USD', 130.005, 'bad_debt', w1),
+    (e_wr, co, 92322, '2027-07-04', 'USD', 130.005, 'reversal', e_w);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_w, 1, bad, 12870.49, 0, 99, cust), (co, e_w, 2, ar, 0, 12870.49, -99, cust),
+    (co, e_wr, 1, ar, 12870.49, 0, 99, cust), (co, e_wr, 2, bad, 0, 12870.49, -99, cust);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- a: below zero: refused.
+  BEGIN
+    INSERT INTO invoice_write_offs (id, company_id, document_id, amount, written_off_on, reason, entry_id, written_off_by, base_amount)
+      VALUES (w1, co, inv_w, 99, '2027-07-03', 'Customer closed', e_w, f1, -1);
+    RAISE EXCEPTION 'FAIL T232a: a write-off kept less than nothing as what it moved';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: kept: in, and the invoice owes nothing.
+  INSERT INTO invoice_write_offs (id, company_id, document_id, amount, written_off_on, reason, entry_id, written_off_by, base_amount)
+    VALUES (w1, co, inv_w, 99, '2027-07-03', 'Customer closed', e_w, f1, 12870.49);
+  IF (SELECT amount_due FROM documents WHERE id = inv_w) <> 0 THEN RAISE EXCEPTION 'FAIL T232b: the write-off did not take what the invoice owed'; END IF;
+  -- c: reversed, it keeps what it moved: changing it with the reversal is refused; the reversal alone goes in.
+  BEGIN
+    UPDATE invoice_write_offs SET reversed_on = '2027-07-04', reversal_entry_id = e_wr, reversed_by = f1, base_amount = 12870.50 WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T232c: a write-off changed what it moved as it was reversed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE invoice_write_offs SET reversed_on = '2027-07-04', reversal_entry_id = e_wr, reversed_by = f1 WHERE id = w1;
+  IF (SELECT base_amount FROM invoice_write_offs WHERE id = w1) IS DISTINCT FROM 12870.49 OR (SELECT amount_due FROM documents WHERE id = inv_w) <> 99 THEN
+    RAISE EXCEPTION 'FAIL T232c: the reversed write-off did not keep what it moved, or the invoice does not owe again';
+  END IF;
+  RAISE NOTICE 'PASS T232 a write-off keeps what it moved, never below zero, and keeps it as made when it is reversed';
+END $$;
+ROLLBACK;
+
+-- T213: a deposit's rate (170). A deposit in the company's currency is at 1; one in another currency is at its entry's
+-- rate, its entry in its currency; the rate of a posted deposit never changes, for the owner role too. Company A as f1,
+-- a dollar bank account and a birr one. One transaction, rolled back.
+BEGIN;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  usd constant uuid := '00000000-0000-0000-0000-000000213a01';   -- a dollar bank account
+  etb constant uuid := '00000000-0000-0000-0000-000000213a02';   -- a birr bank account
+  inc constant uuid := '00000000-0000-0000-0000-000000213a03';   -- other income
+  d1  constant uuid := '00000000-0000-0000-0000-000000213d01';   -- USD 100.00 at 150
+  d2  constant uuid := '00000000-0000-0000-0000-000000213d02';   -- ETB 500.00
+  e1  constant uuid := '00000000-0000-0000-0000-000000213e01';   -- d1's entry: in USD at 150
+  e2  constant uuid := '00000000-0000-0000-0000-000000213e02';   -- d2's entry: in ETB
+  e3  constant uuid := '00000000-0000-0000-0000-000000213e03';   -- an entry for d1 in birr
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, currency) VALUES
+    (usd, a, 'T213-1', 'Dollar account T213', 'asset', 'bank', 'USD'),
+    (etb, a, 'T213-2', 'Birr account T213', 'asset', 'bank', NULL),
+    (inc, a, 'T213-3', 'Other income T213', 'income', NULL, NULL);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92131, '2027-08-02', 'USD', 150, 'deposit', d1),
+    (e2, a, 92132, '2027-08-02', 'ETB', 1, 'deposit', d2),
+    (e3, a, 92133, '2027-08-02', 'ETB', 1, 'deposit', d1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, usd, 15000, 0, 100), (a, e1, 2, inc, 0, 15000, -100),
+    (a, e2, 1, etb, 500, 0, 500), (a, e2, 2, inc, 0, 500, -500),
+    (a, e3, 1, etb, 100, 0, 100), (a, e3, 2, inc, 0, 100, -100);
+  -- a: a deposit in the company's currency at any rate but 1 is refused.
+  BEGIN
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+    VALUES (d2, a, 2131, '2027-08-02', etb, 'ETB', 1.5, 500, e2, f1);
+    RAISE EXCEPTION 'FAIL T213a: a deposit in the company''s currency was made at a rate other than 1';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%at the rate 1%' THEN RAISE; END IF;
+  END;
+  -- b: a dollar deposit at another rate than its entry's, or on an entry in birr, is refused.
+  BEGIN
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+    VALUES (d1, a, 2132, '2027-08-02', usd, 'USD', 155, 100, e1, f1);
+    RAISE EXCEPTION 'FAIL T213b: a dollar deposit was made at another rate than its entry''s';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%at its rate%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+    VALUES (d1, a, 2132, '2027-08-02', usd, 'USD', 1, 100, e3, f1);
+    RAISE EXCEPTION 'FAIL T213b: a dollar deposit was made on an entry in birr';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%in the deposit''s currency (USD)%' THEN RAISE; END IF;
+  END;
+  -- c: the dollar deposit at its entry's rate is kept at that rate; the birr one is at 1 without saying so; both add up.
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+  VALUES (d1, a, 2132, '2027-08-02', usd, 'USD', 150, 100, e1, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, description, amount) VALUES (a, d1, 1, 'other', inc, 'Sample sale', 100);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+  VALUES (d2, a, 2131, '2027-08-02', etb, 'ETB', 500, e2, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (a, d2, 1, 'other', inc, 500);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  IF (SELECT fx_rate FROM bank_deposits WHERE id = d1) <> 150 OR (SELECT fx_rate FROM bank_deposits WHERE id = d2) <> 1 THEN
+    RAISE EXCEPTION 'FAIL T213c: a deposit was not kept at its rate';
+  END IF;
+  -- d: the rate of a posted deposit never changes.
+  BEGIN
+    UPDATE bank_deposits SET fx_rate = 151 WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T213d: the rate of a posted deposit changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+-- e: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposits SET fx_rate = 151 WHERE id = '00000000-0000-0000-0000-000000213d01';
+    RAISE EXCEPTION 'FAIL T213e: the owner role changed the rate of a posted deposit';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T213 a deposit is at 1 in the company''s currency and at its entry''s rate in another, and the rate never changes';
+END $$;
+ROLLBACK;
+
+-- T214: a waiting payment on a deposit in its own currency (170). A dollar payment put in undeposited funds keeps what
+-- it came to in birr (107) and still goes on a dollar deposit, for its amount less the fee and nothing else; it never
+-- goes on a deposit in a third currency, and a birr payment never goes on a dollar deposit (on a birr one as before:
+-- T175). The line takes the payment's payer and method, and the deposit adds up in dollars. Company A as f1. Rolled back.
+BEGIN;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1  constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  usd constant uuid := '00000000-0000-0000-0000-000000214a01';   -- a dollar bank account
+  eur constant uuid := '00000000-0000-0000-0000-000000214a02';   -- a euro bank account
+  uf  constant uuid := '00000000-0000-0000-0000-000000214a03';   -- undeposited funds, in birr
+  inc constant uuid := '00000000-0000-0000-0000-000000214a04';   -- other income
+  p1  constant uuid := '00000000-0000-0000-0000-000000214b01';   -- USD 100.00, a USD 2.00 fee, ETB 15,500.00 into undeposited funds
+  p2  constant uuid := '00000000-0000-0000-0000-000000214b02';   -- ETB 1,000.00 into undeposited funds
+  d1  constant uuid := '00000000-0000-0000-0000-000000214d01';   -- a dollar deposit at 156: USD 98.00
+  d2  constant uuid := '00000000-0000-0000-0000-000000214d02';   -- a euro deposit: EUR 100.00 of other money
+  e1  constant uuid := '00000000-0000-0000-0000-000000214e01';
+  e2  constant uuid := '00000000-0000-0000-0000-000000214e02';
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (usd, a, 'T214-1', 'Dollar account T214', 'asset', 'bank', NULL, 'USD'),
+    (eur, a, 'T214-2', 'Euro account T214', 'asset', 'bank', NULL, 'EUR'),
+    (uf, a, 'T214-3', 'Undeposited funds T214', 'asset', NULL, 'undeposited_funds', NULL),
+    (inc, a, 'T214-4', 'Other income T214', 'income', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount) VALUES
+    (p1, a, 'in', c1, uf, '2027-08-01', 'cheque', 'USD', 155, 100, 2, 15500),
+    (p2, a, 'in', c1, uf, '2027-08-01', 'cash', 'ETB', 1, 1000, 0, NULL);
+  -- The dollar deposit moves the payment at what it was booked at (ETB 15,190.00 for USD 98.00), whatever its own rate.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92141, '2027-08-02', 'USD', 156, 'deposit', d1),
+    (e2, a, 92142, '2027-08-02', 'EUR', 170, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, usd, 15190, 0, 98), (a, e1, 2, uf, 0, 15190, -98),
+    (a, e2, 1, eur, 17000, 0, 100), (a, e2, 2, inc, 0, 17000, -100);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2141, '2027-08-02', usd, 'USD', 156, 98, e1, f1),
+    (d2, a, 2142, '2027-08-02', eur, 'EUR', 170, 100, e2, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (a, d2, 1, 'other', inc, 100);
+  -- a: for another amount than the payment less its fee, it is refused.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 100);
+    RAISE EXCEPTION 'FAIL T214a: a dollar payment was deposited for more than it put in undeposited funds';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%for what it put in undeposited funds (USD 98.00)%' THEN RAISE; END IF;
+  END;
+  -- b: a birr payment does not go on the dollar deposit.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p2, 1000);
+    RAISE EXCEPTION 'FAIL T214b: a birr payment went on a dollar deposit';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%company''s currency (ETB) goes on a deposit in ETB, not in USD%' THEN RAISE; END IF;
+  END;
+  -- c: the dollar payment does not go on a euro deposit.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d2, 2, 'payment', p1, 98);
+    RAISE EXCEPTION 'FAIL T214c: a dollar payment went on a euro deposit';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%USD payment goes on a deposit in USD or in the company''s currency (ETB), not in EUR%' THEN RAISE; END IF;
+  END;
+  -- d: on the dollar deposit, for USD 98.00, it is kept, with its payer and method; the deposit adds up.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 98);
+  IF (SELECT contact_id FROM bank_deposit_lines WHERE deposit_id = d1) IS DISTINCT FROM c1
+     OR (SELECT method FROM bank_deposit_lines WHERE deposit_id = d1) IS DISTINCT FROM 'cheque' THEN
+    RAISE EXCEPTION 'FAIL T214d: the line did not take the payment''s payer and method';
+  END IF;
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  RAISE NOTICE 'PASS T214 a payment goes on a deposit in its own currency for its amount less the fee, booked value or not, and never on one in a third currency';
+END $$;
+ROLLBACK;
+
+-- T215: a waiting payment in another currency on a deposit in the company's currency (170). A dollar payment goes on a
+-- birr deposit for what the bank gave for it, here more than it was booked at (the entry's exchange line takes the
+-- difference), never for nothing or less; while that deposit stands it goes on no other, in either currency; once the
+-- deposit is voided it goes on a dollar one. Company B sees none of it and adds nothing to it. Company A as f1. Rolled
+-- back.
+BEGIN;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b   constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1  constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  etb constant uuid := '00000000-0000-0000-0000-000000215a01';   -- a birr bank account
+  usd constant uuid := '00000000-0000-0000-0000-000000215a02';   -- a dollar bank account
+  uf  constant uuid := '00000000-0000-0000-0000-000000215a03';   -- undeposited funds, in birr
+  fx  constant uuid := '00000000-0000-0000-0000-000000215a04';   -- exchange gains and losses
+  p1  constant uuid := '00000000-0000-0000-0000-000000215b01';   -- USD 100.00, a USD 2.00 fee: booked ETB 15,190.00
+  d1  constant uuid := '00000000-0000-0000-0000-000000215d01';   -- the birr deposit: the bank gave ETB 15,800.00
+  d2  constant uuid := '00000000-0000-0000-0000-000000215d02';   -- a dollar deposit: USD 98.00
+  e1  constant uuid := '00000000-0000-0000-0000-000000215e01';
+  e2  constant uuid := '00000000-0000-0000-0000-000000215e02';
+  n   int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (etb, a, 'T215-1', 'Birr account T215', 'asset', 'bank', NULL, NULL),
+    (usd, a, 'T215-2', 'Dollar account T215', 'asset', 'bank', NULL, 'USD'),
+    (uf, a, 'T215-3', 'Undeposited funds T215', 'asset', NULL, 'undeposited_funds', NULL),
+    (fx, a, 'T215-4', 'Exchange gains and losses T215', 'income', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount)
+  VALUES (p1, a, 'in', c1, uf, '2027-08-01', 'bank_transfer', 'USD', 155, 100, 2, 15500);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92151, '2027-08-02', 'ETB', 1, 'deposit', d1),
+    (e2, a, 92152, '2027-08-03', 'USD', 157, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, etb, 15800, 0, 15800), (a, e1, 2, uf, 0, 15190, -15190), (a, e1, 3, fx, 0, 610, -610),
+    (a, e2, 1, usd, 15190, 0, 98), (a, e2, 2, uf, 0, 15190, -98);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+  VALUES (d1, a, 2151, '2027-08-02', etb, 'ETB', 15800, e1, f1);
+  -- a: never for nothing, nor for less than nothing.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 0);
+    RAISE EXCEPTION 'FAIL T215a: a dollar payment was deposited for nothing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, -15800);
+    RAISE EXCEPTION 'FAIL T215a: a dollar payment was deposited for less than nothing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: for what the bank gave for it, ETB 15,800.00, it is kept, and the deposit adds up.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 15800);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  -- c: while the birr deposit stands, the payment goes on no other.
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+  VALUES (d2, a, 2152, '2027-08-03', usd, 'USD', 157, 98, e2, f1);
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d2, 1, 'payment', p1, 98);
+    RAISE EXCEPTION 'FAIL T215c: one payment went on a birr deposit and a dollar one';
+  EXCEPTION WHEN unique_violation THEN
+    IF SQLERRM NOT LIKE '%already on deposit 2151%' THEN RAISE; END IF;
+  END;
+  -- d: company B sees none of it and adds no line to it.
+  PERFORM set_config('app.company_id', b::text, true);
+  SELECT count(*) INTO n FROM bank_deposit_lines WHERE payment_id = p1;
+  IF n <> 0 OR EXISTS (SELECT 1 FROM bank_deposits WHERE id IN (d1, d2)) THEN
+    RAISE EXCEPTION 'FAIL T215d: company B saw company A''s deposits';
+  END IF;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (b, d2, 1, 'payment', p1, 98);
+    RAISE EXCEPTION 'FAIL T215d: company B put company A''s payment on a deposit';
+  EXCEPTION WHEN check_violation OR insufficient_privilege OR foreign_key_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', a::text, true);
+  -- e: the birr deposit voided, the payment goes on the dollar deposit for USD 98.00, and that adds up too.
+  UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = e1;
+  UPDATE bank_deposits SET status = 'voided', voided_at = now(), voided_by = f1, void_reason = 'Banked in dollars' WHERE id = d1;
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d2, 1, 'payment', p1, 98);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  RAISE NOTICE 'PASS T215 a payment in another currency goes on a deposit in the company''s currency for what the bank gave for it, above nothing, on one standing deposit at a time; company B sees and adds none of it';
+END $$;
+ROLLBACK;
+
+-- T216: a tax code on a deposit's other money (171). An other-money line names a VAT or turnover tax rate of its own
+-- company or of the country, in force on the deposit's date; never another company's, a withholding rate, a rate of
+-- another kind or a reverse charge. A payment line never names one, and no line has tax without a rate. The tax is the
+-- line's amount at the rate, of its sign: before tax, the amount times the rate; including tax, what the amount typed
+-- holds of it (ETB 0.96 at 15% is 0.83 and 0.13, where 0.83 before tax takes 0.12). A line is never changed, for the
+-- owner role too, and company B sees none of it. Company A as f1. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from, effective_to, reverse_charge) VALUES
+  ('00000000-0000-0000-0000-000000216a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a02', NULL, 'ET', 'T216CTY', 'Country VAT 15%', 'vat', 0.15, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a03', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216TOT', 'Turnover tax 2%', 'tot', 0.02, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a04', '00000000-0000-0000-0000-00000000000b', 'KE', 'T216B', 'B VAT 16%', 'vat', 0.16, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a05', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216WHT', 'Withholding 2%', 'withholding', 0.02, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a06', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216LOC', 'Local levy 5%', 'other', 0.05, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a07', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216RC', 'VAT 15% reverse charge', 'vat', 0.15, '2020-01-01', NULL, true),
+  ('00000000-0000-0000-0000-000000216a08', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216OLD', 'VAT 10% until 2027', 'vat', 0.10, '2020-01-01', '2027-01-01', false);
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  own  constant uuid := '00000000-0000-0000-0000-000000216a01';   -- company A's VAT 15%
+  cty  constant uuid := '00000000-0000-0000-0000-000000216a02';   -- the country's VAT 15%
+  tot  constant uuid := '00000000-0000-0000-0000-000000216a03';   -- company A's turnover tax 2%
+  oth  constant uuid := '00000000-0000-0000-0000-000000216a04';   -- company B's VAT 16%
+  wht  constant uuid := '00000000-0000-0000-0000-000000216a05';
+  loc  constant uuid := '00000000-0000-0000-0000-000000216a06';   -- kind other
+  rc   constant uuid := '00000000-0000-0000-0000-000000216a07';
+  old  constant uuid := '00000000-0000-0000-0000-000000216a08';   -- ended 1 Jan 2027
+  bank constant uuid := '00000000-0000-0000-0000-000000216b01';   -- a birr bank account
+  uf   constant uuid := '00000000-0000-0000-0000-000000216b02';   -- undeposited funds
+  inc  constant uuid := '00000000-0000-0000-0000-000000216b03';   -- other income
+  vat  constant uuid := '00000000-0000-0000-0000-000000216b04';   -- VAT payable
+  p1   constant uuid := '00000000-0000-0000-0000-000000216c01';   -- ETB 500.00 waiting in undeposited funds
+  d1   constant uuid := '00000000-0000-0000-0000-000000216d01';   -- amounts before tax
+  d2   constant uuid := '00000000-0000-0000-0000-000000216d02';   -- amounts including tax
+  e1   constant uuid := '00000000-0000-0000-0000-000000216e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000216e02';
+  r    uuid;
+  n    int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (bank, a, 'T216-1', 'Birr account T216', 'asset', 'bank', NULL, NULL),
+    (uf, a, 'T216-2', 'Undeposited funds T216', 'asset', NULL, 'undeposited_funds', NULL),
+    (inc, a, 'T216-3', 'Other income T216', 'income', NULL, NULL, NULL),
+    (vat, a, 'T216-4', 'VAT payable T216', 'liability', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount)
+  VALUES (p1, a, 'in', c1, uf, '2027-08-01', 'cash', 'ETB', 1, 500, 0, NULL);
+  -- d1: ETB 1,000.00 at VAT 15%, 200.00 at the country's VAT, 100.00 at turnover tax 2%, and the payment: 1,982.00.
+  -- d2, including tax: ETB 1,150.00 and 0.96 at VAT 15%: 1,000.00 and 150.00, 0.83 and 0.13: 1,150.96.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92161, '2027-08-05', 'ETB', 1, 'deposit', d1),
+    (e2, a, 92162, '2027-08-05', 'ETB', 1, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e1, 1, bank, 1982, 0, 1982, NULL, false), (a, e1, 2, uf, 0, 500, -500, NULL, false),
+    (a, e1, 3, inc, 0, 1000, -1000, own, false), (a, e1, 4, vat, 0, 150, -150, own, true),
+    (a, e1, 5, inc, 0, 200, -200, cty, false), (a, e1, 6, vat, 0, 30, -30, cty, true),
+    (a, e1, 7, inc, 0, 100, -100, tot, false), (a, e1, 8, vat, 0, 2, -2, tot, true),
+    (a, e2, 1, bank, 1150.96, 0, 1150.96, NULL, false),
+    (a, e2, 2, inc, 0, 1000, -1000, own, false), (a, e2, 3, vat, 0, 150, -150, own, true),
+    (a, e2, 4, inc, 0, 0.83, -0.83, own, false), (a, e2, 5, vat, 0, 0.13, -0.13, own, true);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, amounts_are, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2161, '2027-08-05', bank, 'ETB', 'exclusive', 1982, e1, f1),
+    (d2, a, 2162, '2027-08-05', bank, 'ETB', 'inclusive', 1150.96, e2, f1);
+
+  -- a: another company's rate is refused.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, oth, 160);
+    RAISE EXCEPTION 'FAIL T216a: a deposit line named another company''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN
+    IF SQLERRM NOT LIKE '%not this company''s or its country''s%' THEN RAISE; END IF;
+  END;
+  -- b: a withholding rate, a rate of another kind and a reverse charge are refused.
+  FOREACH r IN ARRAY ARRAY[wht, loc, rc] LOOP
+    BEGIN
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, r, 0);
+      RAISE EXCEPTION 'FAIL T216b: a deposit line named a rate that is not VAT or turnover tax (%)', r;
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%takes a VAT or turnover tax rate%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  -- c: a rate no longer in force on the deposit's date is refused.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, old, 100);
+    RAISE EXCEPTION 'FAIL T216c: a deposit line named a rate that had ended';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%not in force on the deposit''s date (2027-08-05)%' THEN RAISE; END IF;
+  END;
+  -- d: a payment line never names a rate, and no line has tax without one.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount, tax_rate_id) VALUES (a, d1, 9, 'payment', p1, 500, own);
+    RAISE EXCEPTION 'FAIL T216d: a payment line named a tax rate';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%bank_deposit_lines_tax_on_other%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, 150);
+    RAISE EXCEPTION 'FAIL T216d: a line had tax without a rate';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%bank_deposit_lines_tax_has_rate%' THEN RAISE; END IF;
+  END;
+  -- e: before tax, the tax is the amount at the rate, of its sign: 149.00 on 1,000.00 is refused, as is 15.00 on money
+  -- taken out (-100.00), and 0.13 on 0.83 (0.83 at 15% is 0.12).
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, own, 149);
+    RAISE EXCEPTION 'FAIL T216e: a line before tax took the wrong tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%is not its amount (1000.00) at T216VAT%before tax%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, -100, own, 15);
+    RAISE EXCEPTION 'FAIL T216e: money taken out took tax of the other sign';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 0.83, own, 0.13);
+    RAISE EXCEPTION 'FAIL T216e: 0.83 before tax took 0.13 at 15%%';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- The company's rate, the country's and turnover tax are taken, each with its tax, beside the payment.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, payment_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d1, 1, 'other', inc, NULL, 1000, own, 150), (a, d1, 2, 'other', inc, NULL, 200, cty, 30),
+    (a, d1, 3, 'other', inc, NULL, 100, tot, 2), (a, d1, 4, 'payment', NULL, p1, 500, NULL, 0);
+  -- f: including tax, the amount is the amount typed over 1.15: 0.84 and 0.12 for 0.96 is refused; 0.83 and 0.13 is kept.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d2, 9, 'other', inc, 0.84, own, 0.12);
+    RAISE EXCEPTION 'FAIL T216f: 0.96 including tax was split as 0.84 and 0.12';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%including tax%' THEN RAISE; END IF;
+  END;
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d2, 1, 'other', inc, 1000, own, 150), (a, d2, 2, 'other', inc, 0.83, own, 0.13);
+  -- Both deposits add up, their entries naming each rate.
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  -- g: a line's rate and tax are never changed.
+  BEGIN
+    UPDATE bank_deposit_lines SET tax_rate_id = cty WHERE deposit_id = d1 AND line_no = 1;
+    RAISE EXCEPTION 'FAIL T216g: a deposit line''s tax rate was changed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- h: company B sees none of it.
+  PERFORM set_config('app.company_id', b::text, true);
+  SELECT count(*) INTO n FROM bank_deposit_lines WHERE tax_rate_id IS NOT NULL OR deposit_id IN (d1, d2);
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T216h: company B saw company A''s deposit lines';
+  END IF;
+  PERFORM set_config('app.company_id', a::text, true);
+END $$;
+-- g: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposit_lines SET tax_amount = 0 WHERE deposit_id = '00000000-0000-0000-0000-000000216d01' AND line_no = 1;
+    RAISE EXCEPTION 'FAIL T216g: the owner role changed a deposit line''s tax';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T216 a deposit''s other money names a VAT or turnover tax rate of its company or country in force on its date, its tax at the rate before or including tax; never on a payment, never changed, never seen by company B';
+END $$;
+ROLLBACK;
+
+-- T217: a deposit with tax adds up (171). Its lines and their tax, less the cash back, are its total, which the bank
+-- takes; its entry names each rate for what the lines are at it before tax and for their tax, so the VAT return reads
+-- what the deposit says. A total without the tax, an entry with the tax on a line that names no rate, or with the tax
+-- line not marked as the tax, does not add up. Money taken out (a bank charge with VAT) counts against the rate. Whether
+-- a deposit's amounts are before or including tax never changes, for the owner role too. Company A as f1. Rolled back.
+BEGIN;
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  own  constant uuid := '00000000-0000-0000-0000-000000217a01';   -- company A's VAT 15%
+  bank constant uuid := '00000000-0000-0000-0000-000000217b01';   -- a birr bank account
+  inc  constant uuid := '00000000-0000-0000-0000-000000217b02';   -- other income
+  vat  constant uuid := '00000000-0000-0000-0000-000000217b03';   -- VAT payable
+  fee  constant uuid := '00000000-0000-0000-0000-000000217b04';   -- bank charges
+  cash constant uuid := '00000000-0000-0000-0000-000000217b05';   -- petty cash, for cash back
+  d1   constant uuid := '00000000-0000-0000-0000-000000217d01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000217e01';
+  dx   constant uuid := '00000000-0000-0000-0000-000000217d0f';   -- each deposit that does not add up
+  ex   constant uuid := '00000000-0000-0000-0000-000000217e0f';
+  k    int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from)
+  VALUES (own, a, 'ET', 'T217VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01');
+  INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES
+    (bank, a, 'T217-1', 'Birr account T217', 'asset', 'bank'),
+    (inc, a, 'T217-2', 'Other income T217', 'income', NULL),
+    (vat, a, 'T217-3', 'VAT payable T217', 'liability', NULL),
+    (fee, a, 'T217-4', 'Bank charges T217', 'expense', NULL),
+    (cash, a, 'T217-5', 'Petty cash T217', 'asset', 'cash');
+
+  -- a to c: ETB 1,000.00 at VAT 15%, ETB 1,150.00 banked, but the total, or the entry, does not say so.
+  FOR k IN 1..3 LOOP
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id)
+      VALUES (ex, a, 92179, '2027-08-06', 'ETB', 1, 'deposit', dx);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+        (a, ex, 1, bank, CASE WHEN k = 1 THEN 1000 ELSE 1150 END, 0, CASE WHEN k = 1 THEN 1000 ELSE 1150 END, NULL, false),
+        (a, ex, 2, inc, 0, 1000, -1000, own, false);
+      IF k = 2 THEN   -- the tax on a line that names no rate
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, ex, 3, vat, 0, 150, -150);
+      ELSIF k = 3 THEN   -- the tax line naming the rate but not marked as the tax
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES (a, ex, 3, vat, 0, 150, -150, own, false);
+      END IF;
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (dx, a, 2179, '2027-08-06', bank, 'ETB', CASE WHEN k = 1 THEN 1000 ELSE 1150 END, ex, f1);
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, dx, 1, 'other', inc, 1000, own, 150);
+      SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T217%: a deposit added up that should not (case %)', chr(96 + k), k;
+    EXCEPTION WHEN check_violation THEN
+      IF k = 1 AND SQLERRM NOT LIKE '%and their tax (150.00)%are not its total (1000.00)%' THEN RAISE; END IF;
+      IF k > 1 AND SQLERRM NOT LIKE '%does not name each tax rate%' THEN RAISE; END IF;
+    END;
+    SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  END LOOP;
+
+  -- d: ETB 1,000.00 of takings and 150.00 VAT, a bank charge of 100.00 and 15.00 VAT taken out, ETB 50.00 kept back
+  -- in cash: 1,000.00 + 150.00 - 100.00 - 15.00 - 50.00 = 985.00 into the bank. VAT 15% on 900.00 is 135.00.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id)
+  VALUES (e1, a, 92171, '2027-08-06', 'ETB', 1, 'deposit', d1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e1, 1, bank, 985, 0, 985, NULL, false), (a, e1, 2, cash, 50, 0, 50, NULL, false),
+    (a, e1, 3, inc, 0, 1000, -1000, own, false), (a, e1, 4, vat, 0, 150, -150, own, true),
+    (a, e1, 5, fee, 100, 0, 100, own, false), (a, e1, 6, vat, 15, 0, 15, own, true);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, cash_back_account_id, cash_back_amount, total, journal_entry_id, created_by)
+  VALUES (d1, a, 2171, '2027-08-06', bank, 'ETB', cash, 50, 985, e1, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d1, 1, 'other', inc, 1000, own, 150), (a, d1, 2, 'other', fee, -100, own, -15);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  IF (SELECT amounts_are FROM bank_deposits WHERE id = d1) <> 'exclusive' THEN
+    RAISE EXCEPTION 'FAIL T217d: a deposit''s amounts were not before tax by default';
+  END IF;
+
+  -- e: whether its amounts are before or including tax never changes.
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'inclusive' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T217e: a posted deposit''s amounts became including tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%A posted deposit is not changed%' THEN RAISE; END IF;
+  END;
+END $$;
+-- e: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'inclusive' WHERE id = '00000000-0000-0000-0000-000000217d01';
+    RAISE EXCEPTION 'FAIL T217e: the owner role made a posted deposit''s amounts including tax';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T217 a deposit''s lines and their tax less the cash back are its total, its entry names each rate for its amounts before tax and its tax, and whether they include tax never changes';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,
@@ -11790,6 +12836,553 @@ DO $$ BEGIN
     RAISE EXCEPTION 'FAIL T202d: another company changed who sees balances';
   END IF;
   RAISE NOTICE 'PASS T202 only an owner or admin ticks who sees balances, and only in their own company';
+END $$;
+ROLLBACK;
+
+-- T218: withholding on an expense or a cash sale (172). Only those two documents carry it or its certificate; it is never
+-- below zero and always less than the total; the certificate number is within its limit. One transaction, rolled back.
+-- Company A as f1, supplier c8, customer c1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ex   constant uuid := '00000000-0000-0000-0000-000000218d01';
+  sr   constant uuid := '00000000-0000-0000-0000-000000218d02';
+BEGIN
+  -- a: an invoice, a bill or a quote keeps no withholding and no certificate.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding)
+      VALUES (a, 'invoice', c1, '2027-07-03', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T218a: an invoice kept withholding of its own';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding_certificate)
+      VALUES (a, 'bill', c8, '2027-07-03', 'ETB', 1150, 'WHT-218');
+    RAISE EXCEPTION 'FAIL T218a: a bill kept a withholding certificate (it is taken when the bill is paid)';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding)
+      VALUES (a, 'quote', c1, '2027-07-03', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T218a: a quote kept withholding';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: never below zero, never the whole total or more.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', -30);
+    RAISE EXCEPTION 'FAIL T218b: an expense kept withholding below zero';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 1150);
+    RAISE EXCEPTION 'FAIL T218b: an expense withheld its whole total';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'sales_receipt', c1, '2027-07-03', 'ETB', 100, bank, 'cash', 120);
+    RAISE EXCEPTION 'FAIL T218b: a cash sale had more withheld than its total';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: the certificate number is one to sixty characters.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding, withholding_certificate)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, repeat('9', 61));
+    RAISE EXCEPTION 'FAIL T218c: a certificate number of 61 characters was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding, withholding_certificate)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, '');
+    RAISE EXCEPTION 'FAIL T218c: an empty certificate number was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: an expense and a cash sale keep it.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding, withholding_certificate)
+    VALUES (ex, a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, 'WHT-218'),
+           (sr, a, 'sales_receipt', c1, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, 'C-218');
+  IF (SELECT withholding FROM documents WHERE id = ex) <> 30 OR (SELECT withholding_certificate FROM documents WHERE id = sr) <> 'C-218' THEN
+    RAISE EXCEPTION 'FAIL T218d: an expense or a cash sale lost its withholding';
+  END IF;
+  -- e: lowering the total under the amount withheld is refused.
+  BEGIN
+    UPDATE documents SET total = 25 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T218e: an expense''s total went below the tax withheld';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T218 only an expense or a cash sale keeps withholding, never below zero and always less than its total';
+END $$;
+ROLLBACK;
+
+-- T219: no tax is withheld on an expense from a supplier holding a withholding exemption certificate (172), as 020 rules
+-- for payments: not when it is stored, not when it is raised, not by moving the expense to that supplier. A cash sale is
+-- not refused for its customer's certificate: the customer withholds from the company. One transaction, rolled back.
+-- Company A as f1, exempt supplier c7 (T46), supplier c8, customer c1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c7   constant uuid := '00000000-0000-0000-0000-0000000000c7';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  e7   constant uuid := '00000000-0000-0000-0000-000000219d01';   -- an expense from the exempt supplier
+  e8   constant uuid := '00000000-0000-0000-0000-000000219d02';   -- an expense from an ordinary supplier
+  sr   constant uuid := '00000000-0000-0000-0000-000000219d03';
+BEGIN
+  IF NOT (SELECT withholding_exempt FROM contacts WHERE id = c7) THEN
+    RAISE EXCEPTION 'FAIL T219: the fixture supplier c7 is not exempt';
+  END IF;
+  -- a: stored with withholding from the exempt supplier.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'expense', c7, '2027-07-03', 'ETB', 1150, bank, 'cash', 30);
+    RAISE EXCEPTION 'FAIL T219a: tax was withheld on an expense from an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: stored without, then raised.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method)
+    VALUES (e7, a, 'expense', c7, '2027-07-03', 'ETB', 1150, bank, 'cash');
+  BEGIN
+    UPDATE documents SET withholding = 30 WHERE id = e7;
+    RAISE EXCEPTION 'FAIL T219b: withholding was raised on an expense from an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: an ordinary supplier's expense keeps it, but cannot be moved to the exempt supplier with it.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+    VALUES (e8, a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30);
+  BEGIN
+    UPDATE documents SET contact_id = c7 WHERE id = e8;
+    RAISE EXCEPTION 'FAIL T219c: an expense with tax withheld was moved to an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- the exempt supplier's expense still changes in every other way.
+  UPDATE documents SET notes = 'T219', total = 1200 WHERE id = e7;
+  -- d: a customer's own exemption certificate does not refuse what it withheld from a cash sale.
+  UPDATE contacts SET withholding_exempt = true, withholding_exempt_reason = 'T219' WHERE id = c1;
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+    VALUES (sr, a, 'sales_receipt', c1, '2027-07-03', 'ETB', 1150, bank, 'cash', 30);
+  RAISE NOTICE 'PASS T219 no tax is withheld on an expense from an exempt supplier; a cash sale''s customer is not refused';
+END $$;
+ROLLBACK;
+
+-- T220: a posted expense or cash sale keeps its withholding (172 with 155): it changes only with an edit that saves the
+-- current version and posts a new entry; the version keeps what was withheld; another company sees none of it. One
+-- transaction, rolled back. Company A as f1, supplier c8, customer c1; company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat  constant uuid := '00000000-0000-0000-0000-000000000a22';
+  ex   constant uuid := '00000000-0000-0000-0000-000000220d01';
+  sr   constant uuid := '00000000-0000-0000-0000-000000220d02';
+  e1   constant uuid := '00000000-0000-0000-0000-000000220e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000220e02';
+  e3   constant uuid := '00000000-0000-0000-0000-000000220e03';
+BEGIN
+  -- An expense of 1,150.00 with 30.00 withheld: 1,120.00 paid from the bank (the VAT account stands in for the payable).
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 92201, '2027-07-03', 'ETB', 'expense'), (e3, a, 92203, '2027-07-03', 'ETB', 'sales_receipt');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e1, 1, sal, 1150, 0), (a, e1, 2, bank, 0, 1120), (a, e1, 3, vat, 0, 30),
+    (a, e3, 1, bank, 1120, 0), (a, e3, 2, vat, 30, 0), (a, e3, 3, sal, 0, 1150);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method, withholding, withholding_certificate) VALUES
+    (ex, a, 'expense', 'EXP-T220', c8, '2027-07-03', 'ETB', 1150, 1150, bank, 'cash', 30, 'WHT-220'),
+    (sr, a, 'sales_receipt', 'SR-T220', c1, '2027-07-03', 'ETB', 1150, 1150, bank, 'cash', 30, 'C-220');
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = ex;
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e3 WHERE id = sr;
+
+  -- a: not changed in place.
+  BEGIN
+    UPDATE documents SET withholding = 0 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T220a: a posted expense''s withholding changed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'WHT-OTHER' WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T220a: a posted cash sale''s certificate number changed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- b: the edit path takes it: current version saved, a new entry posted.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T220', app_user_id() FROM documents d WHERE d.id = ex;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e2, a, 92202, '2027-07-03', 'ETB', 'expense');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e2, 1, sal, 1150, 0), (a, e2, 2, bank, 0, 1150);
+  UPDATE documents SET withholding = 0, withholding_certificate = NULL, journal_entry_id = e2 WHERE id = ex;
+  IF (SELECT withholding FROM documents WHERE id = ex) <> 0 THEN
+    RAISE EXCEPTION 'FAIL T220b: the edit did not take the withholding off';
+  END IF;
+  IF (SELECT (snapshot->>'withholding')::numeric FROM document_versions WHERE document_id = ex) <> 30
+     OR (SELECT snapshot->>'withholding_certificate' FROM document_versions WHERE document_id = ex) <> 'WHT-220' THEN
+    RAISE EXCEPTION 'FAIL T220b: the saved version lost what was withheld';
+  END IF;
+  -- the void still goes through (only the status moves).
+  UPDATE documents SET status = 'void' WHERE id = sr;
+END $$;
+-- c: another company sees none of it and changes none of it.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM documents WHERE id IN ('00000000-0000-0000-0000-000000220d01', '00000000-0000-0000-0000-000000220d02')) THEN
+    RAISE EXCEPTION 'FAIL T220c: another company saw an expense or a cash sale with tax withheld';
+  END IF;
+  UPDATE documents SET withholding = 5 WHERE id = '00000000-0000-0000-0000-000000220d01';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T220c: another company changed what was withheld';
+  END IF;
+  RAISE NOTICE 'PASS T220 a posted expense or cash sale keeps its withholding but for an edit that saves its version';
+END $$;
+ROLLBACK;
+
+-- T221: payment methods of the company's own (173). Six built in, each named as its kind and one of each; any of the
+-- company's own, named once whatever its capitals, of one to forty letters with no spaces at the ends, working like one
+-- of the six kinds. What a method works like never changes, nor whether it is built in, nor a built-in's name, nor its
+-- company; any method is switched off and on, and one of the company's own renamed; none is ever deleted, by the
+-- application or the owner. Another company sees none of them and changes none. One transaction, rolled back. Company A
+-- as f1, company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  cash constant uuid := '00000000-0000-0000-0000-000000221a01';
+  tb   constant uuid := '00000000-0000-0000-0000-000000221a02';   -- Telebirr business, like mobile money
+BEGIN
+  -- a: a built-in method is named as its kind is, and there is one of each kind.
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like, built_in) VALUES (a, 'Cash box', 'cash', true);
+    RAISE EXCEPTION 'FAIL T221a: a built-in method was named otherwise than its kind';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO payment_methods (id, company_id, name, works_like, built_in) VALUES (cash, a, 'Cash', 'cash', true);
+  INSERT INTO payment_methods (company_id, name, works_like, built_in) VALUES
+    (a, 'Bank transfer', 'bank_transfer', true), (a, 'Cheque', 'cheque', true), (a, 'Card', 'card', true),
+    (a, 'Mobile money', 'mobile_money', true), (a, 'Other', 'other', true);
+  UPDATE payment_methods SET active = false WHERE id = cash;   -- a built-in is switched off like any other, and stays the one
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like, built_in) VALUES (a, 'Cash', 'cash', true);
+    RAISE EXCEPTION 'FAIL T221a: a second built-in cash method was kept';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+
+  -- b: one of the company's own: named once in any capitals, a whole name of at most forty letters, one of the six kinds.
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (tb, a, 'Telebirr business', 'mobile_money');
+  IF NOT (SELECT active AND NOT built_in FROM payment_methods WHERE id = tb) THEN
+    RAISE EXCEPTION 'FAIL T221b: a method of the company''s own did not start switched on and not built in';
+  END IF;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, 'TELEBIRR Business', 'cash');
+    RAISE EXCEPTION 'FAIL T221b: two methods had one name in other capitals';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, 'cash', 'cash');
+    RAISE EXCEPTION 'FAIL T221b: a method of the company''s own took a built-in''s name';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, ' CBE Birr', 'mobile_money');
+    RAISE EXCEPTION 'FAIL T221b: a name with a space at its start was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, '', 'mobile_money');
+    RAISE EXCEPTION 'FAIL T221b: a method without a name was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, repeat('M', 41), 'mobile_money');
+    RAISE EXCEPTION 'FAIL T221b: a name of 41 letters was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, 'Crypto wallet', 'crypto');
+    RAISE EXCEPTION 'FAIL T221b: a method worked like none of the six kinds';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: what it works like, whether it is built in, a built-in's name and the company stay as they were.
+  BEGIN
+    UPDATE payment_methods SET works_like = 'cash' WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221c: what a method works like changed';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money for good%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE payment_methods SET built_in = true WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221c: a method of the company''s own became built in';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE payment_methods SET name = 'Cash box' WHERE id = cash;
+    RAISE EXCEPTION 'FAIL T221c: a built-in method was renamed';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%keeps its name (Cash)%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE payment_methods SET company_id = b WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221c: a method moved to another company';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+
+  -- d: one of the company's own is renamed and switched off, and on again; the application never deletes one.
+  UPDATE payment_methods SET name = 'Telebirr merchant', active = false WHERE id = tb;
+  UPDATE payment_methods SET active = true WHERE id = tb;
+  IF (SELECT name FROM payment_methods WHERE id = tb) <> 'Telebirr merchant' THEN
+    RAISE EXCEPTION 'FAIL T221d: a method of the company''s own was not renamed';
+  END IF;
+  BEGIN
+    DELETE FROM payment_methods WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221d: the application deleted a payment method';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF has_table_privilege('ledgerly_app', 'payment_methods', 'DELETE') OR has_table_privilege('ledgerly_app', 'payment_methods', 'TRUNCATE')
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'payment_methods'::regclass) THEN
+    RAISE EXCEPTION 'FAIL T221d: payment methods may be deleted by the application, or have no row-level security';
+  END IF;
+END $$;
+-- e: not by the owner either.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    DELETE FROM payment_methods WHERE id = '00000000-0000-0000-0000-000000221a02';
+    RAISE EXCEPTION 'FAIL T221e: the owner deleted a payment method';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE '%switched off, never deleted%' THEN RAISE; END IF;
+  END;
+END $$;
+SET ROLE ledgerly_web;
+-- f: another company sees none of them, adds none to company A and changes none.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM payment_methods WHERE company_id = '00000000-0000-0000-0000-00000000000a') THEN
+    RAISE EXCEPTION 'FAIL T221f: another company saw company A''s payment methods';
+  END IF;
+  UPDATE payment_methods SET active = false WHERE id = '00000000-0000-0000-0000-000000221a02';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T221f: another company switched off company A''s method';
+  END IF;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES ('00000000-0000-0000-0000-00000000000a', 'Planted', 'cash');
+    RAISE EXCEPTION 'FAIL T221f: another company added a method to company A';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Its own, of the same name, is its own.
+  INSERT INTO payment_methods (company_id, name, works_like) VALUES (app_company_id(), 'Telebirr merchant', 'mobile_money');
+  RAISE NOTICE 'PASS T221 payment methods: six built in by their kinds'' names, the company''s own named once, each working like one kind for good, switched off and never deleted, each company''s own';
+END $$;
+ROLLBACK;
+
+-- T222: which of the company's methods a row names (173): a payment, a document, a scheduled payment and a deposit's
+-- line name one of their own company's, working like the row's kind; none names another company's. A method of the
+-- company's own that works like a cheque is a cheque to every rule (029): written without its number, it is refused. An
+-- expense or a cash sale names one with its kind, an invoice none. A deposit's payment line takes its payment's method,
+-- whatever was sent; another line's method fits the line's kind. One transaction, rolled back. Company A as f1,
+-- customer c1, supplier c8; company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2   constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  uf   constant uuid := '00000000-0000-0000-0000-000000222a01';   -- undeposited funds
+  inc  constant uuid := '00000000-0000-0000-0000-000000222a02';   -- other income
+  tb   constant uuid := '00000000-0000-0000-0000-000000222a03';   -- Telebirr business, like mobile money
+  cq   constant uuid := '00000000-0000-0000-0000-000000222a04';   -- Dashen cheque, like a cheque
+  bm   constant uuid := '00000000-0000-0000-0000-000000222a05';   -- company B's M-Pesa
+  p1   constant uuid := '00000000-0000-0000-0000-000000222b01';
+  p2   constant uuid := '00000000-0000-0000-0000-000000222b02';
+  sp   constant uuid := '00000000-0000-0000-0000-000000222c01';
+  d1   constant uuid := '00000000-0000-0000-0000-000000222d01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000222e01';
+BEGIN
+  PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (bm, b, 'M-Pesa T222', 'mobile_money');
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (tb, a, 'Telebirr business T222', 'mobile_money'), (cq, a, 'Dashen cheque T222', 'cheque');
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+    (uf, a, 'T222-U', 'Undeposited funds T222', 'asset', NULL, 'undeposited_funds'), (inc, a, 'T222-I', 'Other income T222', 'income', NULL, NULL);
+
+  -- a: a payment names one of its company's methods that works like its kind.
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+    (p1, a, 'in', c1, uf, '2027-08-01', 'mobile_money', tb, 'ETB', 250);
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+      (a, 'in', c1, bank, '2027-08-01', 'cash', tb, 'ETB', 250);
+    RAISE EXCEPTION 'FAIL T222a: a payment in cash named a method that works like mobile money';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+      (a, 'in', c1, bank, '2027-08-01', 'mobile_money', bm, 'ETB', 250);
+    RAISE EXCEPTION 'FAIL T222a: a payment named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    UPDATE payments SET payment_method_id = bm WHERE id = p1;
+    RAISE EXCEPTION 'FAIL T222a: a payment took another company''s method';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+
+  -- b: a method of the company's own that works like a cheque is a cheque: written, it carries its number.
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+      (a, 'out', c8, bank, '2027-08-01', 'cheque', cq, 'ETB', 50);
+    RAISE EXCEPTION 'FAIL T222b: a cheque of the company''s own method was written without its number';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%payments_cheques_written_are_numbered%' THEN RAISE; END IF;
+  END;
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, cheque_number, currency, amount) VALUES
+    (p2, a, 'out', c8, bank, '2027-08-01', 'cheque', cq, '000222', 'ETB', 50);
+
+  -- c: an expense names one with its kind; an invoice names none.
+  INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, payment_method_id)
+    VALUES (a, 'expense', c8, '2027-08-01', 'ETB', 100, bank, 'mobile_money', tb);
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, payment_method_id)
+      VALUES (a, 'sales_receipt', c1, '2027-08-01', 'ETB', 100, bank, 'cash', tb);
+    RAISE EXCEPTION 'FAIL T222c: a cash sale in cash named a method that works like mobile money';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, payment_method_id)
+      VALUES (a, 'invoice', c1, '2027-08-01', 'ETB', 100, tb);
+    RAISE EXCEPTION 'FAIL T222c: an invoice named a payment method';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%not no method%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, payment_method_id)
+      VALUES (a, 'expense', c8, '2027-08-01', 'ETB', 100, bank, 'mobile_money', bm);
+    RAISE EXCEPTION 'FAIL T222c: an expense named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- d: a scheduled payment names one with its kind, and keeps it fitting as its kind changes.
+  INSERT INTO scheduled_payments (id, company_id, contact_id, account_id, pay_on, method, payment_method_id, currency, created_by)
+    VALUES (sp, a, c8, bank, '2027-12-31', 'mobile_money', tb, 'ETB', f1);
+  BEGIN
+    UPDATE scheduled_payments SET method = 'cash' WHERE id = sp;
+    RAISE EXCEPTION 'FAIL T222d: a scheduled payment''s kind left its method behind';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  UPDATE scheduled_payments SET method = 'cash', payment_method_id = NULL WHERE id = sp;   -- its kind's built-in, as before 173
+  BEGIN
+    UPDATE scheduled_payments SET method = 'mobile_money', payment_method_id = bm WHERE id = sp;
+    RAISE EXCEPTION 'FAIL T222d: a scheduled payment named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- e: a deposit's payment line takes its payment's method, whatever was sent; another line's method fits its kind.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e1, a, 92221, '2027-08-02', 'ETB', 'deposit', d1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, bank, 255, 0, 255), (a, e1, 2, uf, 0, 250, -250), (a, e1, 3, inc, 0, 5, -5);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2221, '2027-08-02', bank, 'ETB', 1, 255, e1, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount, method, payment_method_id) VALUES (a, d1, 1, 'payment', p1, 250, 'cash', NULL);
+  IF (SELECT method FROM bank_deposit_lines WHERE deposit_id = d1 AND line_no = 1) IS DISTINCT FROM 'mobile_money'
+     OR (SELECT payment_method_id FROM bank_deposit_lines WHERE deposit_id = d1 AND line_no = 1) IS DISTINCT FROM tb THEN
+    RAISE EXCEPTION 'FAIL T222e: a deposit''s payment line did not take its payment''s method';
+  END IF;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'cash', tb);
+    RAISE EXCEPTION 'FAIL T222e: other money in cash named a method that works like mobile money';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'mobile_money', bm);
+    RAISE EXCEPTION 'FAIL T222e: other money named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'mobile_money', tb);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  RAISE NOTICE 'PASS T222 a payment, a document, a scheduled payment and a deposit''s line name one of their company''s methods, working like their kind';
+END $$;
+ROLLBACK;
+
+-- T223: a payment's method once it is recorded (173 with 147). It changes only with the edit, as its kind does: the
+-- version before saved and the entry replaced; on its own it stays. A method switched off stays on the payments made with
+-- it (the application offers it on nothing new). Another company sees and changes none of it. One transaction, rolled
+-- back. Company A as f1, customer c1; company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  tb   constant uuid := '00000000-0000-0000-0000-000000223a01';   -- Telebirr business
+  cbe  constant uuid := '00000000-0000-0000-0000-000000223a02';   -- CBE Birr business, both like mobile money
+  p1   constant uuid := '00000000-0000-0000-0000-000000223b01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000223e01';   -- p1's entry, its mirror, its successor
+  m1   constant uuid := '00000000-0000-0000-0000-000000223e02';
+  s1   constant uuid := '00000000-0000-0000-0000-000000223e03';
+BEGIN
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (tb, a, 'Telebirr business T223', 'mobile_money'), (cbe, a, 'CBE Birr business T223', 'mobile_money');
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+    (p1, a, 'in', c1, bank, '2027-07-05', 'mobile_money', tb, 'ETB', 600);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e1, a, 92231, '2027-07-05', 'ETB', 'payment', p1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, e1, 1, bank, 600, 0), (a, e1, 2, ar, 0, 600);
+  UPDATE payments SET journal_entry_id = e1 WHERE id = p1;
+
+  -- a: on its own, the method of a recorded payment stays.
+  BEGIN
+    UPDATE payments SET payment_method_id = cbe WHERE id = p1;
+    RAISE EXCEPTION 'FAIL T223a: the method of a recorded payment was rewritten';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE payments SET payment_method_id = NULL WHERE id = p1;
+    RAISE EXCEPTION 'FAIL T223a: a recorded payment lost its method';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: with the edit (the version before saved, the entry replaced as 142 does), it changes.
+  UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 92231, '2027-07-05', 'ETB', 'reversal', e1, 'replaced');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, m1, 1, bank, 0, 600), (a, m1, 2, ar, 600, 0);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, replaces_id) VALUES (s1, a, 92231, '2027-07-05', 'ETB', 'payment', p1, e1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, s1, 1, bank, 600, 0), (a, s1, 2, ar, 0, 600);
+  INSERT INTO payment_versions (company_id, payment_id, version, journal_entry_id, snapshot, reason, edited_by)
+    VALUES (a, p1, 1, e1, jsonb_build_object('method', 'mobile_money', 'method_name', 'Telebirr business T223'), 'It came by CBE Birr', f1);
+  UPDATE payments SET journal_entry_id = s1, payment_method_id = cbe WHERE id = p1;
+  IF (SELECT payment_method_id FROM payments WHERE id = p1) IS DISTINCT FROM cbe
+     OR (SELECT snapshot->>'method_name' FROM payment_versions WHERE payment_id = p1) <> 'Telebirr business T223' THEN
+    RAISE EXCEPTION 'FAIL T223b: the edit did not change the method, or the version lost the one it had';
+  END IF;
+
+  -- c: switched off, the method stays on the payment made with it.
+  UPDATE payment_methods SET active = false WHERE id = cbe;
+  IF (SELECT payment_method_id FROM payments WHERE id = p1) IS DISTINCT FROM cbe THEN
+    RAISE EXCEPTION 'FAIL T223c: a payment lost its method as the method was switched off';
+  END IF;
+END $$;
+-- d: another company sees none of it and changes none of it.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM payments WHERE id = '00000000-0000-0000-0000-000000223b01')
+     OR EXISTS (SELECT 1 FROM payment_methods WHERE id IN ('00000000-0000-0000-0000-000000223a01', '00000000-0000-0000-0000-000000223a02')) THEN
+    RAISE EXCEPTION 'FAIL T223d: another company saw a payment or its method';
+  END IF;
+  UPDATE payment_methods SET active = true WHERE id = '00000000-0000-0000-0000-000000223a02';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T223d: another company switched on company A''s method';
+  END IF;
+  RAISE NOTICE 'PASS T223 a recorded payment''s method changes only with the edit, stays when switched off, and is its company''s alone';
 END $$;
 ROLLBACK;
 

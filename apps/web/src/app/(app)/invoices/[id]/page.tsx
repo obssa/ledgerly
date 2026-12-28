@@ -5,7 +5,8 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft } from "@/lib/data";
+import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getPaymentMethods, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft, getTaxRateNames } from "@/lib/data";
+import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -47,8 +48,9 @@ export const metadata = { title: "Invoice" };
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   const { id } = await params;
   const { posted, attachment, corrected, draft } = await searchParams;
-  const [invoice, company, history, files, tags, dims] = await Promise.all([
+  const [invoice, company, history, files, tags, dims, rateNames] = await Promise.all([
     getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id), getAttachments("invoice", id), getTransactionTags("invoice", id), getLineDimensions(),
+    getTaxRateNames(),
   ]);
   if (!invoice) notFound();
   const live = !invoice.demo;
@@ -59,16 +61,17 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const canApply = creditNote && invoice.can.apply && owed && Number(invoice.amount_due) > 0 && live;
   const canRefund = creditNote && Boolean(invoice.can.refund) && owed && invoice.amount_due !== "0.00" && live;
   // Everything else the page needs, asked for at once once the invoice is known: one round, not seven (speed, 21 Dec 2026).
-  const [books, writeOffs, customers, interest, today, openInvoices, moneyAccounts, refundDraft] = await Promise.all([
+  const [books, writeOffs, customers, interest, today, openInvoices, moneyAccounts, refundDraft, paymentMethods] = await Promise.all([
     getDocumentBooks(invoice),   // multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal
     !creditNote && live && booked ? getWriteOffs(invoice.id) : null,
     batchable ? getCustomerChoices() : [],
     !creditNote && live && booked ? getLateInterest(invoice.id) : null,
     creditNote ? null : getCompanyToday(),
-    canApply ? getOpenInvoices(invoice.contact.id, invoice.currency) : [],
+    canApply ? getOpenInvoices(invoice.contact.id, invoice.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(invoice.currency) : [],
     // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
     canRefund ? getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null,
+    canRefund ? getPaymentMethods() : undefined,
   ]);
   await connection();
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a credit note "Unapplied" or "Applied".
@@ -79,7 +82,6 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   // 120: what it is called on paper, as on its PDF ("Tax invoice" while the company is registered for VAT).
   const printed = invoice.title ?? kind;
   const taxInvoice = printed === "Tax invoice";
-  const discounted = Number(invoice.discount_total ?? 0) > 0;
 
   // ---------- what can be done with it now ----------
   const base = `/invoices/${encodeURIComponent(invoice.id)}`;
@@ -274,21 +276,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               </tbody>
             </table>
           </div>
-          <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-            {/* 113: before the discount, the discount, and what tax is worked out on. */}
-            {discounted ? (
-              <>
-                <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(parse(invoice.subtotal) + parse(invoice.discount_total ?? "0"))}</dd></div>
-                <div className="flex justify-between py-1"><dt>Discount{invoice.discount_type === "percent" && invoice.discount_value ? ` (${Number(invoice.discount_value)}%)` : ""}</dt><dd className="num">−{formatAmount(invoice.discount_total ?? "0")}</dd></div>
-                <div className="flex justify-between py-1"><dt>Taxable subtotal</dt><dd className="num">{formatAmount(invoice.subtotal)}</dd></div>
-              </>
-            ) : <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(invoice.subtotal)}</dd></div>}
-            <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(invoice.tax_total)}</dd></div>
-            <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(invoice.total, invoice.currency)}</dd></div>
-            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
-            {Number(invoice.deposit_amount ?? 0) > 0 && <div className="flex justify-between py-1"><dt>Deposit</dt><dd className="num">−{formatAmount(invoice.deposit_amount ?? "0")}</dd></div>}
-            <div className="flex justify-between py-1 font-semibold"><dt>{creditNote ? "Remaining credit" : "Balance due"}</dt><dd className="num">{formatMoney(invoice.amount_due, invoice.currency)}</dd></div>
-          </dl>
+          {/* The same rows as the form (components/DocumentTotals): the discount and taxable subtotal (113), tax by code. */}
+          <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(invoice, rateNames, {
+            inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
+            balance: { label: creditNote ? "Remaining credit" : "Balance due", amount: parse(invoice.amount_due) },
+          })} />
           {invoice.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{invoice.notes}</p>}
           {/* On paper: how to pay and the footer line, from the company's invoice template. */}
           {!creditNote && company.invoice_template?.payment_details && (
@@ -353,12 +345,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
       {applies && (
         <ActionDialog name="apply" title="Apply credit" intro={<>Credit left: <span className="num">{formatAmount(invoice.amount_due)}</span></>}>
-          <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices} available={canApply} />
+          <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices.open} available={canApply} currency={invoice.currency} elsewhere={openInvoices.elsewhere} />
         </ActionDialog>
       )}
       {canRefund && (
         <ActionDialog name="refund" title={refundDraft ? "Pay the credit back (draft)" : "Pay the credit back"} startOpen={Boolean(refundDraft)}>
-          <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} />
+          <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} paymentMethods={paymentMethods} />
         </ActionDialog>
       )}
       <BarSpace />

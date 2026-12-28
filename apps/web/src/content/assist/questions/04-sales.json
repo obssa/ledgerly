@@ -30,7 +30,11 @@
       "what is the use credits link beside a customer balance",
       "how is the amount a customer owes worked out",
       "customer owes in another currency shown in small type",
-      "does the customer list agree with the ar ageing"
+      "does the customer list agree with the ar ageing",
+      "what does the number after usd mean in the customer list",
+      "how many dollar invoices a customer has open",
+      "customer balance shows a minus",
+      "what does credit mean next to a customer's balance"
     ],
     "add-a-customer": [
       "add a new client",
@@ -46,7 +50,11 @@
       "which boxes must i fill in for a new customer",
       "are customer notes printed on invoices",
       "customer phone number for whatsapp",
-      "choose payment terms on a customer"
+      "choose payment terms on a customer",
+      "the phone shows plus 251 by itself on a new customer",
+      "customer saved with a phone number i never typed",
+      "how do i type a customer phone number",
+      "do i have to enter the country code for a phone"
     ],
     "a-customer-s-page": [
       "see all invoices of one client",
@@ -58,7 +66,17 @@
       "rename a customer",
       "how much does one customer owe me",
       "what do the buttons at the top of a customer do",
-      "recent invoices on a customer with paid or overdue status"
+      "recent invoices on a customer with paid or overdue status",
+      "customer owes in dollars but the balance shows birr",
+      "nothing open in etb but the customer owes in usd",
+      "receive payment in usd from a customer's page",
+      "see a customer's open dollar invoices",
+      "what does open in each currency mean on a customer",
+      "customer has open invoices in two currencies",
+      "open quotes and orders on a customer",
+      "which quotes of a customer are still live",
+      "see a customer's open sales orders in usd",
+      "does an expired quote count on the customer page"
     ],
     "credit-limits": [
       "stop selling to a customer who owes too much",
@@ -458,7 +476,12 @@
       "invoice is titled tax invoice or just invoice why",
       "salesperson field on an invoice",
       "ship to and tracking number boxes are not showing",
-      "what is message on statement"
+      "what is message on statement",
+      "how do i put a negative line on an invoice",
+      "take returned bottles off an invoice with a minus line",
+      "the totals do not count my minus line until i save",
+      "why is an invoice with a total below zero refused",
+      "take a deposit already paid off as an invoice line"
     ],
     "approve-and-post-an-invoice": [
       "post a draft invoice",
@@ -762,7 +785,34 @@
       "a customer paid their invoice",
       "mark an invoice as paid",
       "enter money received from a customer",
-      "record a receipt against an invoice"
+      "record a receipt against an invoice",
+      "customer owes in two currencies",
+      "no open invoices but the customer owes in dollars",
+      "customer paid in dollars into the birr account",
+      "what rate does a usd payment use",
+      "the bank gave a different rate for the dollar payment",
+      "exchange gain when a customer pays in usd",
+      "work out the birr amount of a foreign payment",
+      "why is a bank account greyed out in received into",
+      "amount received and allocated do not match",
+      "record payment button is greyed out",
+      "why can't i record this customer payment",
+      "not allocated warning on a payment",
+      "keep the extra money as a credit for the customer",
+      "allocated more than the customer paid",
+      "invoice owes only less than what i typed",
+      "the amount received fills in by itself"
+    ],
+    "payment-methods-of-your-own": [
+      "add telebirr business as a payment method",
+      "add my own payment method when receiving a payment",
+      "customer paid by cbe birr, which method do i choose",
+      "the payment method i need is not in the list",
+      "name a payment method after our wallet",
+      "a method of our own that works like mobile money",
+      "show our wallet's name on the receipt",
+      "custom payment method",
+      "add new payment method from the payment form"
     ],
     "use-a-credit": [
       "use customer's credit on a new invoice",
@@ -884,7 +934,8 @@
       "raise a credit note against an invoice",
       "new credit note",
       "credit only part of an invoice",
-      "approve and post a credit note"
+      "approve and post a credit note",
+      "why can a credit note line not be negative"
     ],
     "use-the-credit": [
       "credit note after approval settles the invoice",
@@ -895,7 +946,10 @@
       "credit note is bigger than what the invoice still owes",
       "customer has no other open invoice for the credit note",
       "invoice not offered when applying a credit note",
-      "set off a cn against the customer's next invoice"
+      "set off a cn against the customer's next invoice",
+      "apply a dollar credit note to an invoice at a different rate",
+      "exchange gain when applying a usd credit note",
+      "credit note and invoice have different exchange rates"
     ],
     "use-a-credit": [
       "apply credit note while receiving a payment",

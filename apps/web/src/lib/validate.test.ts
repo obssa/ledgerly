@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBarePrefix, normalisePhone, normaliseWebsite, phoneProblem, problemFor, websiteProblem, type FieldFacts } from "./validate";
+import { isBarePrefix, isOnlyCallingCode, normalisePhone, phoneOrEmpty, normaliseWebsite, phoneProblem, problemFor, websiteProblem, type FieldFacts } from "./validate";
 
 const f = (over: Partial<FieldFacts>): FieldFacts => ({ kind: "text", value: "", required: false, label: "Name", ...over });
 
@@ -79,5 +79,12 @@ describe("normalisePhone", () => {
     expect(isBarePrefix("+1 268", "1 268")).toBe(true);
     expect(isBarePrefix("+251 9", "251")).toBe(false);
     expect(phoneProblem("+1 268 464 1234", "1 268")).toBeNull();
+  });
+
+  it("reads any country's calling code alone as no number, whatever the country picked", () => {
+    for (const code of ["+", "+251", "+251 ", " +44 ", "+1 268"]) expect(isOnlyCallingCode(code)).toBe(true);
+    for (const number of ["", "251", "+251 9112", "+251 911 234 567", "0911 234 567"]) expect(isOnlyCallingCode(number)).toBe(false);
+    expect(phoneOrEmpty("+251 ")).toBe("");
+    expect(phoneOrEmpty("+251 911 234 567")).toBe("+251 911 234 567");
   });
 });

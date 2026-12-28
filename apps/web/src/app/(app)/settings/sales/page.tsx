@@ -1,19 +1,20 @@
 import { Card, PageTitle } from "@/components/ui";
-import { getBankAccounts, getCompanySettings, getPaymentTerms } from "@/lib/data";
+import { getBankAccounts, getCompanySettings, getPaymentMethods, getPaymentTerms } from "@/lib/data";
 import type { BankAccount } from "@/lib/api";
-import { SalesSettingsForm, TermsPanel, type PayWay } from "../SettingsForms";
+import { PaymentMethodsPanel, SalesSettingsForm, TermsPanel, type PayWay } from "../SettingsForms";
 
 export const metadata = { title: "Sales settings" };
 
 /**
  * Settings, Sales tab (Sales): how invoices look on paper and as PDF files, delivery notes (153), payment reminders, interest
- * on late payment, and the Terms list (used by bills too).
+ * on late payment, the Terms list (used by bills too), and the company's payment methods (173, used by every payment).
  */
 export default async function SalesSettingsPage() {
-  const [settings, terms, accounts] = await Promise.all([
+  const [settings, terms, accounts, methods] = await Promise.all([
     getCompanySettings(), getPaymentTerms(true),
     // A role that cannot see Banking still sets the invoice up: it types the details instead.
     getBankAccounts().then((r) => r.data, () => [] as BankAccount[]),
+    getPaymentMethods(),
   ]);
   const holder = settings.legal_name || settings.trading_name || "";
   const ways: PayWay[] = accounts.flatMap((a): PayWay[] => {
@@ -52,6 +53,20 @@ export default async function SalesSettingsPage() {
             <TermsPanel settings={settings} terms={terms} />
           </Card>
         </div>
+
+        {methods.data.length > 0 && (
+          <div id="payment-methods" className="scroll-mt-20">
+            <Card label="Payment methods">
+              <h2 className="text-[19px] font-bold">Payment methods</h2>
+              <p className="mt-1.5 max-w-[720px] text-sm text-muted">
+                How money is paid and received, as your payments list it. Add a method of your own, such as Telebirr business, from here or from
+                &quot;+ Add new&quot; on any payment. Each works like one of the six kinds for good, and follows its rules: a cheque needs its number, a
+                bank transfer goes in the bank file. Switched off, a method stays on the payments that have it.
+              </p>
+              <PaymentMethodsPanel settings={settings} methods={methods} />
+            </Card>
+          </div>
+        )}
       </div>
     </>
   );

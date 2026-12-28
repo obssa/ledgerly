@@ -34,9 +34,11 @@ export async function recordRefund(_: FormState | undefined, form: FormData): Pr
     contact_id: text(form, "contact_id") ?? "", account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "",
     method: text(form, "method") ?? "", currency: text(form, "currency") ?? "", amount: (text(form, "amount") ?? "").replace(/[,\s]/g, ""),
   };
-  for (const name of ["reference", "credit_id", "payment_id"]) if (text(form, name)) body[name] = text(form, name);
+  for (const name of ["payment_method_id", "reference", "credit_id", "payment_id"]) if (text(form, name)) body[name] = text(form, name);
   // Through an account in the company's currency: what it moved (107).
   if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
+  // In another currency, the rate shown on the form; with what the account moved, that wins (PaymentAccount::through).
+  if (text(form, "fx_rate")) body.fx_rate = (text(form, "fx_rate") ?? "").replace(/[,\s]/g, "");
   if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
   let to: string;
   try {
@@ -59,8 +61,11 @@ export async function editRefund(_: FormState | undefined, form: FormData): Prom
     account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "",
     amount: (text(form, "amount") ?? "").replace(/[,\s]/g, ""),
   };
-  if (text(form, "reference")) body.reference = text(form, "reference");
+  // 173: the company's payment method (none: the kind's built-in, or the one the refund has, of that kind).
+  for (const name of ["payment_method_id", "reference"]) if (text(form, name)) body[name] = text(form, name);
   if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
+  // In another currency, the rate shown on the form; with what the account moved, that wins (PaymentAccount::through).
+  if (text(form, "fx_rate")) body.fx_rate = (text(form, "fx_rate") ?? "").replace(/[,\s]/g, "");
   if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
   try {
     await ledgerly.updateRefund(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);

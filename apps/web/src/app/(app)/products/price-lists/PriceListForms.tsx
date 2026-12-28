@@ -7,6 +7,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
 import { createPriceList, savePriceList, savePrices, setPriceListActive } from "./actions";
+import { LineText } from "@/components/LineText";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -26,7 +27,7 @@ export function NewPriceList({ baseCurrency }: { baseCurrency: string }) {
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
-      <div><label className="field-label" htmlFor="pl-notes">Notes</label><input className="field" id="pl-notes" name="notes" maxLength={500} placeholder="Cafes and hotels" /></div>
+      <div><label className="field-label" htmlFor="pl-notes">Notes</label><LineText className="field" id="pl-notes" name="notes" maxLength={500} placeholder="Cafes and hotels" /></div>
       <button type="submit" className="btn btn-primary justify-center" disabled={pending}>{pending ? "Saving…" : "Add price list"}</button>
     </ActionForm>
   );
@@ -47,7 +48,7 @@ export function PriceListDetails({ list, readOnly }: { list: PriceListDetail; re
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <div><label className="field-label" htmlFor="pl-notes">Notes</label><input className="field" id="pl-notes" name="notes" defaultValue={list.notes ?? ""} maxLength={500} /></div>
+        <div><label className="field-label" htmlFor="pl-notes">Notes</label><LineText className="field" id="pl-notes" name="notes" defaultValue={list.notes ?? ""} maxLength={500} /></div>
         {!readOnly && <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
       </fieldset>
     </ActionForm>

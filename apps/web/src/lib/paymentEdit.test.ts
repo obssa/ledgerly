@@ -18,11 +18,16 @@ describe("editingOf", () => {
     });
   });
 
-  it("keeps what the account moved, or the rate, of a payment in another currency", () => {
+  it("keeps the company's payment method the payment was made by (173)", () => {
+    expect(editingOf({ ...payment, method: "mobile_money", payment_method_id: "pm-telebirr" }).payload).toMatchObject({ method: "mobile_money", payment_method_id: "pm-telebirr" });
+    expect(editingOf(payment).payload).not.toHaveProperty("payment_method_id");
+  });
+
+  it("keeps what the account moved, and the rate, of a payment in another currency", () => {
     expect(editingOf({ ...payment, currency: "USD", fx_rate: "155.000000" }, "bill_id").payload).toMatchObject({ fx_rate: "155.000000", allocations: [{ bill_id: "i1", amount: "306.00" }] });
     const moved = editingOf({ ...payment, currency: "USD", fx_rate: "155.000000", account_amount: "46500.00" }).payload;
     expect(moved.account_amount).toBe("46500.00");
-    expect(moved.fx_rate).toBeUndefined();
+    expect(moved.fx_rate).toBe("155.000000");
   });
 });
 

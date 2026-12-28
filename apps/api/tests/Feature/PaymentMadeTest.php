@@ -96,6 +96,26 @@ final class PaymentMadeTest extends TestCase
         $this->getJson("/api/v1/bills/{$bill}", $this->h)->assertJsonPath('status', 'paid');
     }
 
+    public function test_given_only_the_rate_the_birr_bank_pays_the_amount_at_it_and_its_page_shows_the_loss(): void
+    {
+        // A 50 USD bill at 150 (7,500.00 payable), paid from the birr bank with only the rate typed, 155.5: the bank pays
+        // 50 × 155.5 = 7,775.00, the loss is 275.00, and the rate stays as it was typed.
+        $bill = $this->postJson('/api/v1/bills', ['contact_id' => $this->supplier, 'issue_date' => '2026-11-09', 'currency' => 'USD', 'fx_rate' => '150', 'reference' => 'US-8',
+            'lines' => [['description' => 'Freight', 'quantity' => '1', 'unit_price' => '50', 'account_id' => $this->account('6200')]]], $this->h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/bills/{$bill}/approve", [], $this->h)->assertOk();
+        $usd = ['currency' => 'USD', 'amount' => '50', 'fee' => null, 'withholding' => null, 'withholding_certificate' => null, 'allocations' => [['bill_id' => $bill, 'amount' => '50']]];
+
+        // Neither the rate nor what the bank paid: asked for, never picked unseen.
+        $this->postJson('/api/v1/payments-made', $this->payment($usd), $this->h)->assertUnprocessable()->assertJsonValidationErrors('account_amount');
+
+        $payment = $this->postJson('/api/v1/payments-made', $this->payment([...$usd, 'fx_rate' => '155.5']), $this->h)->assertCreated()
+            ->assertJsonPath('fx_rate', '155.500000')->assertJsonPath('account_amount', '7775.00');
+        $lines = $this->owner()->table('journal_lines')->where('journal_entry_id', $payment->json('journal_entry_id'))->get();
+        $this->assertSame('7775.00', (string) $lines->firstWhere('account_id', $this->c['bank'])->credit);
+        $this->getJson("/api/v1/payments-made/{$payment->json('id')}", $this->h)->assertOk()
+            ->assertJsonPath('in_base', ['base_currency' => 'ETB', 'base_amount' => '7775.00', 'account_amount' => '7775.00', 'exchange_difference' => '-275.00']);
+    }
+
     public function test_payment_rules(): void
     {
         $this->postJson('/api/v1/payments-made', $this->payment(['withholding_certificate' => null]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('withholding_certificate');
@@ -115,7 +135,7 @@ final class PaymentMadeTest extends TestCase
         $this->postJson('/api/v1/payments-made', $this->payment(['amount' => '23000', 'fee' => '0', 'withholding' => '0', 'withholding_certificate' => null]), $this->h)->assertCreated();
 
         // Cash above the country's limit is warned about, not refused.
-        $this->postJson('/api/v1/payments-made', $this->payment(['method' => 'cash', 'amount' => '60000', 'fee' => '0', 'withholding' => '0', 'withholding_certificate' => null, 'allocations' => []]), $this->h)
+        $this->postJson('/api/v1/payments-made', $this->payment(['method' => 'cash', 'amount' => '60000', 'fee' => '0', 'withholding' => '0', 'withholding_certificate' => null, 'allocations' => [], 'acknowledge' => ['unallocated']]), $this->h)
             ->assertCreated()->assertJsonPath('warnings.0.type', 'cash_limit');
     }
 

@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CommandPalette } from "./CommandPalette";
 import { DismissMenus } from "./DismissMenus";
+import { EntryClose } from "@/components/entry/EntryShell";
 import { MenuButton } from "./Sidebar";
 import { NewMenu, SectionTabs } from "./SectionNav";
 import { InstallButton } from "@/components/InstallApp";
@@ -25,6 +26,11 @@ export function Topbar({ user, company, help }: { user: ReactNode; company?: Rea
           {help}
           <NewMenu />
           {user}
+          {/* While a form fills the window (an entry page): Close, at the top right, back to where it was opened from. It
+              reads the address, so it comes after the page is drawn. */}
+          <Suspense fallback={null}>
+            <EntryClose />
+          </Suspense>
         </div>
       </header>
       <SectionTabs />

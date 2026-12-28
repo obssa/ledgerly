@@ -33,7 +33,11 @@
       "why is the amount owed less than the open bills",
       "difference between we owe and the main figure",
       "ap balance per vendor",
-      "supplier i owe in another currency"
+      "supplier i owe in another currency",
+      "what does the number after the dollar amount mean on suppliers",
+      "how many usd bills do i owe a supplier",
+      "supplier balance shows a minus",
+      "what does advance mean next to a supplier's balance"
     ],
     "add-a-supplier": [
       "create a new vendor",
@@ -49,7 +53,10 @@
       "what is default account for their bills",
       "supplier that bills me in usd",
       "can i add a supplier with just a name",
-      "are supplier notes printed on anything"
+      "are supplier notes printed on anything",
+      "supplier phone shows a code i did not type",
+      "wallet number filled with +251 by itself",
+      "how do i enter a supplier phone number"
     ],
     "a-supplier-s-page": [
       "see all bills of one vendor",
@@ -64,7 +71,15 @@
       "new bill button missing on a supplier",
       "recent bills of one supplier",
       "vendor profile page",
-      "everything about one supplier in one place"
+      "everything about one supplier in one place",
+      "we owe a supplier in dollars and in birr",
+      "pay a supplier in usd from their page",
+      "see a supplier's open bills in another currency",
+      "nothing open in etb but we owe the supplier in usd",
+      "what does open in each currency mean on a supplier",
+      "open purchase orders on a supplier's page",
+      "which purchase orders to a supplier are still open",
+      "why is the pay in usd button missing"
     ],
     "archive-or-restore-a-supplier": [
       "delete a supplier",
@@ -376,7 +391,9 @@
       "why is the tax box greyed on a bill line",
       "bill line for a loan repayment",
       "owner drawings paid by a supplier bill",
-      "why can't i choose the bank account on a bill"
+      "why can't i choose the bank account on a bill",
+      "enter a negative line on a supplier bill",
+      "deduct the deposit the supplier already had on the bill"
     ],
     "approve-a-bill": [
       "post a bill",
@@ -534,7 +551,10 @@
       "offset a debit note against what we owe",
       "take a supplier credit off a bill without voiding it",
       "save a supplier refund as a draft",
-      "why is a bill not offered when applying a supplier credit"
+      "why is a bill not offered when applying a supplier credit",
+      "apply a usd supplier credit to a bill at another rate",
+      "exchange difference when using a supplier credit",
+      "supplier credit and bill at different exchange rates"
     ],
     "who-can-do-this": [
       "who can record a supplier credit",
@@ -592,7 +612,28 @@
       "pay a bill",
       "record a payment to a supplier",
       "mark a bill as paid",
-      "record that i paid a supplier"
+      "record that i paid a supplier",
+      "supplier has bills in two currencies",
+      "no open bills shown but the supplier's bill is in dollars",
+      "pay a usd bill from the birr account",
+      "which rate does paying a dollar bill use",
+      "exchange loss on paying a foreign bill",
+      "the bank took a different birr amount for the dollar bill",
+      "why is my euro account greyed out in paid from",
+      "amount paid and allocated to bills differ",
+      "keep the rest as an advance to the supplier",
+      "allocated more than i paid the supplier",
+      "record payment is off on pay bills",
+      "bill owes only less than what i typed"
+    ],
+    "payment-methods-of-your-own": [
+      "add dashen cheque as a payment method",
+      "my own payment method for paying suppliers",
+      "a cheque method of our own asks for the cheque number",
+      "our own transfer method in the bank file",
+      "why is my cheque method missing in pay many bills",
+      "name the bank we pay suppliers through on each payment",
+      "add a payment method while paying bills"
     ],
     "use-a-credit": [
       "apply an advance to a bill",
@@ -671,7 +712,8 @@
       "pay part of a bill in a payment run",
       "tax withheld for each supplier in a run",
       "can i write cheques from pay many bills",
-      "pay all the bills due from one account"
+      "pay all the bills due from one account",
+      "dollar bills are missing from the payment run"
     ],
     "schedule-a-payment-for-later": [
       "plan a payment for next week",
@@ -756,7 +798,8 @@
       "why is the paid from balance red",
       "can an expense have a payment date in the future",
       "which category do i choose for an expense line",
-      "buy a fixed asset and pay for it at once"
+      "buy a fixed asset and pay for it at once",
+      "a discount line below zero on an expense receipt"
     ],
     "save-a-draft-and-post-it-later": [
       "receipt not back yet",

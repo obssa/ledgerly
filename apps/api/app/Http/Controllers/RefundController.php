@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Banking\ChequeNumbers;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Money;
 use App\Domain\Sales\Actions\EditPostedPayment;
@@ -60,6 +61,8 @@ final class RefundController extends Controller
         return response()->json([
             ...$refund->load(['contact:id,name', 'allocations.document:id,number,type,total,amount_due,status'])->toArray(),
             'correct_blocked' => $blocked,
+            // In another currency: what it came to in the company's, what the bank moved, and the exchange difference booked.
+            'in_base' => \App\Domain\Ledger\PaymentAccount::inBase($refund, $this->current->get()),
             // 150: what an edit or a reversal asks the person to confirm first (reconciled, matched to a bank statement
             // line, closed books). These are not refusals: can.correct stays true, and the screen asks.
             'edit_warnings' => $refund->status === 'posted' ? $this->editWarnings($refund->journal_entry_id) : [],
@@ -95,7 +98,7 @@ final class RefundController extends Controller
         if ($refund->kind !== 'refund') {
             throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
         }
-        $data = $this->validated($request, editing: true);
+        $data = $this->validated($request, editing: true, keep: $refund->payment_method_id);
 
         return $this->present($edit->handle($refund, $data, $data['reason'], $request->user()->getKey(), $this->current->membership(),
             $this->acknowledged($request)));
@@ -140,15 +143,19 @@ final class RefundController extends Controller
             $this->current->membership(), $this->acknowledged($request)));
     }
 
-    /** @return array<string, mixed> */
-    private function validated(Request $request, bool $editing = false): array
+    /**
+     * A refund as sent, checked; its method is the company's (PaymentMethods), and an edit keeps one since switched off.
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, bool $editing = false, ?string $keep = null): array
     {
-        return $request->validate([
+        return PaymentMethods::resolve($request->validate([
             // An edit keeps the refund's own contact, currency and what it gives back, whatever is sent.
             'contact_id' => [$editing ? 'nullable' : 'required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
-            'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules(),
             'reference' => ['nullable', 'string', 'max:100'],
             'cheque_number' => ChequeNumbers::RULE,
             'currency' => [$editing ? 'nullable' : 'required', Rule::in(Currency::all())],
@@ -163,6 +170,6 @@ final class RefundController extends Controller
         ], [
             'credit_id.required_without' => 'Say what is refunded: a credit, or the unused part of a payment.',
             'credit_id.prohibits' => 'Refund a credit or a payment, not both at once.',
-        ]);
+        ]), keep: $keep);
     }
 }

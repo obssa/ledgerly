@@ -41,7 +41,8 @@ the money.
 ![The credit note form with the reason, the restock box and the lines copied from the invoice](shot:sales-credit-note-new)
 
 The customer, currency and exchange rate are the invoice's, and each line keeps the invoice line's tax (a customer
-exempt from VAT keeps **VAT exempt**). The credit notes of one invoice can never add up to more
+exempt from VAT keeps **VAT exempt**). Its lines are above zero, as the credit note itself takes the amount away: a minus
+in **Qty** or **Unit price** is refused as you type, with Save off. The credit notes of one invoice can never add up to more
 than the invoice: if you try, Evenbooks says how much can still be credited.
 
 In the demo company, Addis Conference Centre's invoice for three coffee ceremony events was credited for one cancelled
@@ -68,9 +69,16 @@ already paid (or the credit is bigger than what was owed), the rest stays on the
 1. Open the credit note from **Sales › Credit notes** and click **Apply credit**, at the top of the page. The pop-up
    shows the **Credit left**.
 2. Choose the **Invoice** (open invoices of the same customer, in the same currency).
-3. Check the **Amount** and click **Apply credit**.
+3. Check the **Amount** and click **Apply credit**. More than the credit left, or than the invoice owes, shows in red
+   with the reason, and the button stays off.
 
 If the customer has no other open invoice, the credit simply waits on their account.
+
+In another currency, the credit note keeps the rate of the invoice it corrects, and the invoice you apply it to may
+have been entered at another rate. Applying it then books the difference to exchange gains and losses, so Accounts
+receivable in the trial balance and the customer's open invoices keep agreeing. For example, USD 30.00 of a credit
+note at 130 (ETB 3,900.00) settling USD 30.00 of an invoice at 128 (ETB 3,840.00) books an exchange gain of
+ETB 60.00. Un-applying it reverses that entry.
 
 ## Use a credit
 
@@ -132,7 +140,7 @@ When the customer wants their money back rather than a credit:
 
 1. Open the credit note and click **More**, then **Pay the credit back**. For an overpayment, open the payment and
    find the panel **Pay the credit back**.
-2. Check the **Amount**: at most what is left.
+2. Check the **Amount**: at most what is left. More shows in red, and **Record refund** stays off.
 3. Choose the account it is **Paid from**, the **Payment method** and the **Date**.
 4. Add a **Cheque number (cheques only)** or a **Reference**.
 5. Click **Record refund**. The refund opens.
@@ -215,6 +223,7 @@ enter the **Date** and **Reason** and click **Reverse refund**. The credit is ba
 | Approve a credit note | Sales or the line's income account (before tax); VAT payable (tax) | Accounts receivable (total) |
 | Goods came back into stock | Inventory (at the cost they left with) | Cost of goods sold |
 | Apply credit to an invoice | Nothing new posts: the credit and the invoice are matched in Accounts receivable | |
+| Apply it in another currency, the invoice at another rate | Accounts receivable at the credit note's rate; exchange loss, if any | Accounts receivable at the invoice's rate; exchange gain, if any |
 | Refund a customer | Accounts receivable | The bank, cash or mobile money account |
 | Reverse a refund | The refund's entry is reversed | |
 

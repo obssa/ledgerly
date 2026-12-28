@@ -53,13 +53,18 @@ final class CustomerController extends Controller
             ->orderByRaw('lower(name)')->limit(500)
             ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'credit_limit', 'is_active', 'price_list_id', 'address', 'delivery_address', 'tax_exempt', 'tax_exempt_reason']);   // 112: the addresses a new invoice is filled from; its VAT exemption
 
-        $balances = $this->balances($customers->pluck('id')->all());
+        // 169: unsearched, every name's balance is worked out once, so the list can say whether it agrees with the ledger.
+        $current = app(CurrentCompany::class);
+        $all = ($q['search'] ?? null) === null ? \App\Domain\Reports\ControlAgreement::balances($current->id(), 'receivable', (string) $current->get()->base_currency, $current->today()) : null;
+        $balances = $all ?? $this->balances($customers->pluck('id')->all());
 
         return response()->json([
             // open_balance is the net figure in the company's currency: owes less not_applied (credits and payments waiting to
             // be used). overdue is the part of owes past due; open_foreign, the net in each other currency, in it.
             'data' => $customers->map(fn (Contact $c) => [...$c->toArray(), ...OpenItems::figures($balances[$c->getKey()] ?? null)]),
             'can' => $this->can(),
+            // The control account at today against every customer's balance, archived ones included (null when searched).
+            'agreement' => $all === null ? null : \App\Domain\Reports\ControlAgreement::forList($current->id(), 'receivable', (string) $current->get()->base_currency, $current->today(), $all),
         ]);
     }
 
@@ -131,6 +136,7 @@ final class CustomerController extends Controller
     private function validated(Request $request, CurrentCompany $current, bool $creating): array
     {
         $req = $creating ? 'required' : 'sometimes';
+        self::withoutBareCallingCodes($request, ['phone']);
         $data = $request->validate([
             'name' => [$req, 'string', 'max:200'],
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:30'],
@@ -162,10 +168,15 @@ final class CustomerController extends Controller
             ->whereIn('status', ['posted', 'part_paid', 'paid'])
             ->orderByDesc('issue_date')->limit(20)
             ->get(['id', 'number', 'issue_date', 'due_date', 'currency', 'total', 'amount_due', 'status']);
+        $current = app(CurrentCompany::class);
+        $balance = $this->balances([$customer->getKey()])[$customer->getKey()] ?? null;
+        $orders = app(OpenItems::class)->quotesAndOrders($current->id(), 'receivable', $current->today(), [$customer->getKey()])[$customer->getKey()] ?? [];
 
         return [
             ...$customer->only(['id', ...self::FIELDS]),
-            ...OpenItems::figures($this->balances([$customer->getKey()])[$customer->getKey()] ?? null),
+            ...OpenItems::figures($balance),
+            // What is open in each currency, in it: invoices, credits not applied, live quotes and open sales orders.
+            'open_by_currency' => OpenItems::byCurrency($balance, $orders, (string) $current->get()->base_currency, 'receivable'),
             'recent_invoices' => $invoices,
             'can' => $this->can(),
         ];
@@ -185,12 +196,16 @@ final class CustomerController extends Controller
         return app(OpenItems::class)->balances($current->id(), 'receivable', (string) $current->get()->base_currency, $current->today(), $ids);
     }
 
-    /** What the signed-in member may do, so the screen offers only that; the API checks again on every call. */
+    /**
+     * What the signed-in member may do, so the screen offers only that; the API checks again on every call. receive:
+     * record a payment from the customer (payments.receive).
+     */
     private function can(): array
     {
         $membership = app(CurrentCompany::class)->membership();
 
-        return ['create' => (bool) $membership?->can('contacts.create'), 'edit' => (bool) $membership?->can('contacts.edit')];
+        return ['create' => (bool) $membership?->can('contacts.create'), 'edit' => (bool) $membership?->can('contacts.edit'),
+            'receive' => (bool) $membership?->can('payments.receive'), 'invoice' => (bool) $membership?->can('invoices.create')];
     }
 
     /** The customer as it will be saved: an exemption always names its reason (also a database rule, 015). */

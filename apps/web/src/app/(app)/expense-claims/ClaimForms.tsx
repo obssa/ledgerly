@@ -1,6 +1,7 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { LineTable } from "@/components/entry/LineTable";
 import { DateInput } from "@/components/DateInput";
 import { LineText } from "@/components/LineText";
 
@@ -70,7 +71,7 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
       {claim && <input type="hidden" name="id" value={claim.id} />}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[18px]">
         <div><label className="field-label" htmlFor="issue_date">Date</label><DateInput className="field num" id="issue_date" name="issue_date" max={today} defaultValue={claim?.issue_date ?? today} required /></div>
-        <div className="sm:col-span-2"><label className="field-label" htmlFor="notes">What it was for</label><input className="field" id="notes" name="notes" maxLength={2000} defaultValue={claim?.notes ?? ""} placeholder="Visit to Hawassa" /></div>
+        <div className="sm:col-span-2"><label className="field-label" htmlFor="notes">What it was for</label><LineText className="field" id="notes" name="notes" maxLength={2000} defaultValue={claim?.notes ?? ""} placeholder="Visit to Hawassa" /></div>
       </div>
       {kinds.length > 0 && (
         <p className="text-[13px] text-muted">
@@ -78,8 +79,9 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
           {" "}(set in Settings). Mileage and allowance are claimed in {kinds[0].currency}, without receipts or tax.
         </p>
       )}
-      <div data-assist="claim-lines" className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div data-assist="claim-lines">
+        <LineTable>
+        <table className="line-cards w-full text-sm">
           <thead><tr className="text-left text-[12px] text-muted">
             {kinds.length > 0 && <th className="py-1 pr-2">Kind</th>}
             <th className="py-1 pr-2">What it was</th><th className="py-1 pr-2">Amount</th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax</th>
@@ -90,7 +92,7 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
               return (
                 <tr key={i} className="align-top">
                   {kinds.length > 0 && (
-                    <td className="py-1 pr-2">
+                    <td className="py-1 pr-2" data-label="Kind">
                       <label className="sr-only" htmlFor={`kind-${i}`}>Kind of line {i + 1}</label>
                       <select className="field min-w-[150px]" id={`kind-${i}`} name={`kind.${i}`} value={row.kind} onChange={(e) => set(i, { kind: e.target.value as Kind })}>
                         <option value="receipt">Receipt</option>
@@ -98,39 +100,39 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
                       </select>
                     </td>
                   )}
-                  <td className="py-1 pr-2">{kinds.length === 0 && row.kind !== "receipt" && <input type="hidden" name={`kind.${i}`} value={row.kind} />}
+                  <td className="line-wide py-1 pr-2" data-label="What it was">{kinds.length === 0 && row.kind !== "receipt" && <input type="hidden" name={`kind.${i}`} value={row.kind} />}
                     <label className="sr-only" htmlFor={`desc-${i}`}>What line {i + 1} was</label>
                     <LineText id={`desc-${i}`} name={`desc.${i}`} maxLength={500} defaultValue={row.description} onChange={(e) => set(i, { description: e.target.value })}
                       placeholder={i === 0 ? (row.kind === "mileage" ? "Addis Ababa to Adama and back" : row.kind === "per_diem" ? "Two days in Hawassa" : "Taxi to the airport") : ""} /></td>
                   {row.kind === "receipt" ? (
                     <>
-                      <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label>
+                      <td className="py-1 pr-2" data-label="Amount"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label>
                         <input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal" defaultValue={row.amount} onChange={(e) => set(i, { amount: e.target.value })} />
-                        {(() => { const a = split(row); return a && a.tax !== 0n ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>
-                      <td className="py-1 pr-2">
+                        {(() => { const a = split(row); return a && a.tax !== 0n ? <span className="mt-0.5 block text-[12px] text-muted sm:whitespace-nowrap">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>
+                      <td className="py-1 pr-2" data-label="Expense">
                         <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
                         <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue={row.account} onChange={(e) => set(i, { account: e.target.value })}>
                           <option value="">Choose an expense</option><AccountOptions accounts={accounts} all={above} />
                         </select>
                       </td>
-                      <td className="py-1">
+                      <td className="py-1" data-label="Tax">
                         <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>
                         <select className="field min-w-[136px]" id={`tax-${i}`} name={`tax.${i}`} defaultValue={row.tax} onChange={(e) => set(i, { tax: e.target.value })}><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="py-1 pr-2">
+                      <td className="py-1 pr-2" data-label={UNIT_WORDS[row.kind].label}>
                         <label className="sr-only" htmlFor={`quantity-${i}`}>{UNIT_WORDS[row.kind].label} on line {i + 1}</label>
                         <span className="flex items-center gap-1.5">
                           <input className="field num w-[96px]" id={`quantity-${i}`} name={`quantity.${i}`} inputMode="decimal" defaultValue={row.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
                           <span className="text-[13px] text-muted">{UNIT_WORDS[row.kind].many}</span>
                         </span>
                         {option
-                          ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">× {formatAmount(option.rate)}{(() => { const p = priced(row); return p ? <> = <span className="num font-semibold text-ink">{formatAmount(p)}</span></> : null; })()}</span>
+                          ? <span className="mt-0.5 block text-[12px] text-muted sm:whitespace-nowrap">× {formatAmount(option.rate)}{(() => { const p = priced(row); return p ? <> = <span className="num font-semibold text-ink">{formatAmount(p)}</span></> : null; })()}</span>
                           : <span className="mt-0.5 block text-[12px] font-semibold text-bad">No rate is set for this any more: change it to a receipt or remove it.</span>}
                       </td>
-                      <td className="py-1 pr-2 text-[13px] text-muted" colSpan={2}>The account set with the rate · no tax</td>
+                      <td className="line-wide py-1 pr-2 text-[13px] text-muted" colSpan={2}>The account set with the rate · no tax</td>
                     </>
                   )}
                 </tr>
@@ -138,6 +140,7 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
             })}
           </tbody>
         </table>
+        </LineTable>
       </div>
       <div className="flex flex-wrap gap-2">
         {rows.length < 20 && <button type="button" data-assist="claim-add-line" className="btn" onClick={() => setRows((r) => [...r, blank()])}>+ Another line</button>}

@@ -24,14 +24,16 @@ export function editingOf(payment: PaymentReceived, key: "invoice_id" | "bill_id
     method: payment.method, amount: payment.amount,
     allocations: (payment.allocations ?? []).map((a) => ({ [key]: a.document_id, amount: a.amount })),
   };
+  if (payment.payment_method_id) payload.payment_method_id = payment.payment_method_id;
   if (payment.reference) payload.reference = payment.reference;
   if (payment.cheque_number) payload.cheque_number = payment.cheque_number;
   if (payment.withholding_certificate) payload.withholding_certificate = payment.withholding_certificate;
   if (set(payment.fee)) payload.fee = payment.fee;
   if (set(payment.withholding)) payload.withholding = payment.withholding;
-  // Through an account in the company's currency what it moved is kept; otherwise its rate, when it is not 1.
+  // Its rate, when it is not 1; through an account in the company's currency, what it moved there too, kept as recorded
+  // until the amount or the rate is changed, which works it out again at the rate (components/PaymentRate.tsx).
   if (set(payment.account_amount)) payload.account_amount = payment.account_amount;
-  else if (Number(payment.fx_rate) !== 1) payload.fx_rate = String(payment.fx_rate);
+  if (Number(payment.fx_rate) !== 1) payload.fx_rate = String(payment.fx_rate);
   return { id: payment.id, lockVersion: payment.lock_version ?? "", payload };
 }
 

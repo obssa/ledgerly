@@ -8,6 +8,7 @@ import { DRAFT_MESSAGES, draftResult, type DraftResult } from "@/lib/onboardingD
 import { INDUSTRIES, countryOf, dialOf, taxIdOf } from "@/lib/countries";
 import { CountrySelect } from "@/components/CountrySelect";
 import { PhoneInput } from "@/components/PhoneInput";
+import { phoneOrEmpty } from "@/lib/validate";
 import { CURRENCIES } from "@/lib/decimal";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
 
@@ -30,7 +31,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   const keeps = organisation === null; // a further company of an organisation is not a first set-up: no draft
 
   // Kept as typed, a moment after the last change, once the person has typed or clicked in this form. Changes the form
-  // makes by itself (the phone's "+251 " filled in as it opens) never save: they would write the form as it was opened
+  // makes by itself (a country's currency filled in as it opens) never save: they would write the form as it was opened
   // over a newer copy kept from another tab or a moment earlier (30 Nov 2026).
   // Once Create company is pressed nothing more is kept: that saves the form itself, and a save landing after it
   // would put back the draft the new company has just cleared.
@@ -119,7 +120,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
         <Field id="tin" label={taxId.label} required invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} pattern={taxId.pattern} message={taxId.message} />
         <div>
           <label className="field-label" htmlFor="phone">Phone</label>
-          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={d("phone")} required invalid={bad("phone")} />
+          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={phoneOrEmpty(d("phone") ?? "")} required invalid={bad("phone")} />
         </div>
         <Field id="email" label="Company email" type="email" invalid={bad("email")} defaultValue={d("email")} maxLength={190} />
         <Field id="website" label="Website" type="url" invalid={bad("website")} defaultValue={d("website")} placeholder="example.com" maxLength={200} />

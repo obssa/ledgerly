@@ -67,13 +67,15 @@ final class SaveQuote
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
             // 151: a quote or an order with stock lines names its warehouse from the start, the main one when none is chosen.
             $data['warehouse_id'] = $this->warehouses->resolve($data['lines'], $data['warehouse_id'] ?? null);
+            \App\Domain\Sales\LineSigns::assertStockQuantities($type, $data['lines']);
             $calc = $this->drafts->calculate($data);
+            \App\Domain\Sales\LineSigns::assertTotal($type, $calc['totals']['total']);   // a line may be below zero, the total not
             // Once it has gone to the customer (or been confirmed) its number stays; a draft takes a typed number in manual mode.
             $calc['header']['number'] = $document !== null && $document->status !== 'draft'
                 ? $document->number
                 : $this->drafts->draftNumber($data, $document, $type);
             // The customer's PO number (reference) stays on a quote or an order: it prints and carries to the invoice (step 6).
-            unset($calc['header']['paid_from_account_id'], $calc['header']['payment_method']);
+            unset($calc['header']['paid_from_account_id'], $calc['header']['payment_method'], $calc['header']['payment_method_id']);
 
             $revised = $document !== null && $document->status !== 'draft';
             if ($revised) {

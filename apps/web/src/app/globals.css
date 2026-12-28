@@ -110,6 +110,13 @@ fieldset {
   textarea.field {
     @apply h-auto py-2.5;
   }
+  /* A box of several lines (notes, an address, a reason) starts at its own height and grows with what is typed, up to
+     about fifteen lines, instead of hiding the words behind a scroll bar (28 Dec 2026). A line's description grows the
+     same way from one line (LineText). */
+  textarea.field[class*="min-h-"] {
+    field-sizing: content;
+    max-height: 24rem;
+  }
   /* Live checks (components/LiveValidation.tsx): the field that is wrong, and what is wrong with it. */
   .field[data-problem] {
     @apply !border-bad focus:ring-bad/15;
@@ -135,9 +142,10 @@ fieldset {
   .tbl-tight th, .tbl-tight td {
     @apply px-1.5;
   }
-  /* A list in a table (a line's account, class, location, project): at least as wide as its column (or its own
-     min-w-), and as wide as its chosen words up to a cap, so "6300 Telephone and internet" shows in full; the table
-     scrolls sideways rather than cutting words. Past the cap FullText shows the rest on hover. Phones keep line cards. */
+  /* A list in a table (a rule's account, a setting): at least as wide as its column (or its own min-w-), and as wide
+     as its chosen words up to a cap, so "6300 Telephone and internet" shows in full; the table scrolls sideways rather
+     than cutting words. Past the cap FullText shows the rest on hover. Phones keep line cards. Not in a form's lines on
+     an entry page, which never scroll sideways (below). */
   @media (min-width: 640px) {
     .tbl select.field {
       @apply w-auto min-w-full max-w-[22rem] [field-sizing:content];
@@ -206,22 +214,96 @@ fieldset {
   html[data-assist-open] .entry-bar { right: 400px; }
 }
 
-/* An entry page (components/entry): a new or changed record fills the window under the header bar. Its save bar
-   (EntryBar), or its loading screen (EntryPage), carries data-entry-page. The side menu, its colour band, the section
-   tabs and the phone's menu button go while it is open; the form may use up to 1600px, and the page keeps room at the
-   bottom for the save bar, which is fixed to the foot of the window. */
-html:has([data-entry-page]) [data-rail],
-html:has([data-entry-page]) [data-section-tabs],
-html:has([data-entry-page]) [data-menu-button] { display: none; }
-html:has([data-entry-page]) div:has(> [data-rail]) { background-image: none; }
-html:has([data-entry-page]) #content,
-html:has([data-entry-page]) [data-topbar] > div { max-width: 1600px; }
-html:has([data-entry-bar]) #content { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+/* An entry page (components/entry): a new or changed record fills the window under the header bar. The side menu,
+   its colour band, the section tabs and the phone's menu button go while it is open; the form uses the whole width of
+   the window (28 Dec 2026: no longer up to 1600px, which left wide margins on a large screen), and the page keeps room
+   at the bottom for the save bar, which is fixed to the foot of the window.
+   Which page is open: once the app runs, the one on the screen marks <html> (data-entry-page, data-entry-bar:
+   components/entry/entryMode.ts), because the router keeps the pages just left in the document, hidden, and their
+   markers must not keep the menus away (27 Dec 2026: the side menu stayed hidden after a form was closed). Before
+   that (data-marks-ready not yet set: the first paint of a page loaded directly), the marker in the page decides. */
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) :is([data-rail], [data-section-tabs], [data-menu-button]) { display: none; }
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) div:has(> [data-rail]) { background-image: none; }
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) :is(#content, [data-topbar] > div) { max-width: none; }
+:is(html[data-entry-bar], html:not([data-marks-ready]):has([data-entry-bar])) #content { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 .entry-bar { padding-bottom: env(safe-area-inset-bottom); }
-/* The session's notice (components/SessionTimer) stands above the save bar, which may take two rows on a phone. */
-html:has([data-entry-bar]) .session-notice { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+/* An entry page's title (PageTitle: the document and its number) is the form's title bar (28 Dec 2026): across the
+   window, with a line under it, and from a tablet up it stays under the header bar while the form scrolls, so what is
+   being written is always in sight. The header bar's height is measured (components/entry/EntryFrame: --shell-top),
+   and the title's (--title-h), so a field brought into view by Tab or a check is never left under either bar, nor
+   under the save bar. */
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] {
+  margin: 0 -1rem 1rem;
+  padding: 0.625rem 1rem 0.75rem;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
+  background: var(--color-canvas);
+}
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] h1 {
+  font-size: 22px;
+}
+@media (min-width: 640px) {
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] { margin-inline: -1.5rem; padding-inline: 1.5rem; }
+}
+@media (min-width: 768px) {
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] {
+    position: sticky;
+    top: var(--shell-top, 0px);
+    z-index: 20;
+  }
+  html[data-entry-page] {
+    scroll-padding-top: calc(var(--shell-top, 0px) + var(--title-h, 0px) + 0.75rem);
+  }
+}
+@media (min-width: 1024px) {
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] { margin-inline: -2rem; padding-inline: 2rem; }
+}
+html[data-entry-bar] {
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
 @media print {
-  html:has([data-entry-bar]) #content { padding-bottom: 0; }
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] { position: static; margin: 0 0 1rem; padding: 0; border: 0; }
+}
+/* The session's notice (components/SessionTimer) stands above the save bar, which may take two rows on a phone. */
+:is(html[data-entry-bar], html:not([data-marks-ready]):has([data-entry-bar])) .session-notice { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+@media print {
+  :is(html[data-entry-bar], html:not([data-marks-ready]):has([data-entry-bar])) #content { padding-bottom: 0; }
+}
+
+/* A form's lines on an entry page never scroll sideways (28 Dec 2026): a list takes the width of its column, which the
+   table shares out (each keeps its own min-w-), and a long name shows in full when the list is opened, or on hover
+   (FullText). Words wrap and grow downward (LineText). A table that still cannot fit, with many columns or beside the
+   assistant's panel, shows each line as a card of its fields instead (LineTable). */
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) .tbl select.field {
+  width: 100%;
+  max-width: none;
+  field-sizing: fixed;
+}
+
+/* A form of sections (a new customer or supplier) on an entry page: two sections to a row from a laptop's width up, so
+   the whole window is used without stretching each box across it (28 Dec 2026). Each section is ruled off the same way. */
+@media (min-width: 1280px) {
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) .form-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+    row-gap: 1.75rem;
+    align-items: start;
+  }
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) .form-sections > section {
+    margin-top: 0;
+    border-top: 1px solid var(--color-line);
+    padding-top: 1.5rem;
+  }
+  /* The first row sits right under the card's edge: no rule above it. */
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) .form-sections > section:nth-child(-n + 2) {
+    border-top: 0;
+    padding-top: 0;
+  }
+  :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) .form-sections > details {
+    margin-top: 0;
+    grid-column: 1 / -1;
+  }
 }
 
 /* Menus and panels open with a short drop, not a jump. */
@@ -253,8 +335,9 @@ html:has([data-entry-bar]) .session-notice { bottom: calc(9rem + env(safe-area-i
   .tbl th { background: none; }
   .tbl tr { break-inside: avoid; }
   .tbl thead { display: table-header-group; }
-  /* A report heads itself (company, report, period): the shell's printed company line would say it twice. */
-  body:has(.report-header) .printed-company { display: none; }
+  /* A report heads itself (company, report, period): the shell's printed company line would say it twice. The report
+     on the screen marks <html> (ReportHeader): one left behind, kept hidden by the router, must not hide the line. */
+  :is(html[data-report-page], html:not([data-marks-ready]):has(.report-header)) .printed-company { display: none; }
   .report-header, .report-footer { break-inside: avoid; }
 }
 
@@ -300,6 +383,78 @@ html:has([data-entry-bar]) .session-notice { bottom: calc(9rem + env(safe-area-i
     width: 100%;
     min-width: 0;
   }
+}
+
+/* The same cards on a wider screen, where a form's lines do not fit across the box they are in (components/entry/
+   LineTable marks it data-stacked): as many fields to a row as there is room for, each at least 10rem wide; the
+   description, the account and the product take a row of their own. */
+[data-stacked] > .line-cards thead {
+  display: none;
+}
+[data-stacked] > .line-cards, [data-stacked] > .line-cards > tbody, [data-stacked] > .line-cards > tfoot {
+  display: block;
+  width: 100%;
+}
+[data-stacked] > .line-cards tr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 10px 14px;
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--color-line);
+}
+[data-stacked] > .line-cards td {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+[data-stacked] > .line-cards td[data-label]::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+[data-stacked] > .line-cards td.line-wide {
+  grid-column: 1 / -1;
+}
+/* Remove sits at the end of the last row of fields, or of a row of its own when that row is full. */
+[data-stacked] > .line-cards td.line-remove {
+  grid-column: -2 / -1;
+  justify-self: end;
+  align-self: end;
+}
+/* A line's number, and the empty cell under it, say nothing in a card. */
+[data-stacked] > .line-cards td:first-child:not([data-label]):not(.line-wide) {
+  display: none;
+}
+[data-stacked] > .line-cards .field {
+  width: 100%;
+  min-width: 0;
+}
+
+/* A line with a row under it (a journal line on a customer's or supplier's account: its due date and what it does to
+   their account): the two read as one line, with no rule between them. A line's tracking (class, project, location) is
+   columns of the line itself (28 Dec 2026), so every other line is one row. */
+.tbl tr.line-has-more > td {
+  border-bottom-width: 0;
+  padding-bottom: 0.375rem;
+}
+.tbl tr.line-more > td {
+  padding-top: 0;
+}
+@media (max-width: 639.98px) {
+  .line-cards tr.line-has-more { border-bottom: 0; padding-bottom: 0; }
+}
+[data-stacked] > .line-cards tr.line-has-more { border-bottom: 0; padding-bottom: 0; }
+/* A line whose description has grown to several lines (LineText): its other fields stay at the top, level with the
+   description's first line, instead of floating in the middle of the row, and a figure in a cell of its own (the
+   line's amount, its number) sits level with the middle of those fields: the cell's top padding (0.75rem) plus half
+   of what a 42px field has over a line of text (28 Dec 2026). Cards (a phone, or a stacked table) are a grid instead. */
+@media (min-width: 640px) {
+  :not([data-stacked]) > .tbl.line-cards > tbody > tr > td { vertical-align: top; }
+  :not([data-stacked]) > .tbl.line-cards > tbody > tr > td.num { padding-top: 1.4375rem; }
 }
 
 /* Text only for screen readers is placed absolutely; with no positioned box around it, it stayed where it stood in
