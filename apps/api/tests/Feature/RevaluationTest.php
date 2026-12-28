@@ -75,7 +75,7 @@ final class RevaluationTest extends TestCase
     public function test_a_customers_dollars_not_yet_applied_are_revalued_as_a_credit_on_receivables(): void
     {
         // 50.00 USD received at 150 with nothing applied: a credit of 7,500.00 on receivables, which at 160 costs 500.00 more.
-        $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->usd, 'payment_date' => '2026-11-09',
+        $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->usd, 'payment_date' => '2026-11-09',
             'method' => 'bank_transfer', 'currency' => 'USD', 'amount' => '50', 'fx_rate' => '150'], $this->h)->assertCreated();
         $preview = $this->getJson('/api/v1/revaluations/preview?as_of=2026-11-10&rates[USD]=160', $this->h)->assertOk()->assertJsonPath('net', '2500.00');
         $this->assertEquals(['account' => '1500.00', 'invoice' => '2000.00', 'bill' => '-500.00', 'customer_credit' => '-500.00'],

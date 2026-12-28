@@ -33,7 +33,7 @@ final class CompanyTodayTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-16 22:00:00', 'UTC'));
 
         $payment = fn (string $date) => ['contact_id' => $c['contact'], 'account_id' => $c['bank'], 'payment_date' => $date,
-            'method' => 'cash', 'currency' => 'ETB', 'amount' => '10'];
+            'method' => 'cash', 'currency' => 'ETB', 'amount' => '10', 'acknowledge' => ['unallocated']];
         $this->postJson('/api/v1/payments-received', $payment('2026-11-17'), $h)->assertCreated();
         $this->postJson('/api/v1/payments-received', $payment('2026-11-18'), $h)->assertUnprocessable()->assertJsonValidationErrors('payment_date');
         $this->getJson('/api/v1/reports/ar-ageing', $h)->assertOk()->assertJsonPath('as_of', '2026-11-17');

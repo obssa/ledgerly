@@ -9,22 +9,26 @@ import { useActionState, useMemo, useState } from "react";
 import type { Bill, WithholdingAdvice } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { otherCurrencyText, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { otherCurrencyText, paymentAccountChoices, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBatch } from "../actions";
 import { PayingAccountOptions } from "@/components/PayingAccountOptions";
-import type { NamedAccount } from "@/lib/accountTree";
+import { treeLabel, type NamedAccount } from "@/lib/accountTree";
 import type { PaidElsewhere } from "@/lib/batchPayments";
 import { NOTE_CLASS } from "@/components/OtherCurrencies";
+import { PaymentMethodSelect } from "@/components/QuickAdd";
+import type { PaymentMethodList } from "@/lib/api";
 
-const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
+/** A run pays no cheque: each carries its own number from the cheque book, so cheques are paid one supplier at a time. */
+const BATCH_KINDS = ["bank_transfer", "mobile_money", "cash", "card", "other"];
 
 /**
  * The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number.
  * The withholding is suggested per supplier as on a single payment (lib/payments.ts) until something else is typed.
  * The run pays in the company's currency only: bills open in another are named, each supplier with a link to Pay bills.
+ * Its accounts are those in the company's currency, as on a single payment; one in another is listed greyed, with why.
  */
-export function BatchPayForm({ bills, accounts, above, currency, advice = {}, notApplied = {}, elsewhere = [] }: {
-  bills: Bill[]; accounts: (NamedAccount & { subtype?: string; bank: boolean })[]; currency: string;
+export function BatchPayForm({ bills, accounts: all, above, currency, advice = {}, notApplied = {}, elsewhere = [], paymentMethods }: {
+  bills: Bill[]; accounts: (NamedAccount & { subtype?: string; bank: boolean; currency?: string | null })[]; currency: string;
   /** The main accounts above the listed ones that the list leaves out. */
   above?: NamedAccount[];
   /** The country's withholding rule for each supplier, by id. */
@@ -33,8 +37,12 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
   notApplied?: Record<string, string>;
   /** What is open in each other currency, and with which suppliers. */
   elsewhere?: PaidElsewhere[];
+  /** 173: the company's payment methods (none: the kinds) and whether one may be added. */
+  paymentMethods?: PaymentMethodList;
 }) {
   const [state, action, pending] = useActionState(payBatch, undefined);
+  // The run is in the company's currency: `currency` is it.
+  const { usable: accounts, listed, refused } = paymentAccountChoices(all, currency, currency);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   // Tax withheld as typed, per supplier; until then, the suggestion.
@@ -66,16 +74,13 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
           <label className="field-label" htmlFor="account_id">Pay from</label>
           {/* A bank account first, as the method starts at bank transfer (it started at cash on hand). */}
           <select className="field" id="account_id" name="account_id" required defaultValue={(accounts.find((a) => a.subtype === "bank") ?? accounts[0])?.id}>
-            <PayingAccountOptions accounts={accounts} above={above} />
+            <PayingAccountOptions accounts={listed} refused={refused} above={above}
+              label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
           </select>
         </div>
         <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>
-        <div>
-          <label className="field-label" htmlFor="method">Payment method</label>
-          <select className="field" id="method" name="method" defaultValue="bank_transfer" required>
-            {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </div>
+        <PaymentMethodSelect id="method" methods={paymentMethods?.data ?? []} kinds={BATCH_KINDS} defaultKind="bank_transfer" canAdd={Boolean(paymentMethods?.can.add)}
+          invalid={Boolean(state?.fields?.method || state?.fields?.payment_method_id)} />
         <div><label className="field-label" htmlFor="reference">Reference</label><input className="field" id="reference" name="reference" maxLength={100} placeholder="RUN-11" /></div>
       </div>
 

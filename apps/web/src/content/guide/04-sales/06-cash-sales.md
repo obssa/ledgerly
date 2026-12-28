@@ -22,12 +22,15 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
 2. In **Customer**, choose the customer.
 3. In **Till slip or transaction number**, enter the card or wallet transaction number if you have one (optional).
 4. In **Received into**, choose the account the money went into, for example the cash box or the bank account.
-5. In **Payment method**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr,
-   M-PESA …)**, **Cheque** or **Other**.
+5. In **Payment method**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money**, **Cheque**,
+   **Other**, or one of your company's own, such as **Telebirr**. **+ Add new** adds another: see
+   [Payment methods of your own](guide:sales/payments-received#payment-methods-of-your-own).
 6. Check the **Sales receipt no.** and the **Sale date**.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
    For a customer exempt from VAT, new lines start on **VAT exempt**.
-8. Check the **Total**, then click **Save and post**. The cash sale is posted and opens. Or click **Save draft** to
+8. If the customer withheld tax, enter it under the totals in **Tax withheld by the customer**, with **Their
+   certificate number**: see [When a customer withholds on a cash sale](guide:tax/withholding#when-a-customer-withholds-on-a-cash-sale).
+9. Check the **Total**, then click **Save and post**. The cash sale is posted and opens. Or click **Save draft** to
    keep it without posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
 
 ![The cash sale form with the customer, the account the money went into and a line of roasted coffee](shot:sales-cash-sale-new)
@@ -150,6 +153,12 @@ sale is corrected with a credit note, not voided):
 Because the sale was paid on the spot, the credit stays as the customer's credit. Give the money back from the credit
 note with a refund, or apply it to one of their invoices.
 
+When the customer withheld tax on the sale, the credit note still credits the sale's value, and the tax withheld stays
+in Withholding tax receivable: the customer's certificate stands, so it is still a credit against your profit tax. For
+a sale of 2,300.00 with 60.00 withheld, a full credit note leaves 2,300.00 as the customer's credit, which you refund
+in full. The page says so before you save. If the customer's certificate is cancelled instead, refund only what they
+paid you, and ask your accountant to clear the rest of their credit against Withholding tax receivable with a journal.
+
 > [!WARNING]
 > Voiding cannot be undone. Void only a sale that should never have been recorded; for a return, issue a credit note.
 
@@ -158,6 +167,7 @@ note with a refund, or apply it to one of their invoices.
 | Action | Debit | Credit |
 | --- | --- | --- |
 | Save and post, or post a draft | The account it was received into (total) | Sales or the line's income account (before tax); VAT payable (tax) |
+| Tax withheld by the customer | Withholding tax receivable (the tax), and the account it was received into the rest | The total does not change |
 | Save a draft | Nothing until it is posted | |
 | Stock product sold | Cost of goods sold | Inventory (at cost) |
 | Edit a posted cash sale | The entry is replaced by one with the new figures, under the same number; goods go back and leave again | |

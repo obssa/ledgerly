@@ -1,4 +1,5 @@
 import { openAmounts, openingCurrency, paymentCurrencies } from "@/lib/payments";
+import { EntryPage } from "@/components/entry/EntryPage";
 import { Card, PageTitle } from "@/components/ui";
 import { getPayOptions } from "@/lib/data";
 import { todayIn } from "@/lib/dates";
@@ -21,12 +22,12 @@ export default async function SchedulePaymentPage({ searchParams }: PageProps<"/
   const opening = openingCurrency(choices, openAmounts(options.bills), chosen?.currency, typeof asked === "string" ? asked : null) ?? fallback;
 
   return (
-    <>
+    <EntryPage>
       <PageTitle title="Schedule a payment"
         description="Plan a supplier payment for a later day. Nothing is recorded until you confirm the money went out." />
-      <Card className="mb-4 max-w-[720px]" label="Supplier">
+      <Card className="mb-4" label="Supplier">
         <form className="flex flex-wrap items-end gap-2.5">
-          <div className="min-w-[240px] flex-1">
+          <div className="min-w-[240px] max-w-[36rem] flex-1">
             <label className="field-label" htmlFor="supplier">Supplier</label>
             <select className="field" id="supplier" name="supplier" defaultValue={chosen?.id ?? ""}>
               <option value="">Choose a supplier</option>
@@ -37,10 +38,10 @@ export default async function SchedulePaymentPage({ searchParams }: PageProps<"/
         </form>
       </Card>
       {chosen && (
-        <ScheduleNew key={`${chosen.id}-${opening}`} supplier={chosen} choices={choices} opening={opening} today={todayIn()} demo={options.demo}
+        <ScheduleNew key={`${chosen.id}-${opening}`} supplier={chosen} choices={choices} opening={opening} today={todayIn()} demo={options.demo} paymentMethods={options.paymentMethods}
           bills={options.bills.map((b) => ({ id: b.id, number: b.number, reference: b.reference, due_date: b.due_date, amount_due: b.amount_due, currency: b.currency }))}
           accounts={options.accounts.filter((a) => a.bank)} baseCurrency={options.baseCurrency} />
       )}
-    </>
+    </EntryPage>
   );
 }

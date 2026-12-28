@@ -12,7 +12,7 @@ export default async function NewExpenseClaimPage() {
   return (
     <>
       <PageTitle title="New expense claim" />
-      <Card className="max-w-[900px]" label="New expense claim">
+      <Card label="New expense claim">
         <NewClaimForm accounts={claims.options.accounts} above={claims.options.accounts_above} taxRates={claims.options.tax_rates} kinds={claims.options.kinds} />
       </Card>
     </>

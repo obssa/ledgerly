@@ -3,7 +3,8 @@ import { LineTracking } from "@/components/LineTracking";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getRecordHistory, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getPaymentMethods, getRecordHistory, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { methodLabel } from "@/lib/docStatus";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
@@ -19,6 +20,7 @@ import { PageActionButton, PageActions } from "@/components/document/PageActions
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/tabs";
 import { PostingPreview } from "@/components/assist/PostingPreview";
+import { withheldRows } from "@/lib/documentWithholding";
 import { postExpense, voidExpense } from "../actions";
 
 export const metadata = { title: "Expense" };
@@ -30,8 +32,8 @@ export const metadata = { title: "Expense" };
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const [expense, history, files, tags, dims, rateNames] = await Promise.all([
-    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(),
+  const [expense, history, files, tags, dims, rateNames, methods] = await Promise.all([
+    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(), getPaymentMethods(),
   ]);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
@@ -41,10 +43,14 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
   const base = `/expenses/${encodeURIComponent(expense.id)}`;
   const canVoid = !voided && Boolean(expense.can?.void);
   const canCorrect = posted && Boolean(expense.can?.correct);
+  // 172: the tax withheld from the supplier: owed to the authority, the supplier paid the rest; its certificate is printed.
+  const withheld = parse(expense.withholding ?? "0");
+  const certificate = !draft && withheld > 0n ? `${base}/withholding-certificate` : null;
 
   const groups = menus(
     menu("More",
       { kind: "print", label: "Print", title: `Expense ${expense.number ?? ""}`.trim() },
+      certificate !== null && { kind: "link", label: "Withholding receipt", href: certificate },
       posted && { kind: "action", label: "Fix a mistake", name: "fix" },
       canVoid && { kind: "action", label: "Void", name: "void", danger: true }),
   );
@@ -82,8 +88,9 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           summary={
             <DocumentSummary currency={expense.currency}
               summary={{
-                open: { label: "Total paid", amount: expense.total },
-                rows: [{ label: "Subtotal", amount: expense.subtotal }, { label: "Tax", amount: expense.tax_total }],
+                open: { label: withheld > 0n ? "Total" : "Total paid", amount: expense.total },
+                rows: [{ label: "Subtotal", amount: expense.subtotal }, { label: "Tax", amount: expense.tax_total },
+                  ...(withheld > 0n ? [{ label: "Tax withheld", amount: expense.withholding ?? "0" }] : [])],
                 idle: voided ? "void" : draft ? "draft" : null,
                 total: expense.total,
               }}
@@ -96,8 +103,12 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={expense.issue_date} /></dd></div>
             <div><dt className="text-muted">Receipt</dt><dd className="num">{expense.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Paid from</dt><dd>{expense.paid_from ? `${expense.paid_from.code} ${expense.paid_from.name}` : "—"}</dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{expense.payment_method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(expense.payment_method, expense.payment_method_id, methods.data)}</dd></div>
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {expense.currency} = {expense.fx_rate} {books.baseCurrency}</dd></div>}
+            {withheld > 0n && (
+              <div><dt className="text-muted">Tax withheld</dt><dd className="num">{formatAmount(expense.withholding ?? "0")}{expense.withholding_certificate ? ` · receipt ${expense.withholding_certificate}` : ""}
+                {certificate && <> <Link href={certificate} className="text-[13px] font-semibold text-brand hover:underline print:hidden">Print it</Link></>}</dd></div>
+            )}
           </dl>
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
@@ -119,8 +130,9 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           </div>
           {/* The same rows as the form (components/DocumentTotals), tax by code. */}
           <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(expense, rateNames, {
-            totalLabel: "Total paid",
+            totalLabel: withheld > 0n ? "Total" : "Total paid",
             inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
+            withheld: withheldRows("expense", withheld, parse(expense.total)),
           })} />
           {expense.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{expense.notes}</p>}
         </Card>

@@ -14,15 +14,13 @@ import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
-import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
-import type { TransactionDraftDetail } from "@/lib/api";
+import { ADD_NEW, AddBankAccount, PaymentMethodSelect, moneyLine, withBank } from "@/components/QuickAdd";
+import type { PaymentMethodList, TransactionDraftDetail } from "@/lib/api";
 import { field } from "@/lib/transactionDrafts";
 import { groupAmount } from "@/lib/amountFormat";
+import { applyProblem } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 
-const METHODS: Record<string, string> = {
-  bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
-};
 
 /**
  * Credit given back: to a customer (side "customer", money out) or from a supplier (side "supplier", money in), out of a
@@ -34,9 +32,11 @@ const METHODS: Record<string, string> = {
  * (components/PaymentRate.tsx).
  * In a pop-up (a credit's More menu) the frame and the heading are the pop-up's.
  */
-export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing }: {
+export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing, paymentMethods }: {
   side: "customer" | "supplier"; contactId: string; currency: string; left: string; creditId?: string; paymentId?: string;
   accounts: { id: string; code: string; name: string; currency?: string; base?: string }[]; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null;
+  /** 173: the company's payment methods (none: the kinds) and whether one may be added. */
+  paymentMethods?: PaymentMethodList;
 }) {
   const kept = (n: string) => field(editing?.payload ?? draft?.payload, n);
   const [state, action, pending] = useActionState(editing ? editRefund : recordRefund, undefined);
@@ -54,6 +54,8 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   // The company's currency: every account offered here carries it (getMoneyAccounts).
   const base = accounts.find((a) => a.base)?.base ?? currency;
   const [amount, setAmount] = useState(groupAmount(kept("amount") ?? left));
+  // Never more than is left to give back: said while typing, and Record stays off (the API refuses it too).
+  const tooMuch = applyProblem(amount, left, null, "");
   const [paidOn, setPaidOn] = useState(kept("payment_date") ?? today);
   const rate = usePaymentRate({ base, currency, date: paidOn, amount, cross, keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
   const hosted = useInDialog();
@@ -89,7 +91,9 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {paymentId && <input type="hidden" name="payment_id" value={paymentId} />}
           <div>
             <label className="field-label" htmlFor="refund_amount">Amount</label>
-            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <input className={`field num ${state?.fields?.amount || tooMuch ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required
+              aria-invalid={Boolean(tooMuch) || undefined} aria-describedby={tooMuch ? "refund_amount-limit" : undefined} />
+            {tooMuch && <p id="refund_amount-limit" role="status" className="mt-1.5 text-[13px] font-semibold text-bad">{tooMuch}</p>}
           </div>
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
@@ -104,12 +108,8 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {/* The difference from the credit's own rate is booked as an exchange gain or loss. */}
           <PaymentRateFields r={rate} base={base} currency={currency} amount={amount} verb={out ? "paid" : "received"} accountName={account?.name}
             invalidRate={Boolean(state?.fields?.fx_rate)} invalidMoved={Boolean(state?.fields?.account_amount)} />
-          <div>
-            <label className="field-label" htmlFor="refund_method">Payment method</label>
-            <select className="field" id="refund_method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
-              {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
+          <PaymentMethodSelect id="refund_method" methods={paymentMethods?.data ?? []} canAdd={Boolean(paymentMethods?.can.add)}
+            defaultId={kept("payment_method_id")} defaultKind={kept("method") ?? "bank_transfer"} invalid={Boolean(state?.fields?.method || state?.fields?.payment_method_id)} />
           <div>
             <label className="field-label" htmlFor="refund_date">Date</label>
             <DateInput className="field" id="refund_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
@@ -125,7 +125,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           <DialogFooter cancelDisabled={pending}>
             {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted refund being edited is saved or left as it is. */}
             {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending || Boolean(tooMuch)}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
           </DialogFooter>
         </ActionForm>
       )}

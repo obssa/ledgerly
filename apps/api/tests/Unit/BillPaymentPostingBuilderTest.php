@@ -44,20 +44,33 @@ final class BillPaymentPostingBuilderTest extends TestCase
         $this->assertSame([['ap', '130000.00', '0.00'], ['bank', '0.00', '128000.00'], ['fx', '0.00', '2000.00']], $this->lines($gain));
     }
 
+    public function test_the_last_part_of_a_bill_clears_what_the_ledger_still_holds_and_books_the_cent(): void
+    {
+        // USD 301.00 billed at 130.005 put 39,131.51 on the payable; two parts of 101.00 took 13,130.51 each, so 12,870.49 is
+        // left for the last 99.00 (12,870.50 at the rate). Paid at the bill's rate, 12,870.50 leaves the bank: the payable is
+        // cleared by exactly 12,870.49 and the cent is a loss.
+        $last = $this->build('USD', '130.005', '99', '0', '0', [['99.00', '130.005', '12870.49']]);
+        $this->assertSame([['ap', '12870.49', '0.00'], ['bank', '0.00', '12870.50'], ['fx', '0.01', '0.00']], $this->lines($last));
+
+        $atRate = $this->build('USD', '130.005', '99', '0', '0', [['99.00', '130.005']]);
+        $this->assertSame([['ap', '12870.50', '0.00'], ['bank', '0.00', '12870.50']], $this->lines($atRate));
+    }
+
     public function test_more_cannot_be_allocated_than_the_payment_settles(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->build('ETB', '1', '1000', '0', '0', [['1000.01', '1']]);
     }
 
-    /** @param list<array{0: string, 1: string}> $allocations [amount, bill rate] */
+    /** @param list<array{0: string, 1: string, 2?: string}> $allocations [amount, bill rate, what it takes off the payable] */
     private function build(string $currency, string $rate, string $amount, string $fee, string $wht, array $allocations): JournalDraft
     {
         return (new BillPaymentPostingBuilder())->paid(
             companyId: 'co', paymentId: 'pay', date: new DateTimeImmutable('2026-11-10'), baseCurrency: 'ETB', paymentRate: $rate,
             supplierId: 'sup', bankAccountId: 'bank', payableAccountId: 'ap', feeAccountId: 'fees', withholdingAccountId: 'wht', fxAccountId: 'fx',
             amount: Money::of($amount, $currency), fee: Money::of($fee, $currency), withholding: Money::of($wht, $currency),
-            allocations: array_map(fn (array $a) => ['amount' => Money::of($a[0], $currency), 'bill_rate' => $a[1]], $allocations),
+            allocations: array_map(fn (array $a) => ['amount' => Money::of($a[0], $currency), 'bill_rate' => $a[1],
+                'base' => isset($a[2]) ? Money::of($a[2], 'ETB') : null], $allocations),
         );
     }
 

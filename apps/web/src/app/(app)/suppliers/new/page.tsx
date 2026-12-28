@@ -1,4 +1,5 @@
 import { Card, PageTitle } from "@/components/ui";
+import { FormValue } from "@/components/entry/FormValue";
 import { isDemoMode } from "@/lib/api";
 import { getCompanyCountry, getCostAccounts, getPaymentTerms } from "@/lib/data";
 import { SupplierForm } from "../SupplierForm";
@@ -10,8 +11,8 @@ export default async function NewSupplierPage() {
 
   return (
     <>
-      <PageTitle title="New supplier" />
-      <Card className="max-w-[900px]" label="New supplier">
+      <PageTitle title={<>New supplier <FormValue name="name" className="font-semibold text-muted" prefix="· " /></>} />
+      <Card label="New supplier">
         <SupplierForm accounts={accounts.accounts} above={accounts.above} terms={terms} canAddAccount={!isDemoMode()} companyCountry={country} />
       </Card>
     </>

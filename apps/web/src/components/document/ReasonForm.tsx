@@ -8,6 +8,7 @@ import { todayIn } from "@/lib/dates";
 import type { ConfirmVerb, EditWarning } from "@/lib/editWarnings";
 import { ActionProblem, DialogFooter } from "./ActionDialog";
 import { usePageAction } from "./PageActions";
+import { LineText } from "@/components/LineText";
 
 /** The red outline of a button that takes something out of the books. */
 export const DANGER_BUTTON = "btn !border-[#f3b5ae] !text-bad hover:!bg-bad-tint";
@@ -52,7 +53,7 @@ export function ReasonForm({ name, id, intro, date, fields, reasonLabel = "Reaso
       {fields}
       <div>
         <label className="field-label" htmlFor={`${name}-reason`}>{reasonLabel}</label>
-        <input className={`field ${wrong("reason") ? "!border-bad" : ""}`} id={`${name}-reason`} name="reason" minLength={reasonRequired ? 3 : undefined} maxLength={500}
+        <LineText className={`field ${wrong("reason") ? "!border-bad" : ""}`} id={`${name}-reason`} name="reason" minLength={reasonRequired ? 3 : undefined} maxLength={500}
           required={reasonRequired} placeholder={placeholder} aria-invalid={wrong("reason") || undefined} />
       </div>
       <DialogFooter cancelDisabled={pending}>

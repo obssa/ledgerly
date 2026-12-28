@@ -388,7 +388,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "where is the close button on a form",
    "how do i close the bill form",
    "close goes back to the customer i came from",
-   "the side menu stays hidden after i close a form"
+   "the side menu stays hidden after i close a form",
+   "invoice number at the top of the form",
+   "the title stays at the top when i scroll",
+   "which bill am i working on",
+   "form uses the whole screen",
+   "more room for the fields on a new invoice",
+   "customer form in two columns",
+   "the title shows the name i am typing"
   ],
   "typing-amounts": [
    "comma or point for decimals",
@@ -412,7 +419,22 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "does the description box grow",
    "account list too narrow on the line",
    "point at a field to read it in full",
-   "long text on document lines"
+   "long text on document lines",
+   "memo keeps going to the right",
+   "description goes onto the next line",
+   "i have to scroll sideways to see the other fields",
+   "where are class and location on an invoice line",
+   "set the same class on every line",
+   "lines shown as cards on a laptop",
+   "message box grows as i type"
+  ],
+  "pop-ups": [
+   "pop up window too small",
+   "receive goods window is too narrow",
+   "how wide is a pop-up",
+   "close a pop-up with escape",
+   "landed cost window covers the page",
+   "add new pop-up is small"
   ],
   "switch-company": [
    "change to another company",
@@ -1273,6 +1295,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "do terms apply to bills as well",
    "why cant i choose a term on a new customer",
    "30 days from invoice date"
+  ],
+  "payment-methods-of-your-own": [
+   "rename a payment method",
+   "switch off a payment method",
+   "stop offering telebirr as a payment method",
+   "list of our payment methods",
+   "delete a payment method",
+   "change what a payment method works like",
+   "where are payment methods in settings",
+   "who can rename payment methods",
+   "built in payment method name cannot be changed"
   ],
   "what-is-recorded": [
    "are sales settings changes logged",
@@ -2410,7 +2443,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "customer owes in another currency shown in small type",
    "does the customer list agree with the ar ageing",
    "what does the number after usd mean in the customer list",
-   "how many dollar invoices a customer has open"
+   "how many dollar invoices a customer has open",
+   "customer balance shows a minus",
+   "what does credit mean next to a customer's balance"
   ],
   "add-a-customer": [
    "add a new client",
@@ -3168,7 +3203,27 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what rate does a usd payment use",
    "the bank gave a different rate for the dollar payment",
    "exchange gain when a customer pays in usd",
-   "work out the birr amount of a foreign payment"
+   "work out the birr amount of a foreign payment",
+   "why is a bank account greyed out in received into",
+   "amount received and allocated do not match",
+   "record payment button is greyed out",
+   "why can't i record this customer payment",
+   "not allocated warning on a payment",
+   "keep the extra money as a credit for the customer",
+   "allocated more than the customer paid",
+   "invoice owes only less than what i typed",
+   "the amount received fills in by itself"
+  ],
+  "payment-methods-of-your-own": [
+   "add telebirr business as a payment method",
+   "add my own payment method when receiving a payment",
+   "customer paid by cbe birr, which method do i choose",
+   "the payment method i need is not in the list",
+   "name a payment method after our wallet",
+   "a method of our own that works like mobile money",
+   "show our wallet's name on the receipt",
+   "custom payment method",
+   "add new payment method from the payment form"
   ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
@@ -3302,7 +3357,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "credit note is bigger than what the invoice still owes",
    "customer has no other open invoice for the credit note",
    "invoice not offered when applying a credit note",
-   "set off a cn against the customer's next invoice"
+   "set off a cn against the customer's next invoice",
+   "apply a dollar credit note to an invoice at a different rate",
+   "exchange gain when applying a usd credit note",
+   "credit note and invoice have different exchange rates"
   ],
   "use-a-credit": [
    "apply credit note while receiving a payment",
@@ -3507,7 +3565,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "ap balance per vendor",
    "supplier i owe in another currency",
    "what does the number after the dollar amount mean on suppliers",
-   "how many usd bills do i owe a supplier"
+   "how many usd bills do i owe a supplier",
+   "supplier balance shows a minus",
+   "what does advance mean next to a supplier's balance"
   ],
   "add-a-supplier": [
    "create a new vendor",
@@ -4021,7 +4081,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "offset a debit note against what we owe",
    "take a supplier credit off a bill without voiding it",
    "save a supplier refund as a draft",
-   "why is a bill not offered when applying a supplier credit"
+   "why is a bill not offered when applying a supplier credit",
+   "apply a usd supplier credit to a bill at another rate",
+   "exchange difference when using a supplier credit",
+   "supplier credit and bill at different exchange rates"
   ],
   "who-can-do-this": [
    "who can record a supplier credit",
@@ -4085,7 +4148,22 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "pay a usd bill from the birr account",
    "which rate does paying a dollar bill use",
    "exchange loss on paying a foreign bill",
-   "the bank took a different birr amount for the dollar bill"
+   "the bank took a different birr amount for the dollar bill",
+   "why is my euro account greyed out in paid from",
+   "amount paid and allocated to bills differ",
+   "keep the rest as an advance to the supplier",
+   "allocated more than i paid the supplier",
+   "record payment is off on pay bills",
+   "bill owes only less than what i typed"
+  ],
+  "payment-methods-of-your-own": [
+   "add dashen cheque as a payment method",
+   "my own payment method for paying suppliers",
+   "a cheque method of our own asks for the cheque number",
+   "our own transfer method in the bank file",
+   "why is my cheque method missing in pay many bills",
+   "name the bank we pay suppliers through on each payment",
+   "add a payment method while paying bills"
   ],
   "use-a-credit": [
    "apply an advance to a bill",
@@ -5152,8 +5230,51 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "make a deposit of cash and cheques",
    "i deposited the day's cash",
    "loan or supplier refund banked on the same slip",
+   "what entry does a deposit post",
+   "what is total banked on a deposit"
+  ],
+  "a-customer-or-supplier-with-something-open": [
+   "the customer on my deposit line has open invoices",
+   "deposit line says the customer has open invoices",
+   "receive against them on a bank deposit",
+   "record the customer's payment for an invoice from the deposit form",
+   "cash i am banking was a customer paying an invoice",
+   "the deposit line became a ticked payment",
+   "you owe the supplier open bills note on a deposit",
+   "supplier paid back their credit and i am banking it",
+   "record a refund against a supplier credit from the deposit",
+   "keep as other money on a deposit line",
+   "what does the note under a deposit line mean"
+  ],
+  "a-deposit-in-another-currency": [
    "can i deposit into a dollar account",
-   "what entry does a deposit post"
+   "deposit dollars into my usd bank account",
+   "bank a usd payment into a birr account",
+   "exchange rate on a bank deposit",
+   "deposit foreign currency cash or cheques",
+   "the bank gave a different birr amount for my dollar payment",
+   "exchange gain or loss when i bank dollars",
+   "why is my euro payment not on the dollar deposit",
+   "make a deposit in another currency",
+   "an account is greyed out on my dollar deposit",
+   "see the deposit total in birr as well as dollars",
+   "bank converted my dollars to birr when i deposited"
+  ],
+  "tax-on-a-deposit-line": [
+   "vat on a bank deposit",
+   "takings with vat banked without an invoice",
+   "add a tax code to a deposit line",
+   "deposit amount includes vat",
+   "exclusive or inclusive of tax on a deposit",
+   "bank charge with vat on my deposit",
+   "turnover tax on cash banked",
+   "why can't i choose withholding on a deposit",
+   "why is there no tax code on the payments i ticked",
+   "does a deposit with vat show on the vat return",
+   "edit a deposit after the vat return is filed",
+   "void a deposit in a filed vat period",
+   "vat on a dollar deposit",
+   "where does the vat on a deposit go"
   ],
   "save-a-draft": [
    "save a deposit and finish later",
@@ -7311,7 +7432,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "green line says the period is already filed",
    "what is the by rate and documents part",
    "why does the worksheet open on last month",
-   "what are the cards on the tax centre"
+   "what are the cards on the tax centre",
+   "why is a bank deposit listed on my tax page"
   ],
   "choose-the-period": [
    "tax for last month",
@@ -7500,7 +7622,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "where is the vat report",
    "sales and purchases at each vat rate",
    "what does due to the authority mean",
-   "vat declaration figures for last month"
+   "vat declaration figures for last month",
+   "bank deposit on the vat return",
+   "what is bank deposit dep on the vat worksheet"
   ],
   "record-the-return-as-filed": [
    "i filed my vat return, now what",
@@ -7613,6 +7737,23 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why does the certificate show 3%",
    "payment was reversed, what about its certificate"
   ],
+  "withhold-tax-on-an-expense": [
+   "withhold tax on an expense",
+   "tax withheld from the supplier on an expense",
+   "expense paid in cash with withholding",
+   "withholding on a receipt i paid on the spot",
+   "deduct wht from a petty cash expense",
+   "why is the tax withheld refused on my expense",
+   "tax withheld is less than the total",
+   "withholding on an expense in dollars",
+   "print a withholding certificate for an expense",
+   "use the suggested withholding on an expense",
+   "what entry does an expense with withholding make",
+   "paid to the supplier after withholding",
+   "expense credits withholding tax payable",
+   "why did less leave the bank than the expense total",
+   "is the expense total reduced by the tax withheld"
+  ],
   "when-a-customer-withholds-from-you": [
    "customer paid me less because of withholding",
    "record the certificate my customer gave me",
@@ -7626,6 +7767,44 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "is tax withheld from me part of the withholding return",
    "credit against profit tax"
   ],
+  "when-a-customer-withholds-on-a-cash-sale": [
+   "customer withheld tax on a cash sale",
+   "tax withheld by the customer on a sales receipt",
+   "cash sale paid less because of withholding",
+   "does withholding reduce the cash sale total",
+   "e-invoice after the customer withheld tax",
+   "received less than the cash sale",
+   "their certificate number on a cash sale"
+  ],
+  "pay-the-authority-on-a-bill-or-an-expense": [
+   "pay the withholding to the authority with a bill",
+   "bill line on withholding tax payable",
+   "expense line to pay the tax authority",
+   "paid to the tax authority on a bill or an expense",
+   "is never below zero: tax withheld is not a line",
+   "negative line on withholding tax payable refused",
+   "do i still settle the return after paying by bill",
+   "already paid: was paid to the tax authority after this period",
+   "settle pays only what is left of the withholding"
+  ],
+  "tax-paid-in-advance": [
+   "withholding paid at customs",
+   "tax paid in advance on an import",
+   "bill line on withholding tax receivable",
+   "advance profit tax paid on a bill",
+   "where does tax paid in advance show"
+  ],
+  "clear-tax-customers-withheld": [
+   "use tax withheld by customers against profit tax",
+   "clear withholding tax receivable",
+   "write off withholding tax receivable",
+   "customer never gave the withholding certificate",
+   "move withholding receivable to income tax payable",
+   "set the wht credit against my profit tax",
+   "undo a clearing of tax withheld",
+   "clear at most what it holds",
+   "who can clear tax withheld by customers"
+  ],
   "check-the-withholding-return": [
    "monthly withholding report",
    "register of payments with tax withheld",
@@ -7636,6 +7815,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "wht return for last month",
    "total tax i withheld from suppliers this month",
    "before vat column on the withholding register",
+   "expenses and cash sales in the withholding register",
+   "balances of the withholding accounts at month end",
    "list of suppliers i withheld from",
    "withholding declaration"
   ],
@@ -8101,7 +8282,20 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "accounts receivable aging",
    "who has not paid me",
    "other ledger movement column",
-   "is a customer's overdue amount growing"
+   "is a customer's overdue amount growing",
+   "does the aged receivables report agree with the trial balance",
+   "ar ageing total is different from accounts receivable in the trial balance",
+   "ap ageing does not match accounts payable on the trial balance",
+   "what does no difference mean at the bottom of the ageing",
+   "trade receivables in the ledger line on the ageing report",
+   "why does the ageing say differs",
+   "aging report and trial balance show different receivables",
+   "customer list total does not match accounts receivable",
+   "unrealised exchange difference column on the ageing",
+   "revaluation shows on the aged receivables",
+   "one cent difference after a dollar invoice was paid in parts",
+   "rounding cent left on a foreign invoice paid in instalments",
+   "why did the last payment on a usd invoice book a one cent exchange gain"
   ],
   "ar-ageing-detail": [
    "list every unpaid invoice by how late it is",
@@ -8165,7 +8359,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "reconcile accounts receivable to its open items",
    "move to accounts payable button",
    "does the check change anything in my books",
-   "subledger does not agree with the control account"
+   "subledger does not agree with the control account",
+   "post the difference button on the payables and receivables check",
+   "credit note applied at a different exchange rate left a difference",
+   "old usd credit applied with no exchange gain or loss",
+   "fix exchange difference on a credit applied before",
+   "supplier credit in dollars applied to a bill at another rate",
+   "credits applied with no exchange difference",
+   "who can post the missing exchange difference",
+   "what date is the exchange difference posted on"
   ],
   "the-same-balance-everywhere": [
    "customer balance differs between two pages",
@@ -10217,6 +10419,7 @@ export const ASSIST_ROUTES: Record<string, string> = {
  "/expenses": "purchases/expenses#the-expenses-list",
  "/expenses/[id]": "purchases/expenses#an-expense-s-page",
  "/expenses/[id]/edit": "purchases/expenses#fix-a-mistake",
+ "/expenses/[id]/withholding-certificate": "tax/withholding#withhold-tax-on-an-expense",
  "/expenses/new": "purchases/expenses#record-an-expense",
  "/fixed-assets": "accounting/fixed-assets#the-register",
  "/fixed-assets/[id]": "accounting/fixed-assets#open-an-asset",

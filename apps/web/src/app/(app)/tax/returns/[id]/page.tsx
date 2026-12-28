@@ -35,7 +35,9 @@ export default async function TaxReturnPage({ params, searchParams }: PageProps<
         <Card className="mb-4 max-w-[900px]" label="Settle">
           <h2 className="mb-3 text-[15px] font-bold">Record the payment</h2>
           {/* What is paid: the net less any VAT credit brought forward from an earlier return. */}
-          <SettleReturn id={r.id} periodEnd={r.period_end} due={r.due ?? r.net} banks={banks.data.filter((b) => b.is_active && b.kind !== "undeposited_funds")} />
+          {/* 172: a withholding return pays only what is still owed: what was paid to the authority after it counts first. */}
+          <SettleReturn id={r.id} kind={r.kind} periodEnd={r.period_end} due={r.due ?? r.net} preview={r.settle_preview}
+            banks={banks.data.filter((b) => b.is_active && b.kind !== "undeposited_funds")} />
         </Card>
       )}
       {r.figures && <Worksheet sheet={r.figures} drill={{ here: `/tax/returns/${encodeURIComponent(r.id)}`, side: typeof q.side === "string" ? q.side : undefined, rate: typeof q.rate === "string" ? q.rate : undefined }} />}

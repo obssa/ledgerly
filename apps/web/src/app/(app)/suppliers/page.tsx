@@ -1,9 +1,9 @@
 import Link from "@/components/Link";
-import { BalanceParts, ForeignOpen } from "@/components/BalanceFigures";
+import { BalanceParts, ForeignOpen, NetBalance } from "@/components/BalanceFigures";
+import { LedgerAgreement } from "@/components/LedgerAgreement";
 import { Card, PageTitle } from "@/components/ui";
 import { termsLabel } from "@/components/TermsSelect";
 import { getBaseCurrency, getPaymentTerms, getSuppliers } from "@/lib/data";
-import { formatAmount } from "@/lib/format";
 
 export const metadata = { title: "Suppliers" };
 
@@ -11,7 +11,7 @@ export const metadata = { title: "Suppliers" };
 export default async function SuppliersPage({ searchParams }: PageProps<"/suppliers">) {
   const { q, archived } = await searchParams;
   const search = typeof q === "string" ? q.slice(0, 100) : "";
-  const [{ data, can, demo }, terms, base] = await Promise.all([getSuppliers({ search, archived: archived === "1" }), getPaymentTerms(true), getBaseCurrency()]);
+  const [{ data, can, demo, agreement }, terms, base] = await Promise.all([getSuppliers({ search, archived: archived === "1" }), getPaymentTerms(true), getBaseCurrency()]);
 
   return (
     <>
@@ -44,12 +44,14 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                   </td>
                   <td className="num">{s.tax_id ?? "—"}</td>
                   <td>{termsLabel(terms, s.payment_terms_id, s.payment_terms_days)}</td>
-                  <td className="num text-right font-semibold">{formatAmount(s.open_balance)}<BalanceParts party={s} side="payable" id={s.id} link={!demo} /><ForeignOpen items={s.open_foreign} /></td>
+                  <td className="num text-right font-semibold"><NetBalance value={s.open_balance} side="payable" id={s.id} link={!demo} /><BalanceParts party={s} side="payable" id={s.id} link={!demo} /><ForeignOpen items={s.open_foreign} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {/* 169: unsearched, every name's balance set against the ledger (archived names included). */}
+        {agreement && !search && <LedgerAgreement side="payable" ledger={agreement.ledger} shown={agreement.balances} what="list" asOf={agreement.as_of} />}
       </Card>
     </>
   );

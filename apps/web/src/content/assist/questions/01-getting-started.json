@@ -387,7 +387,14 @@
       "where is the close button on a form",
       "how do i close the bill form",
       "close goes back to the customer i came from",
-      "the side menu stays hidden after i close a form"
+      "the side menu stays hidden after i close a form",
+      "invoice number at the top of the form",
+      "the title stays at the top when i scroll",
+      "which bill am i working on",
+      "form uses the whole screen",
+      "more room for the fields on a new invoice",
+      "customer form in two columns",
+      "the title shows the name i am typing"
     ],
     "typing-amounts": [
       "comma or point for decimals",
@@ -411,7 +418,22 @@
       "does the description box grow",
       "account list too narrow on the line",
       "point at a field to read it in full",
-      "long text on document lines"
+      "long text on document lines",
+      "memo keeps going to the right",
+      "description goes onto the next line",
+      "i have to scroll sideways to see the other fields",
+      "where are class and location on an invoice line",
+      "set the same class on every line",
+      "lines shown as cards on a laptop",
+      "message box grows as i type"
+    ],
+    "pop-ups": [
+      "pop up window too small",
+      "receive goods window is too narrow",
+      "how wide is a pop-up",
+      "close a pop-up with escape",
+      "landed cost window covers the page",
+      "add new pop-up is small"
     ],
     "switch-company": [
       "change to another company",

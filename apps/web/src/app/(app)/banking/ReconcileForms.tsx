@@ -13,6 +13,7 @@ import type { Reconciliation } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { reconcileTotals } from "@/lib/reconcile";
 import { discardReconciliation, saveReconciliation, startReconciliation, undoReconciliation } from "./actions";
+import { LineText } from "@/components/LineText";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -139,7 +140,7 @@ export function DiscardReconciliation({ id, accountId }: { id: string; accountId
       <input type="hidden" name="account_id" value={accountId} />
       <div className="min-w-[240px] flex-1">
         <label className="field-label" htmlFor="discard-reason">Why discard it</label>
-        <input className="field" id="discard-reason" name="reason" required minLength={3} maxLength={300} placeholder="Started with the wrong statement" />
+        <LineText className="field" id="discard-reason" name="reason" required minLength={3} maxLength={300} placeholder="Started with the wrong statement" />
       </div>
       <button type="submit" className="btn" disabled={pending}>Discard</button>
     </ActionForm>
@@ -154,7 +155,7 @@ export function UndoReconciliation({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <div className="min-w-[240px] flex-1">
         <label className="field-label" htmlFor="undo-reason">Why undo it</label>
-        <input className="field" id="undo-reason" name="reason" required minLength={3} maxLength={300} placeholder="The bank sent a corrected statement" />
+        <LineText className="field" id="undo-reason" name="reason" required minLength={3} maxLength={300} placeholder="The bank sent a corrected statement" />
       </div>
       <button type="submit" className="btn" disabled={pending}>Undo reconciliation</button>
     </ActionForm>

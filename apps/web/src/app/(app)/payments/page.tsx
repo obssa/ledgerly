@@ -6,7 +6,7 @@ import Link from "@/components/Link";
 import { appliedTo, methodLabel } from "@/lib/docStatus";
 import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
 import { TransactionDrafts } from "@/components/TransactionDrafts";
-import { getPaymentsReceived, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { getPaymentMethods, getPaymentsReceived, getReportPeriod, getTransactionDrafts } from "@/lib/data";
 import { draftTabs } from "@/lib/transactionDrafts";
 import { formatMoney } from "@/lib/format";
 
@@ -16,7 +16,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const [payments, drafts] = await Promise.all([getPaymentsReceived(listQuery(q, period.picked)), getTransactionDrafts("receive_payment")]);
+  const [payments, drafts, methods] = await Promise.all([getPaymentsReceived(listQuery(q, period.picked)), getTransactionDrafts("receive_payment"), getPaymentMethods()]);
   // E2: payments saved as drafts, in a tab of their own.
   const { tabs, tab } = draftTabs(q, "Payments", drafts.length);
   // Find by number (step 13): the payment's reference or cheque number, a number of what it paid, or the name; kept in the address.
@@ -47,7 +47,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                 <tr key={p.id}>
                   <td className="num"><Link href={`/payments/${encodeURIComponent(p.id)}`} className="hover:underline"><Dt v={p.payment_date} /></Link></td>
                   <td>{p.contact?.name}{p.status === "reversed" && <> <Pill tone="bad">Reversed</Pill></>}</td>
-                  <td>{methodLabel(p.method)}</td>
+                  <td>{methodLabel(p.method, p.payment_method_id, methods.data)}</td>
                   <td className="num">{p.reference ?? "—"}</td>
                   <td>{appliedTo(p.allocations_count, "invoice")}</td>
                   <td className="num text-right font-semibold">{formatMoney(p.amount, p.currency)}</td>

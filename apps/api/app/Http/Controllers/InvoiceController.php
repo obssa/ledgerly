@@ -109,6 +109,12 @@ final class InvoiceController extends Controller
             // Open invoices oldest first (the order a payment settles them in); otherwise newest first.
             ->orderBy('issue_date', ($filters['open'] ?? false) ? 'asc' : 'desc')->orderBy('id')
             ->cursorPaginate(50);
+        // 172: on the open list Receive payment reads, the goods part of each invoice's subtotal, so the tax a customer
+        // usually withholds can be suggested with the country's goods and services thresholds (as a bill's, BillController).
+        if ($filters['open'] ?? false) {
+            $goods = app(\App\Domain\Purchases\WithholdingBase::class)->goodsSubtotals($this->current->id(), $invoices->getCollection()->modelKeys());
+            $invoices->through(fn (Document $i) => $i->setAttribute('goods_subtotal', $goods[$i->getKey()] ?? '0.00'));
+        }
 
         return response()->json($invoices);
     }

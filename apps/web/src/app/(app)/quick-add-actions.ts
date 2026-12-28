@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly } from "@/lib/api";
+import { ApiError, ledgerly, type PaymentMethod } from "@/lib/api";
 import { customerBody } from "@/lib/customers";
 import { ancestorsOf, type AccountLine } from "@/lib/accountTree";
 import { NEW_ACCOUNT_CHOICES, nextAccountCode, type NewAccountChoice } from "@/lib/chart";
@@ -173,6 +173,19 @@ export async function quickAddDimension(kind: DimensionKind, form: FormData): Pr
     return { added: { id: d.id, code: d.code, name: d.name } };
   } catch (error) {
     return refusal(error, kind === "class" ? "classes" : "locations");
+  }
+}
+
+/**
+ * 173: a payment method of the company's own, added from the form that records money (payment_methods.create): its name
+ * and what it works like, for good. Chosen on the form at once.
+ */
+export async function quickAddPaymentMethod(form: FormData): Promise<Added<PaymentMethod>> {
+  const ctx = await context();
+  try {
+    return { added: await ledgerly.createPaymentMethod({ name: text(form, "name") ?? "", works_like: text(form, "works_like") ?? "" }, ctx) };
+  } catch (error) {
+    return refusal(error, "payment methods");
   }
 }
 

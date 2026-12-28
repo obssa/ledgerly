@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
-import { settleProblem, settledIn } from "@/lib/payments";
+import { paymentAcknowledge, settleProblem, settledIn } from "@/lib/payments";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { acknowledgeOf } from "@/lib/editWarnings";
 import { paymentBody } from "@/lib/payments";
@@ -44,6 +44,7 @@ export async function payBatch(_: FormState | undefined, form: FormData): Promis
   try {
     await ledgerly.payBatch({
       account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "",
+      payment_method_id: text(form, "payment_method_id") ?? null,
       reference: text(form, "reference") || null, currency: text(form, "currency") ?? "", bills, withholding,
     }, ctx);
   } catch (error) {
@@ -65,7 +66,7 @@ export async function editPaymentMade(_: FormState | undefined, form: FormData):
   try {
     const body = paymentBody(form, "bill");
     delete body.items;   // amounts owed by journal are applied on the payment's page
-    await ledgerly.updatePaymentMade(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+    await ledgerly.updatePaymentMade(id, { ...body, reason: text(form, "reason") ?? "", ...paymentAcknowledge(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded payment. Ask your admin." };
     return refusal(error);
@@ -81,7 +82,8 @@ export async function payBills(_: FormState | undefined, form: FormData): Promis
   const missing = form.get("intent") === "draft" ? null : settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "bill");
   if (missing) return { error: missing };
   try {
-    const body = paymentBody(form, "bill");
+    // Money left unallocated is kept as an advance to the supplier only when ticked (the API asks otherwise).
+    const body = { ...paymentBody(form, "bill"), ...paymentAcknowledge(form) };
     const step = await draftStep("pay_bills", form, body, ctx);
     if (step && "saved" in step) to = savedDraftHref("pay_bills");
     else if (step) to = postedHref(step.posted);

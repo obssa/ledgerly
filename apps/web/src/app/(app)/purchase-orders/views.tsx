@@ -12,6 +12,7 @@ import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 import { BillPurchaseOrder, PurchaseOrderStepForm, ReceiveGoods } from "./PurchaseOrderActions";
 import { StampLine } from "@/components/RecordStamp";
 import { menu, menus } from "@/lib/documentActions";
@@ -92,7 +93,7 @@ export async function NewPurchaseOrder() {
   const options = await getBillOptions("cost");   // what is ordered is a cost
   return (
     <>
-      <PageTitle crumbs={eyebrow("New")} title={<>New purchase order <Pill>Draft</Pill></>} />
+      <PageTitle crumbs={eyebrow("New")} title={<>New purchase order <Pill>Draft</Pill></>} actions={<CustomizeFormLink />} />
       <InvoiceForm options={options} kind="purchase_order" />
     </>
   );
@@ -105,7 +106,7 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
   const s = statusOf(doc.status);
   return (
     <>
-      <PageTitle crumbs={eyebrow("Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} purchase order {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} />
+      <PageTitle crumbs={eyebrow("Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} purchase order {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} actions={<CustomizeFormLink />} />
       {doc.status !== "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           The supplier has this order. Saving keeps the earlier version, with what changed, and the number stays.

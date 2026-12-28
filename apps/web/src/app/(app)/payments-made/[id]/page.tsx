@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getMoneyAccounts, getOpenBills, getPaymentMade, getRecordHistory, getRefundDraft } from "@/lib/data";
+import { getMoneyAccounts, getOpenBills, getPaymentMade, getPaymentMethods, getRecordHistory, getRefundDraft } from "@/lib/data";
+import { methodLabel } from "@/lib/docStatus";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { AppliedList } from "@/components/AppliedList";
@@ -30,7 +31,7 @@ export const metadata = { title: "Payment made" };
 export default async function PaymentMadePage({ params, searchParams }: PageProps<"/payments-made/[id]">) {
   const { id } = await params;
   const { cash, draft } = await searchParams;
-  const [payment, history] = await Promise.all([getPaymentMade(id), getRecordHistory("payment_made", id)]);
+  const [payment, history, methods] = await Promise.all([getPaymentMade(id), getRecordHistory("payment_made", id), getPaymentMethods()]);
   if (!payment) notFound();
   const posted = payment.status === "posted";
   const left = payment.unallocated !== "0.00";
@@ -87,7 +88,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
             <div><dt className="text-muted">Supplier</dt><dd>{payment.contact ? <Link href={`/suppliers/${encodeURIComponent(payment.contact.id)}`} className="font-bold hover:underline">{who}</Link> : "—"}</dd></div>
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={payment.payment_date} /></dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{payment.method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(payment.method, payment.payment_method_id, methods.data)}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{payment.reference ?? "—"}</dd></div>
             {payment.cheque_number && (
               <div><dt className="text-muted">Cheque</dt><dd className="num">{payment.cheque_number}{" "}
@@ -142,7 +143,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
       )}
       {canRefund && payment.contact && (
         <ActionDialog name="refund" title={refundDraft ? "Refund from the supplier (draft)" : "Refund from the supplier"} startOpen={Boolean(refundDraft)}>
-          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />
+          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} paymentMethods={methods} />
         </ActionDialog>
       )}
       <ActionDialog name="reverse" title="Reverse this payment">

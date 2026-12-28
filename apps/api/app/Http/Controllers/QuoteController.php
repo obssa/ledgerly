@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Inventory\Reservations;
 use App\Domain\Sales\DeliveredGoods;
 use App\Domain\Sales\Actions\QuoteWorkflow;
@@ -21,7 +22,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -157,15 +157,15 @@ final class QuoteController extends Controller
     public function deposit(Request $request, Document $document, OrderDeposits $deposits): JsonResponse
     {
         $this->authorizeCompany('payments.receive');
-        $data = $request->validate([
+        $data = PaymentMethods::resolve($request->validate([
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
-            'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules(),
             'amount' => ['required', 'decimal:0,2', 'gt:0', 'max:999999999999999999'],
             'reference' => ['nullable', 'string', 'max:100'],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             'account_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
-        ]);
+        ]));
         $deposits->take($document, $data, $request->user()->getKey());
 
         return $this->present($document->refresh(), 201);

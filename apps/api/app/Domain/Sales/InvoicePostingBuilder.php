@@ -19,9 +19,13 @@ use DateTimeImmutable;
  *   Supplier credit: a bill's lines with sides swapped (Dr Accounts payable, Cr cost and VAT receivable)
  *   Reverse charge (164): on a bill, Dr VAT receivable (or the cost) and Cr VAT payable for the VAT the buyer accounts
  *                 for, a pair of its own that leaves the control account untouched; swapped on a supplier credit
+ *   Withholding (172): an expense credits withholding payable for the tax withheld from the supplier and the paying
+ *                 account for the rest; a cash sale debits withholding receivable for the tax the customer withheld and
+ *                 the money account for what came in. The other lines, and the document's total, do not change.
  *
  * Foreign-currency documents: each credit group is converted to the base currency first and the receivable
- * is the sum of the converted credits, so rounding can never unbalance the entry.
+ * is the sum of the converted credits, so rounding can never unbalance the entry. Tax withheld is converted on its
+ * own and the control account takes what is left, for the same reason.
  */
 final class InvoicePostingBuilder
 {
@@ -29,6 +33,8 @@ final class InvoicePostingBuilder
      * @param list<array{income_account_id: string, subtotal: Money, tax: Money, tax_account_id: ?string, location_id?: ?string, class_id?: ?string, project_id?: ?string}> $lines
      * @param list<array{debit_account_id: string, credit_account_id: string, amount: Money, dimensions?: array<string, string>}> $selfAssessed
      *        164: tax the buyer accounts for itself, each converted on its own so the return can add it up line by line
+     * @param array{account_id: string, amount: Money}|null $withheld 172: tax withheld on an expense or a cash sale, in
+     *        the document's currency, on the control account's side
      */
     public function build(
         string $companyId,
@@ -44,6 +50,7 @@ final class InvoicePostingBuilder
         bool $isCreditNote = false,
         ?string $sourceType = null,
         array $selfAssessed = [],
+        ?array $withheld = null,
     ): JournalDraft {
         $sourceType ??= $isCreditNote ? 'credit_note' : 'invoice';
         // The control account (receivable or payable) is debited for an invoice, credited for a credit note or a bill.
@@ -89,9 +96,24 @@ final class InvoicePostingBuilder
             $creditLines[] = [$accountId, $baseAmount, $txnAmount, array_filter(['project_id' => $projectId, 'class_id' => $classId, 'location_id' => $locationId], fn (string $v) => $v !== '')];
         }
 
+        // 172: what was withheld leaves the control account (the money paid or received) for the withholding account.
+        $withheldLine = null;
+        if ($withheld !== null && ! $withheld['amount']->isZero()) {
+            $whTxn = $withheld['amount'];
+            $whBase = $currency === $baseCurrency ? $whTxn : $whTxn->convertTo($baseCurrency, $fxRate)->roundToCurrency();
+            $receivableBase = $receivableBase->minus($whBase);
+            $receivableTxn = $receivableTxn->minus($whTxn);
+            $withheldLine = $controlOnCredit
+                ? JournalLineDraft::credit($withheld['account_id'], $whBase, $whTxn, $documentNumber, $customerId)
+                : JournalLineDraft::debit($withheld['account_id'], $whBase, $whTxn, $documentNumber, $customerId);
+        }
+
         $draft->add($controlOnCredit
             ? JournalLineDraft::credit($receivableAccountId, $receivableBase, $receivableTxn, $documentNumber, $customerId)
             : JournalLineDraft::debit($receivableAccountId, $receivableBase, $receivableTxn, $documentNumber, $customerId));
+        if ($withheldLine !== null) {
+            $draft->add($withheldLine);
+        }
 
         foreach ($creditLines as [$accountId, $base, $txn, $dimensions]) {
             // A negative amount (a discount given, 113) is on the control account's own side.

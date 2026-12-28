@@ -49,6 +49,8 @@ trait CompanyFixtures
             ->assertCreated()->json('id');
         $ids['payment_term'] = $this->postJson('/api/v1/payment-terms', ['name' => 'Due on the 10th', 'kind' => 'day_of_month', 'day_of_month' => 10], $h)
             ->assertCreated()->json('id');   // 109
+        // 173: one of the company's own payment methods, as its country pack seeds it (Telebirr, like mobile money).
+        $ids['payment_method'] = $this->owner()->table('payment_methods')->where(['company_id' => $company, 'name' => 'Telebirr'])->value('id');
         $this->putJson('/api/v1/currencies', ['currency' => 'USD', 'enabled' => true], $h)->assertOk();
         $this->postJson('/api/v1/exchange-rates', ['currency' => 'USD', 'rate_date' => '2026-11-02', 'rate' => '134.523333'], $h)->assertCreated();
 
@@ -156,7 +158,7 @@ trait CompanyFixtures
             'payment_method' => 'cash', 'reference' => 'R-7781', 'issue_date' => '2026-11-07', 'currency' => 'ETB',
             'lines' => [['description' => 'Fuel', 'quantity' => '1', 'unit_price' => '115', 'account_id' => $ids['rent']]]], $h)->assertCreated()->json('id');
         // An advance of 100.00 to the supplier (6 Nov), not allocated to a bill.
-        $ids['payment_made'] = $this->postJson('/api/v1/payments-made', ['contact_id' => $ids['supplier'], 'account_id' => $ids['bank'],
+        $ids['payment_made'] = $this->postJson('/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $ids['supplier'], 'account_id' => $ids['bank'],
             'payment_date' => '2026-11-06', 'method' => 'bank_transfer', 'currency' => 'ETB', 'amount' => '100'], $h)->assertCreated()->json('id');
         // A payment to the supplier scheduled for the end of the year (103), with no bills yet: it changes no bill and
         // posts nothing, so every other test sees the fixture's bills as they were.
@@ -281,6 +283,7 @@ trait CompanyFixtures
             'bin' => $ids['bin'],
             'timeEntry' => $ids['time_entry'],
             'paymentTerm' => $ids['payment_term'],
+            'paymentMethod' => $ids['payment_method'],
             'milestone' => $ids['milestone'],
             'cheque' => $ids['post_dated_cheque'],
             'scheduledPayment' => $ids['scheduled_payment'],
@@ -311,6 +314,8 @@ trait CompanyFixtures
             'transfer' => $ids['transfer'] ?? '00000000-0000-4000-8000-000000000148',
             // 138: likewise no draft in the shared fixture; the isolation test saves one in each company.
             'transactionDraft' => $ids['transaction_draft'] ?? '00000000-0000-4000-8000-000000000138',
+            // 169: likewise no credit applied in the shared fixture; the isolation test applies one in each company.
+            'application' => $ids['credit_application'] ?? '00000000-0000-4000-8000-000000000169',
         ];
         $uri = preg_replace_callback('/\{(\w+)\??\}/', function ($m) use ($params, $route) {
             $this->assertArrayHasKey($m[1], $params, "Route {$route->uri()} has parameter {{$m[1]}}: add a fixture for it in Tests\\CompanyFixtures.");

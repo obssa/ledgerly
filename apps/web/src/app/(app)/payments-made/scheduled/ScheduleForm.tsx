@@ -8,10 +8,12 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
 import { paymentTotals, type OtherCurrency } from "@/lib/payments";
-import { METHOD_LABEL } from "@/lib/scheduledPayments";
 import { schedulePayment, updateScheduledPayment } from "./actions";
+import { PaymentMethodSelect } from "@/components/QuickAdd";
+import type { PaymentMethodList } from "@/lib/api";
 import { AccountOptions } from "@/components/AccountOptions";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
+import { LineText } from "@/components/LineText";
 
 export interface ScheduleBill { id: string; number: string | null; reference: string | null; due_date: string | null; amount_due: string; currency: string }
 
@@ -23,18 +25,22 @@ export interface ScheduleBill { id: string; number: string | null; reference: st
  * naming what is open in the others (`others`), each with a button to switch (`onCurrency`; the page then passes that
  * currency's bills and accounts).
  */
-export function ScheduleForm({ supplier, currency, bills, accounts, today, initial, demo, choices = [], others = [], onCurrency }: {
+export function ScheduleForm({ supplier, currency, bills, accounts, refused = {}, today, initial, demo, choices = [], others = [], onCurrency, paymentMethods }: {
   supplier: { id: string; name: string };
   currency: string;
   bills: ScheduleBill[];
   accounts: { id: string; code: string; name: string; parent_id?: string | null }[];
+  /** Accounts listed greyed, not choosable, with why: kept in another currency (27 Dec 2026). */
+  refused?: Record<string, string>;
   today: string;
   /** Editing a plan: its id, values and the bills it has (bill id → amount). */
-  initial?: { id: string; pay_on: string; account_id: string; method: string; reference: string | null; note: string | null; bills: Record<string, string> };
+  initial?: { id: string; pay_on: string; account_id: string; method: string; payment_method_id?: string | null; reference: string | null; note: string | null; bills: Record<string, string> };
   demo?: boolean;
   choices?: string[];
   others?: OtherCurrency[];
   onCurrency?: (currency: string) => void;
+  /** 173: the company's payment methods (none: the kinds) and whether one may be added. */
+  paymentMethods?: PaymentMethodList;
 }) {
   const [state, action, pending] = useActionState(initial ? updateScheduledPayment : schedulePayment, undefined);
   // By bill: ticked or not, and the amount typed (the full amount owed until then).
@@ -43,6 +49,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
   const isTicked = (b: ScheduleBill) => ticked[b.id] ?? false;
   const amountOf = (b: ScheduleBill) => amounts[b.id] ?? b.amount_due;
   const [problem, setProblem] = useState<string | null>(null);
+  const usable = accounts.filter((a) => !refused[a.id]);
   const firstDue = bills.map((b) => b.due_date).filter((d): d is string => d !== null && d >= today).sort()[0];
   const total = paymentTotals("0", "0", bills.filter(isTicked).map(amountOf)).allocated;
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
@@ -134,22 +141,18 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
           <div>
             <label className="field-label" htmlFor="account_id">Pay from</label>
             <select key={currency} className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" defaultValue={initial?.account_id}>
-              <AccountOptions accounts={accounts} />
+              <AccountOptions accounts={accounts} refused={refused} />
             </select>
           </div>
-          <div>
-            <label className="field-label" htmlFor="method">Payment method</label>
-            <select className="field" id="method" name="method" defaultValue={initial?.method ?? "bank_transfer"}>
-              {Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
+          <PaymentMethodSelect id="method" methods={paymentMethods?.data ?? []} defaultId={initial?.payment_method_id} defaultKind={initial?.method ?? "bank_transfer"}
+            canAdd={Boolean(paymentMethods?.can.add) && !demo} invalid={bad("method") || bad("payment_method_id")} />
           <div>
             <label className="field-label" htmlFor="reference">Reference</label>
             <input className="field" id="reference" name="reference" maxLength={100} defaultValue={initial?.reference ?? ""} />
           </div>
           <div className="col-span-full">
             <label className="field-label" htmlFor="note">Note</label>
-            <input className="field" id="note" name="note" maxLength={300} defaultValue={initial?.note ?? ""} placeholder="For whoever confirms it, such as who approved it" />
+            <LineText className="field" id="note" name="note" maxLength={300} defaultValue={initial?.note ?? ""} placeholder="For whoever confirms it, such as who approved it" />
           </div>
         </div>
         <p className="mt-3 text-[13px] text-muted">Nothing goes into the books now. When the money has gone out, open the payment and press Confirm: then it is recorded and the bills are marked as paid. Tax withheld and any bank fee are entered then.</p>
@@ -157,12 +160,12 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
 
       {!demo && (
         <EntryBar>
-          <button type="submit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0 || bills.length === 0}>
+          <button type="submit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || usable.length === 0 || bills.length === 0}>
             {pending ? "Saving…" : initial ? "Save changes" : "Schedule payment"}
           </button>
         </EntryBar>
       )}
-      {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency}.</p>}
+      {usable.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency}.</p>}
     </form>
   );
 }

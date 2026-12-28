@@ -31,7 +31,7 @@ final class BankPaymentFileTest extends TestCase
         $this->putJson("/api/v1/suppliers/{$c['supplier']}", ['payout' => ['bank_name' => 'Commercial Bank of Ethiopia', 'account_name' => '=Addis Rentals',
             'account_number' => '1000123456789']], $h)->assertOk();
         $other = $this->postJson('/api/v1/suppliers', ['name' => 'Packaging House'], $h)->assertCreated()->json('id');
-        $pay = fn (string $supplier, string $method, string $amount) => $this->postJson('/api/v1/payments-made', ['contact_id' => $supplier, 'account_id' => $c['bank'],
+        $pay = fn (string $supplier, string $method, string $amount) => $this->postJson('/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $supplier, 'account_id' => $c['bank'],
             'payment_date' => '2026-11-15', 'method' => $method, 'currency' => 'ETB', 'amount' => $amount, 'reference' => 'Nov rent'], $h)->assertCreated()->json('id');
         $rent = $pay($c['supplier'], 'bank_transfer', '400');
         $pay($other, 'bank_transfer', '250');

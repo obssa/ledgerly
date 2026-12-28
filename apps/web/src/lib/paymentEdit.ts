@@ -24,6 +24,7 @@ export function editingOf(payment: PaymentReceived, key: "invoice_id" | "bill_id
     method: payment.method, amount: payment.amount,
     allocations: (payment.allocations ?? []).map((a) => ({ [key]: a.document_id, amount: a.amount })),
   };
+  if (payment.payment_method_id) payload.payment_method_id = payment.payment_method_id;
   if (payment.reference) payload.reference = payment.reference;
   if (payment.cheque_number) payload.cheque_number = payment.cheque_number;
   if (payment.withholding_certificate) payload.withholding_certificate = payment.withholding_certificate;

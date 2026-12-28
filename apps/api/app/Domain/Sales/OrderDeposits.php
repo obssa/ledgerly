@@ -61,6 +61,7 @@ final class OrderDeposits
             $payment = $this->receive->handle([
                 'contact_id' => (string) $order->contact_id, 'currency' => $currency,
                 'account_id' => $data['account_id'], 'payment_date' => $data['payment_date'], 'method' => $data['method'],
+                'payment_method_id' => $data['payment_method_id'] ?? null,
                 'reference' => ($data['reference'] ?? null) ?: 'Deposit on ' . $order->number,
                 'fx_rate' => $data['fx_rate'] ?? null, 'account_amount' => $data['account_amount'] ?? null,
                 'amount' => $amount->toDecimalString(), 'deposit_document_id' => (string) $order->getKey(),
@@ -128,7 +129,7 @@ final class OrderDeposits
         $rows = DB::table('payments as p')->join('accounts as a', 'a.id', '=', 'p.account_id')
             ->where(['p.company_id' => $order->company_id, 'p.deposit_document_id' => $order->getKey()])
             ->orderBy('p.payment_date')->orderBy('p.id')
-            ->get(['p.id', 'p.payment_date', 'p.method', 'p.reference', 'p.amount', 'p.status', 'a.name as account']);
+            ->get(['p.id', 'p.payment_date', 'p.method', 'p.payment_method_id', 'p.reference', 'p.amount', 'p.status', 'a.name as account']);
         $used = [];
         foreach (DB::table('payment_allocations')->where('company_id', $order->company_id)->whereIn('payment_id', $rows->pluck('id'))->get(['payment_id', 'amount']) as $a) {
             $used[$a->payment_id] = bcadd($used[$a->payment_id] ?? '0', (string) $a->amount, 2);
@@ -143,7 +144,7 @@ final class OrderDeposits
                 $received = $received->plus(Money::of((string) $r->amount, $currency));
                 $usedTotal = $usedTotal->plus($applied);
             }
-            $out[] = ['id' => $r->id, 'payment_date' => $r->payment_date, 'method' => $r->method, 'reference' => $r->reference,
+            $out[] = ['id' => $r->id, 'payment_date' => $r->payment_date, 'method' => $r->method, 'payment_method_id' => $r->payment_method_id, 'reference' => $r->reference,
                 'account' => $r->account, 'amount' => Money::of((string) $r->amount, $currency)->toDecimalString(), 'status' => $r->status,
                 'used' => $posted ? $applied->toDecimalString() : '0.00'];
         }

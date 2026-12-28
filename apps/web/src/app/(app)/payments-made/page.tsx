@@ -6,7 +6,7 @@ import Link from "@/components/Link";
 import { appliedTo, methodLabel } from "@/lib/docStatus";
 import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
 import { TransactionDrafts } from "@/components/TransactionDrafts";
-import { getPaymentsMade, getScheduledPayments, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { getPaymentMethods, getPaymentsMade, getScheduledPayments, getReportPeriod, getTransactionDrafts } from "@/lib/data";
 import { draftTabs } from "@/lib/transactionDrafts";
 import { formatAmount, formatMoney } from "@/lib/format";
 
@@ -17,8 +17,8 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const [payments, scheduled, drafts] = await Promise.all([getPaymentsMade(listQuery(q, period.picked)), getScheduledPayments("scheduled").catch(() => null),
-    getTransactionDrafts("pay_bills")]);
+  const [payments, scheduled, drafts, methods] = await Promise.all([getPaymentsMade(listQuery(q, period.picked)), getScheduledPayments("scheduled").catch(() => null),
+    getTransactionDrafts("pay_bills"), getPaymentMethods()]);
   const due = scheduled?.totals.filter((t) => t.due_count > 0) ?? [];
   // E2: payments of bills saved as drafts, in a tab of their own.
   const { tabs, tab } = draftTabs(q, "Payments", drafts.length);
@@ -59,7 +59,7 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
                 <tr key={p.id}>
                   <td className="num"><Link href={`/payments-made/${encodeURIComponent(p.id)}`} className="hover:underline"><Dt v={p.payment_date} /></Link></td>
                   <td>{p.contact?.name}{p.status === "reversed" && <> <Pill tone="bad">Reversed</Pill></>}</td>
-                  <td>{methodLabel(p.method)}</td>
+                  <td>{methodLabel(p.method, p.payment_method_id, methods.data)}</td>
                   <td className="num">{p.reference ?? "—"}</td>
                   <td>{appliedTo(p.allocations_count, "bill")}</td>
                   <td className="num text-right">{p.withholding === "0.00" ? "—" : formatAmount(p.withholding)}</td>

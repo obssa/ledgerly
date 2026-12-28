@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Actions;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Receivables\ApplyOpenItems;
+use App\Domain\Receivables\SettledBase;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Sales\PaymentPostingBuilder;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -48,16 +51,19 @@ final class ReceivePayment
      *              currency: string, fx_rate?: ?string, amount: string, fee?: ?string, withholding?: ?string,
      *              provider_txn_id?: ?string, allocations?: list<array{invoice_id: string, amount: string}>,
      *              items?: list<array{item_id: string, amount: string}>} $data  items: amounts the customer owes by journal (141), paid like invoices
+     *
+     * @param list<string>|null $acknowledge asked by the payment form's route: money left unallocated is kept as the
+     *                                       customer's credit only once confirmed (`unallocated`, UnallocatedMoney). Null, as an
+     *                                       order's deposit or a post-dated cheque records it on purpose: not asked.
      */
-    public function handle(array $data, string $userId): Payment
+    public function handle(array $data, string $userId, ?array $acknowledge = null): Payment
     {
         $company = $this->current->get();
 
-        return DB::transaction(function () use ($data, $userId, $company) {
+        return DB::transaction(function () use ($data, $userId, $company, $acknowledge) {
             $c = $this->compute($data);
             $customer = $c['contact'];
             $currency = $c['currency'];
-
             $paymentId = (string) Str::uuid7();
             DB::table('payments')->insert([
                 'id' => $paymentId, 'company_id' => $company->getKey(), 'direction' => 'in', 'contact_id' => $customer->getKey(),
@@ -77,9 +83,16 @@ final class ReceivePayment
                 'customer' => $customer->name, 'amount' => $c['amount']->toDecimalString(), 'currency' => $currency,
                 ...($c['moved'] !== null ? ['account_amount' => $c['moved']->toDecimalString(), 'rate' => $c['rate']] : []),
                 'withholding' => $c['withholding']->toDecimalString(), 'fee' => $c['fee']->toDecimalString(), 'journal_entry' => $entry->number,
+                // What it left unallocated: the customer's credit, kept on purpose when the payment form asked (UnallocatedMoney).
+                ...(($left = UnallocatedMoney::left($c))->isZero() ? [] : ['unallocated' => $left->toDecimalString()]),
                 'allocations' => array_map(fn (array $a) => ['invoice' => $a['invoice']->number, 'amount' => $a['amount']->toDecimalString()], $c['allocations']),
                 ...($c['items'] === [] ? [] : ['journal_items' => array_map(fn (array $a) => ['journal' => $a['item']['number'], 'amount' => $a['amount']->toDecimalString()], $c['items'])]),
             ], userId: $userId);
+
+            // Asked last, after every refusal above: unconfirmed, the transaction undoes it all (UnallocatedMoney).
+            if ($acknowledge !== null) {
+                UnallocatedMoney::confirm($left, 'in', (string) $customer->name, $acknowledge);
+            }
 
             return Payment::query()->with(['allocations.document:id,number,total,amount_due,status', 'contact:id,name'])->findOrFail($paymentId);
         });
@@ -94,7 +107,7 @@ final class ReceivePayment
      * @param array<string, mixed> $data as handle() takes it
      * @return array{contact: Contact, account: Account, currency: string, date: string, method: string, reference: ?string, moved: ?Money,
      *               amount: Money, rate: string, fee: Money, withholding: Money, cheque_number: ?string, withholding_certificate: ?string,
-     *               allocations: list<array{invoice: Document, amount: Money, rate: string}>,
+     *               allocations: list<array{invoice: Document, amount: Money, rate: string, base: Money}>,
      *               items: list<array{item: array<string, mixed>, amount: Money, rate: string}>}
      */
     public function compute(array $data): array
@@ -130,6 +143,7 @@ final class ReceivePayment
         return [
             'contact' => $customer, 'account' => $account, 'currency' => $currency, 'date' => $data['payment_date'], 'method' => $data['method'],
             'reference' => $data['reference'] ?? null, 'moved' => $moved, 'amount' => $amount, 'rate' => $rate, 'fee' => $fee, 'withholding' => $withholding,
+            'payment_method_id' => PaymentMethods::idFor($data['payment_method_id'] ?? null, $data['method']),
             'cheque_number' => ($data['method'] ?? null) === 'cheque' ? ($data['cheque_number'] ?? null) : null,
             'withholding_certificate' => $withholding->isZero() ? null : ($data['withholding_certificate'] ?? null),
             'allocations' => $allocations, 'items' => $items,
@@ -145,7 +159,7 @@ final class ReceivePayment
     public function row(array $c): array
     {
         return [
-            'account_id' => $c['account']->getKey(), 'payment_date' => $c['date'], 'method' => $c['method'],
+            'account_id' => $c['account']->getKey(), 'payment_date' => $c['date'], 'method' => $c['method'], 'payment_method_id' => $c['payment_method_id'],
             'reference' => $c['reference'], 'fx_rate' => $c['rate'],
             'amount' => $c['amount']->toDecimalString(), 'fee' => $c['fee']->toDecimalString(), 'withholding' => $c['withholding']->toDecimalString(),
             'account_amount' => $c['moved']?->toDecimalString(),
@@ -168,7 +182,7 @@ final class ReceivePayment
             withholdingAccountId: Account::system('withholding_receivable')->getKey(),
             fxAccountId: Account::system('fx_gain_loss')->getKey(),
             amount: $c['amount'], fee: $c['fee'], withholding: $c['withholding'], accountAmount: $c['moved'],
-            allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'invoice_rate' => $a['rate']], [...$c['allocations'], ...$c['items']]),
+            allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'invoice_rate' => $a['rate'], 'base' => $a['base'] ?? null], [...$c['allocations'], ...$c['items']]),
             memo: 'Payment from ' . $c['contact']->name . (empty($c['reference']) ? '' : " ({$c['reference']})"),
         );
     }
@@ -186,7 +200,7 @@ final class ReceivePayment
         foreach ($c['allocations'] as $a) {
             DB::table('payment_allocations')->insert([
                 'id' => (string) Str::uuid7(), 'company_id' => $this->current->id(), 'payment_id' => $paymentId,
-                'document_id' => $a['invoice']->getKey(), 'amount' => $a['amount']->toDecimalString(),
+                'document_id' => $a['invoice']->getKey(), 'amount' => $a['amount']->toDecimalString(), 'base_amount' => $a['base']->toDecimalString(),   // 175
                 'applied_on' => ApplicationDates::latest($c['date'], $a['invoice']->issue_date?->format('Y-m-d'), $appliedOn[(string) $a['invoice']->getKey()] ?? null),   // 139
             ]);
         }
@@ -194,10 +208,12 @@ final class ReceivePayment
 
     /**
      * The invoices to settle, locked in a fixed order so two payments never deadlock, each checked to be this
-     * customer's open invoice in this currency, with no more allocated than it still owes.
+     * customer's open invoice in this currency, with no more allocated than it still owes. Each with what it takes off the
+     * receivable in the company's currency (175): the part that leaves the invoice with nothing due takes what the ledger
+     * still holds for it, any other the part at the invoice's rate (SettledBase).
      *
      * @param list<array{invoice_id: string, amount: string}> $requested
-     * @return list<array{invoice: Document, amount: Money, rate: string}>
+     * @return list<array{invoice: Document, amount: Money, rate: string, base: Money}>
      */
     private function allocations(array $requested, Contact $customer, string $currency): array
     {
@@ -218,7 +234,8 @@ final class ReceivePayment
             } elseif (Money::of($invoice->amount_due, $currency)->minus($amount)->isNegative()) {
                 $errors["allocations.{$i}.amount"] = ["{$invoice->number} still owes only {$invoice->amount_due}."];
             } else {
-                $out[] = ['invoice' => $invoice, 'amount' => $amount, 'rate' => (string) $invoice->fx_rate];
+                $out[] = ['invoice' => $invoice, 'amount' => $amount, 'rate' => (string) $invoice->fx_rate,
+                    'base' => SettledBase::part($invoice, $amount, (string) $this->current->get()->base_currency)];
             }
         }
         if ($errors !== []) {

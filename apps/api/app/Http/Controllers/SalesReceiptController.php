@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
@@ -166,7 +167,7 @@ final class SalesReceiptController extends Controller
                 throw new LedgerException("Cash sale {$salesReceipt->number} is posted: it is not saved back as a draft. Edit it with a reason, or void it.");
             }
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
-            $data = $this->validated($request);
+            $data = $this->validated($request, keep: $salesReceipt->payment_method_id);
 
             return $this->present($edit->handle($salesReceipt, $data, $reason, $request->user()->getKey(), $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name', 'einvoiceSubmissions']));
@@ -176,7 +177,7 @@ final class SalesReceiptController extends Controller
         if (! $salesReceipt->isEditable()) {
             throw new LedgerException("Cash sale {$salesReceipt->number} is {$salesReceipt->status}: it is not changed. Record it again.");
         }
-        $data = $this->validated($request, draft: true);
+        $data = $this->validated($request, draft: true, keep: $salesReceipt->payment_method_id);
 
         $userId = $request->user()->getKey();
         $saved = $save->handle($data, $salesReceipt, $userId);
@@ -218,7 +219,7 @@ final class SalesReceiptController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, bool $draft = false): array
+    private function validated(Request $request, bool $draft = false, ?string $keep = null): array
     {
         $data = $request->validate([
             'intent' => ['nullable', Rule::in(['draft', 'post'])],
@@ -226,7 +227,7 @@ final class SalesReceiptController extends Controller
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_customer', true)],
             'paid_from_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')
                 ->where(fn (Builder $q) => $q->where('is_active', true)->whereIn('subtype', ['bank', 'cash', 'mobile_money']))],
-            'payment_method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules('payment_method'),   // 173: one of the company's methods
             'reference' => ['nullable', 'string', 'max:60'],   // a till slip or transaction number
             'issue_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'currency' => ['required', Rule::in(Currency::all())],
@@ -235,6 +236,10 @@ final class SalesReceiptController extends Controller
             // 110: the tax mode (Amounts are). Given, it decides; else prices_include_tax does (exclusive or inclusive).
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // 172: the tax the customer withheld (less than the total: DocumentWithholding) and the number of the
+            // withholding certificate they gave for it. The sale's total does not change.
+            'withholding' => ['nullable', 'decimal:0,2', 'min:0'],
+            'withholding_certificate' => ['nullable', 'string', 'max:60'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // for stock lines
             'salesperson_id' => ['nullable', 'uuid'],   // an active member of the company: checked in SaveInvoiceDraft (044)
             'lines' => ['required', 'array', 'min:1', 'max:100'],
@@ -252,6 +257,8 @@ final class SalesReceiptController extends Controller
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 096: the serial numbers (or batch) sold; empty takes the oldest
         ], ['lines.*.account_id.exists' => 'Choose an income account.']);
+        // A change keeps a method since switched off ($keep).
+        $data = PaymentMethods::resolve($data, 'payment_method', keep: $keep);
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the sale's.
         $account = Account::query()->findOrFail($data['paid_from_account_id']);

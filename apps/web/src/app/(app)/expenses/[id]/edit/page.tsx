@@ -4,6 +4,7 @@ import { PageTitle, Pill } from "@/components/ui";
 import { getAttachments, getExpense, getExpenseOptions } from "@/lib/data";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 
 export const metadata = { title: "Edit expense" };
 
@@ -31,6 +32,7 @@ export default async function EditExpensePage({ params, searchParams }: PageProp
       <PageTitle
         crumbs={[<Link key="up" href={back} className="hover:underline">Expense {expense.number ?? "(draft)"}</Link>, "Edit"]}
         title={draft ? <>Edit expense <Pill>Draft</Pill></> : <>Edit expense <span className="num">{expense.number}</span> <Pill tone="brand">Posted</Pill></>}
+        actions={<CustomizeFormLink />}
       />
       <InvoiceForm options={options} kind="expense" draft={expense as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} acknowledged={draft ? [] : acknowledged}
         attachments={files ? { files: files.data, canAdd: files.can.add } : null} />

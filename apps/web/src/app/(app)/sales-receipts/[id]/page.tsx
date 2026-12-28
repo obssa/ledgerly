@@ -3,7 +3,8 @@ import { LineTracking } from "@/components/LineTracking";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getDocumentBooks, getLineDimensions, getRecordHistory, getSalesReceipt, getTaxRateNames } from "@/lib/data";
+import { getAttachments, getDocumentBooks, getLineDimensions, getPaymentMethods, getRecordHistory, getSalesReceipt, getTaxRateNames } from "@/lib/data";
+import { methodLabel } from "@/lib/docStatus";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
@@ -11,6 +12,7 @@ import { StampLine } from "@/components/RecordStamp";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
+import { withheldRows } from "@/lib/documentWithholding";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
@@ -24,8 +26,6 @@ import { postSalesReceipt, voidSalesReceipt } from "../actions";
 
 export const metadata = { title: "Cash sale" };
 
-const METHOD: Record<string, string> = { cash: "Cash", card: "Card", bank_transfer: "Bank transfer", mobile_money: "Mobile money", cheque: "Cheque", other: "Other" };
-
 /**
  * One cash sale (070): the customer, where the money went, the lines and totals, and beside it what was received and
  * what belongs to it (activity, files, the e-invoice). A draft (E1) is posted from the header, edited or voided. A
@@ -33,8 +33,8 @@ const METHOD: Record<string, string> = { cash: "Cash", card: "Card", bank_transf
  */
 export default async function SalesReceiptPage({ params, searchParams }: PageProps<"/sales-receipts/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const [receipt, history, files, dims, rateNames] = await Promise.all([getSalesReceipt(id), getRecordHistory("sales_receipt", id), getAttachments("sales_receipt", id),
-    getLineDimensions(), getTaxRateNames()]);
+  const [receipt, history, files, dims, rateNames, methods] = await Promise.all([getSalesReceipt(id), getRecordHistory("sales_receipt", id), getAttachments("sales_receipt", id),
+    getLineDimensions(), getTaxRateNames(), getPaymentMethods()]);
   if (!receipt) notFound();
   const books = await getDocumentBooks(receipt);
   const voided = receipt.status === "void";
@@ -47,6 +47,8 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
   const canVoid = !voided && Boolean(receipt.can?.void) && submission?.status !== "cleared";
   const canCorrect = posted && Boolean(receipt.can?.correct);
   const canCredit = posted && Boolean(receipt.can?.credit);
+  // 172: the tax the customer withheld: claimed back against profit tax; the money account took the rest.
+  const withheld = parse(receipt.withholding ?? "0");
 
   const groups = menus(
     menu("Print",
@@ -105,8 +107,9 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
           summary={
             <DocumentSummary currency={receipt.currency}
               summary={{
-                open: { label: "Total received", amount: receipt.total },
-                rows: [{ label: "Subtotal", amount: receipt.subtotal }, { label: "Tax", amount: receipt.tax_total }],
+                open: { label: withheld > 0n ? "Total" : "Total received", amount: receipt.total },
+                rows: [{ label: "Subtotal", amount: receipt.subtotal }, { label: "Tax", amount: receipt.tax_total },
+                  ...(withheld > 0n ? [{ label: "Tax withheld", amount: receipt.withholding ?? "0" }] : [])],
                 idle: voided ? "void" : draft ? "draft" : null,
                 total: receipt.total,
               }}
@@ -125,8 +128,11 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={receipt.issue_date} /></dd></div>
             <div><dt className="text-muted">Slip</dt><dd className="num">{receipt.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Received into</dt><dd>{receipt.paid_from ? `${receipt.paid_from.code} ${receipt.paid_from.name}` : "—"}</dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{METHOD[receipt.payment_method] ?? receipt.payment_method}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(receipt.payment_method, receipt.payment_method_id, methods.data)}</dd></div>
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {receipt.currency} = {receipt.fx_rate} {books.baseCurrency}</dd></div>}
+            {withheld > 0n && (
+              <div><dt className="text-muted">Tax withheld by the customer</dt><dd className="num">{formatAmount(receipt.withholding ?? "0")}{receipt.withholding_certificate ? ` · certificate ${receipt.withholding_certificate}` : ""}</dd></div>
+            )}
           </dl>
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
@@ -148,8 +154,9 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
           </div>
           {/* The same rows as the form (components/DocumentTotals): the discount (113), tax by code. */}
           <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(receipt, rateNames, {
-            totalLabel: "Total received",
+            totalLabel: withheld > 0n ? "Total" : "Total received",
             inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
+            withheld: withheldRows("sales_receipt", withheld, parse(receipt.total)),
           })} />
           {receipt.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{receipt.notes}</p>}
         </Card>

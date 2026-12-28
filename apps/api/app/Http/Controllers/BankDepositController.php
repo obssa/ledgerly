@@ -65,12 +65,19 @@ final class BankDepositController extends Controller
                 'status' => $r->status, 'slip_number' => $r->slip_number, 'memo' => $r->memo, 'total' => (string) $r->total, 'currency' => $r->currency,
                 'account' => ['id' => $r->bank_account_id, 'code' => $r->account_code, 'name' => $r->account_name],
                 'entry_number' => $r->entry_number, 'lines' => (int) ($counts[$r->id] ?? 0)]),
-            'waiting' => ['count' => $waiting->count(), 'total' => $this->sum($waiting->pluck('amount')->all())],
+            // In the company's currency: each payment at what it was booked at in undeposited funds (170).
+            'waiting' => ['count' => $waiting->count(), 'total' => $this->sum($waiting->pluck('booked')->all())],
+            'base_currency' => $this->current->get()->base_currency,
             'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit')],
         ]);
     }
 
-    /** What the form offers: the accounts to deposit into, the payments waiting, the accounts, names and dimensions for other lines. */
+    /**
+     * What the form offers: the accounts to deposit into, each with its currency (170); the payments waiting, each with
+     * its currency and what it was booked at in the company's; the accounts, names, dimensions and tax rates for other
+     * lines (171: the company's VAT and turnover tax rates, the form keeping those in force on the deposit's date), and
+     * whether amounts are typed before tax or including it, as the company's documents are.
+     */
     public function options(Request $request): JsonResponse
     {
         $this->authorizeCompany('banking.view');
@@ -81,33 +88,43 @@ final class BankDepositController extends Controller
 
         $banks = Account::query()->where('is_active', true)->whereIn('subtype', BankAccountController::KINDS)
             ->where(fn ($w) => $w->whereNull('system_key')->orWhere('system_key', '<>', 'undeposited_funds'))
-            ->where(fn ($w) => $w->whereNull('currency')->orWhere('currency', $base))->orderBy('code')->get(['id', 'code', 'name', 'subtype', 'parent_id']);
+            ->orderBy('code')->get(['id', 'code', 'name', 'subtype', 'parent_id', 'currency']);
         $undeposited = Account::system('undeposited_funds');
+        // Each balance in its account's own currency: an account kept in another one sums its amounts in it (137).
         $balances = DB::table('journal_lines')->where('company_id', $company->getKey())->whereIn('account_id', [...$banks->pluck('id')->all(), $undeposited->getKey()])
-            ->groupBy('account_id')->select('account_id', DB::raw('sum(debit - credit)::numeric(20,2)::text as balance'))->pluck('balance', 'account_id');
+            ->groupBy('account_id')->select('account_id', DB::raw('sum(debit - credit)::numeric(20,2)::text as base'), DB::raw('sum(amount_txn)::numeric(20,2)::text as txn'))
+            ->get()->keyBy('account_id');
+        $balance = fn (Account $a) => (($a->currency ?? $base) === $base ? $balances[$a->getKey()]->base ?? null : $balances[$a->getKey()]->txn ?? null) ?? '0.00';
+        // Any currency: the form lists those the deposit's currency cannot take, greyed, with the reason.
         $accounts = Account::query()->where('is_active', true)
             ->where(fn ($w) => $w->whereNull('subtype')->orWhereNotIn('subtype', ManualJournal::KEPT_KINDS))
             ->where(fn ($w) => $w->whereNull('system_key')->orWhereNotIn('system_key', ['accounts_receivable', 'accounts_payable', 'inventory', 'grni', 'retained_earnings']))
-            ->where(fn ($w) => $w->whereNull('currency')->orWhere('currency', $base))
-            ->orderBy('code')->get(['id', 'code', 'name', 'type', 'subtype', 'system_key', 'parent_id']);
+            ->orderBy('code')->get(['id', 'code', 'name', 'type', 'subtype', 'system_key', 'parent_id', 'currency']);
         // A bank account's balance only for whoever may see balances (BalanceAccess, 160).
         $balancesShown = \App\Domain\Ledger\BalanceAccess::allows($this->current);
         $next = DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => 'bank_deposit'])->value('next_value');
+        // 171: the rates a line may take (LineTax::refusal says the same): VAT or turnover tax, never a reverse charge.
+        $taxRates = DB::table('tax_rates')->where('company_id', $company->getKey())->whereIn('kind', ['vat', 'tot'])->where('reverse_charge', false)
+            ->orderBy('code')->orderByDesc('effective_from')->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to']);
 
         return response()->json([
             'base_currency' => $base,
             'next_number' => $editing?->number ?? (int) ($next ?? 1),
             'bank_accounts' => $banks->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'kind' => $a->subtype,
-                'parent_id' => $a->parent_id, ...($balancesShown ? ['balance' => $balances[$a->getKey()] ?? '0.00'] : [])]),
-            ...($balancesShown ? ['undeposited_balance' => $balances[$undeposited->getKey()] ?? '0.00'] : []),
+                'parent_id' => $a->parent_id, 'currency' => $a->currency ?? $base, ...($balancesShown ? ['balance' => $balance($a)] : [])]),
+            ...($balancesShown ? ['undeposited_balance' => $balances[$undeposited->getKey()]->base ?? '0.00'] : []),
             'waiting' => $this->deposits->waiting($editing?->getKey())->values(),
             'accounts' => $accounts->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'type' => $a->type,
-                'subtype' => $a->subtype, 'system_key' => $a->system_key, 'parent_id' => $a->parent_id]),
+                'subtype' => $a->subtype, 'system_key' => $a->system_key, 'parent_id' => $a->parent_id, 'currency' => $a->currency ?? $base]),
             // The main accounts above those that a deposit may not use itself: headings in the account lists.
             'accounts_above' => Account::above($accounts),
             'names' => Contact::query()->where('is_active', true)->orderBy('name')->limit(5000)->get(['id', 'name', 'is_customer', 'is_vendor'])
                 ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'kind' => $c->is_customer ? 'customer' : ($c->is_vendor ? 'supplier' : 'other')]),
             'dimensions' => Dimension::query()->where('is_active', true)->orderBy('kind')->orderBy('name')->get(['id', 'kind', 'name']),
+            'tax_rates' => $taxRates->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'kind' => $r->kind, 'rate' => (string) $r->rate,
+                'effective_from' => (string) $r->effective_from, 'effective_to' => $r->effective_to === null ? null : (string) $r->effective_to])->values(),
+            // An edit keeps the deposit's own; a new one starts as the company's documents do (out of scope: before tax).
+            'amounts_are' => $editing?->amounts_are ?? (($company->settings['amounts_are'] ?? null) === 'inclusive' ? 'inclusive' : 'exclusive'),
             'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit')],
         ]);
     }
@@ -161,20 +178,29 @@ final class BankDepositController extends Controller
         return [
             'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'bank_account_id' => ['required', 'uuid'],
+            // 170: the rate of a deposit into an account in another currency; the company's rate for the date when left out.
+            'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             'memo' => ['nullable', 'string', 'max:4000'],
             'slip_number' => ['nullable', 'string', 'max:40'],
             'payments' => ['nullable', 'array', 'max:500'],
             'payments.*' => ['required', 'uuid', 'distinct'],
+            // 170: what the bank gave, in the company's currency, for a payment in another currency, by payment id.
+            'banked' => ['nullable', 'array', 'max:500'],
+            'banked.*' => ['nullable', 'decimal:0,2', 'gt:0'],
             'lines' => ['nullable', 'array', 'max:200'],
             'lines.*.account_id' => ['required', 'uuid'],
             'lines.*.amount' => ['required', 'decimal:0,2', 'not_in:0'],
             'lines.*.contact_id' => ['nullable', 'uuid'],
             'lines.*.description' => ['nullable', 'string', 'max:500'],
             'lines.*.method' => ['nullable', 'string', 'max:40'],
+            'lines.*.payment_method_id' => ['nullable', 'uuid'],   // 173: one of the company's methods
             'lines.*.reference' => ['nullable', 'string', 'max:60'],
             'lines.*.location_id' => ['nullable', 'uuid'],
             'lines.*.class_id' => ['nullable', 'uuid'],
             'lines.*.project_id' => ['nullable', 'uuid'],
+            // 171: a VAT or turnover tax rate on other money, and whether its amounts are before tax or include it.
+            'lines.*.tax_rate_id' => ['nullable', 'uuid'],
+            'amounts_are' => ['nullable', 'in:exclusive,inclusive'],
             'cash_back_account_id' => ['nullable', 'uuid'],
             'cash_back_amount' => ['nullable', 'decimal:0,2', 'min:0'],
             'cash_back_memo' => ['nullable', 'string', 'max:255'],
@@ -205,11 +231,35 @@ final class BankDepositController extends Controller
         $account = fn (?string $id) => $id === null ? null : ['id' => $id, 'code' => $accounts[$id]->code ?? null, 'name' => $accounts[$id]->name ?? null,
             'kind' => isset($accounts[$id]) && in_array($accounts[$id]->subtype, BankAccountController::KINDS, true) && $accounts[$id]->system_key !== 'undeposited_funds' ? $accounts[$id]->subtype : null];
         $contacts = DB::table('contacts')->whereIn('id', array_values(array_filter($d->lines->pluck('contact_id')->all())))->pluck('name', 'id');
-        $payments = DB::table('payments')->whereIn('id', array_values(array_filter($d->lines->pluck('payment_id')->all())))->get(['id', 'payment_date'])->keyBy('id');
+        $payments = DB::table('payments')->whereIn('id', array_values(array_filter($d->lines->pluck('payment_id')->all())))
+            ->get(['id', 'payment_date', 'currency', 'amount', 'fee'])->keyBy('id');
+        $base = $this->current->get()->base_currency;
+        // 170: a payment in another currency than the deposit's: what it was, in its own (less the fee).
+        $own = fn (?string $id) => $id === null || ! isset($payments[$id]) || $payments[$id]->currency === $d->currency ? null
+            : ['currency' => $payments[$id]->currency, 'amount' => \App\Domain\Ledger\Money::of((string) $payments[$id]->amount, $payments[$id]->currency)
+                ->minus(\App\Domain\Ledger\Money::of((string) $payments[$id]->fee, $payments[$id]->currency))->toDecimalString()];
         $dimensions = DB::table('dimensions')->whereIn('id', array_values(array_filter([...$d->lines->pluck('location_id')->all(), ...$d->lines->pluck('class_id')->all(), ...$d->lines->pluck('project_id')->all()])))
             ->pluck('name', 'id');
         $users = DB::table('users')->whereIn('id', array_values(array_filter([$d->created_by, $d->voided_by])))->pluck('name', 'id');
+        // 171: each line's tax code, and the tax by code (as a document's totals show it).
+        $rateIds = array_values(array_unique(array_filter($d->lines->pluck('tax_rate_id')->all())));
+        $rates = $rateIds === [] ? collect() : DB::table('tax_rates')->whereIn('id', $rateIds)->get(['id', 'code', 'name', 'rate'])->keyBy('id');
+        $money = fn ($v) => \App\Domain\Ledger\Money::of((string) $v, $d->currency);
+        $taxes = [];
+        foreach ($d->lines as $l) {
+            if ($l->tax_rate_id === null || ! isset($rates[$l->tax_rate_id])) {
+                continue;
+            }
+            $r = $rates[$l->tax_rate_id];
+            $was = $taxes[$r->id] ?? ['tax_rate_id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'rate' => (string) $r->rate, 'taxable' => $money(0), 'tax' => $money(0)];
+            $taxes[$r->id] = [...$was, 'taxable' => $was['taxable']->plus($money($l->amount)), 'tax' => $was['tax']->plus($money($l->tax_amount))];
+        }
+        $subtotal = $d->lines->reduce(fn ($s, $l) => $s->plus($money($l->amount)), $money(0));
         $entry = DB::table('journal_entries')->where(['company_id' => $d->company_id, 'id' => $d->journal_entry_id])->first(['id', 'number', 'status']);
+        // In another currency: what the account took in the company's (170).
+        $worth = $d->currency === $base ? null : (string) DB::table('journal_lines')
+            ->where(['company_id' => $d->company_id, 'journal_entry_id' => $d->journal_entry_id, 'account_id' => $d->bank_account_id])
+            ->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text as worth')->value('worth');
 
         // Every version under this number, oldest first: each edit says who made it, when and why.
         // A number is one deposit's: its versions share it, and no other deposit takes it (131).
@@ -222,16 +272,25 @@ final class BankDepositController extends Controller
 
         return [
             'id' => $d->getKey(), 'number' => $d->number, 'version' => $d->version, 'status' => $d->status, 'date' => (string) $d->deposit_date,
-            'currency' => $d->currency, 'bank_account' => $account($d->bank_account_id), 'memo' => $d->memo, 'slip_number' => $d->slip_number,
+            'currency' => $d->currency, 'fx_rate' => \App\Domain\Banking\Transfers::rate($d->fx_rate), 'base_currency' => $base,
+            'total_base' => $worth === null ? null : \App\Domain\Ledger\Money::of($worth, $base)->toDecimalString(),
+            'bank_account' => $account($d->bank_account_id), 'memo' => $d->memo, 'slip_number' => $d->slip_number,
             'cash_back' => (string) $d->cash_back_amount === '0.00' ? null
                 : ['account' => $account($d->cash_back_account_id), 'amount' => (string) $d->cash_back_amount, 'memo' => $d->cash_back_memo],
             'total' => (string) $d->total,
+            // 171: before tax, the tax by code, and with it the total (less any cash back).
+            'amounts_are' => $d->amounts_are, 'subtotal' => $subtotal->toDecimalString(),
+            'tax_total' => array_reduce($taxes, fn ($s, $t) => $s->plus($t['tax']), $money(0))->toDecimalString(),
+            'taxes' => array_values(array_map(fn ($t) => [...$t, 'taxable' => $t['taxable']->toDecimalString(), 'tax' => $t['tax']->toDecimalString()], $taxes)),
             'lines' => $d->lines->map(fn ($l) => [
                 'line_no' => $l->line_no, 'kind' => $l->kind, 'payment_id' => $l->payment_id,
                 'payment_date' => $l->payment_id ? (string) ($payments[$l->payment_id]->payment_date ?? '') : null,
+                'payment' => $own($l->payment_id),
                 'contact_id' => $l->contact_id, 'received_from' => $l->contact_id ? ($contacts[$l->contact_id] ?? null) : null,
                 'account' => $l->kind === 'other' ? $account($l->account_id) : null, 'description' => $l->description, 'method' => $l->method,
-                'reference' => $l->reference, 'amount' => (string) $l->amount,
+                'payment_method_id' => $l->payment_method_id, 'reference' => $l->reference, 'amount' => (string) $l->amount,
+                'tax_rate_id' => $l->tax_rate_id, 'tax_code' => $l->tax_rate_id ? ($rates[$l->tax_rate_id]->code ?? null) : null,
+                'tax_rate' => $l->tax_rate_id ? (isset($rates[$l->tax_rate_id]) ? (string) $rates[$l->tax_rate_id]->rate : null) : null, 'tax_amount' => (string) $l->tax_amount,
                 'location_id' => $l->location_id, 'class_id' => $l->class_id, 'project_id' => $l->project_id,
                 'location' => $l->location_id ? ($dimensions[$l->location_id] ?? null) : null, 'class' => $l->class_id ? ($dimensions[$l->class_id] ?? null) : null,
                 'project' => $l->project_id ? ($dimensions[$l->project_id] ?? null) : null,

@@ -50,7 +50,7 @@ final class OpenByCurrencyTest extends TestCase
         $this->posted('invoices', $this->document($customer, 'USD', '500'));
         $this->posted('invoices', $this->document($customer, 'USD', '700'));
         // A credit: 100.00 USD received into the birr bank (15,000.00 ETB), not applied.
-        $this->postJson('/api/v1/payments-received', ['contact_id' => $customer, 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
+        $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $customer, 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
             'method' => 'bank_transfer', 'reference' => 'TRF-USD-1', 'currency' => 'USD', 'amount' => '100', 'account_amount' => '15000'], $this->h)->assertCreated();
 
         // Quotes in USD: sent and still valid (300.00), accepted (250.00), sent but valid only until 20 Nov (400.00, past),
@@ -117,7 +117,7 @@ final class OpenByCurrencyTest extends TestCase
         $this->posted('bills', $this->document($supplier, 'ETB', '2000', ['reference' => 'HF-1'], $this->c['rent']));
         $this->posted('bills', $this->document($supplier, 'USD', '800', ['reference' => 'HF-2'], $this->c['rent']));
         $this->posted('bills', $this->document($supplier, 'USD', '200', ['reference' => 'HF-3'], $this->c['rent']));
-        $this->postJson('/api/v1/payments-made', ['contact_id' => $supplier, 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
+        $this->postJson('/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $supplier, 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
             'method' => 'bank_transfer', 'reference' => 'TT-USD-1', 'currency' => 'USD', 'amount' => '50', 'account_amount' => '7500'], $this->h)->assertCreated();
         // Purchase orders: one issued in USD (400.00), one draft in ETB.
         $issued = $this->created('purchase-orders', $this->document($supplier, 'USD', '400', ['reference' => 'HF-PO-1'], $this->c['rent']));

@@ -7,12 +7,14 @@ namespace App\Http\Controllers;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\CashForecast;
 use App\Domain\Banking\ChequeNumbers;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Purchases\PaymentFile;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Money;
 use App\Domain\Purchases\Actions\PayBills;
 use App\Domain\Purchases\WithholdingAdvice;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Sales\Actions\AllocatePayment;
 use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReversePayment;
@@ -147,11 +149,12 @@ final class PaymentMadeController extends Controller
     public function batch(Request $request, \App\Domain\Purchases\BatchPayments $batches): JsonResponse
     {
         $this->authorizeCompany('payments.pay');
+        // A cheque carries its own number from the cheque book: those are written one by one, so no method that works like one.
+        $kinds = array_values(array_diff(PaymentMethods::KINDS, ['cheque']));
         $data = $request->validate([
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . app(CurrentCompany::class)->today()],
-            // A cheque carries its own number from the cheque book: those are written one by one.
-            'method' => ['required', Rule::in(array_values(array_diff(PaymentReceivedController::METHODS, ['cheque'])))],
+            ...PaymentMethods::rules('method', $kinds),
             'reference' => ['nullable', 'string', 'max:100'],
             'currency' => ['required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
@@ -168,6 +171,7 @@ final class PaymentMadeController extends Controller
             'bills.*.bill_id.distinct' => 'Each bill appears once.',
             'withholding.*.certificate.required' => 'Give the number of the withholding receipt handed to the supplier.',
         ]);
+        $data = PaymentMethods::resolve($data, kinds: $kinds, refusedKind: 'A cheque carries its own number from the cheque book: pay these bills one by one under Pay bills.');
 
         return response()->json($batches->pay($data, $request->user()->getKey()), 201);
     }
@@ -179,7 +183,8 @@ final class PaymentMadeController extends Controller
         $data = $this->validated($request);
 
         ChequeNumbers::assertWritable($data);
-        $payment = $pay->handle($data, $request->user()->getKey());
+        // Money left unallocated becomes an advance to the supplier: kept only once confirmed (UnallocatedMoney).
+        $payment = $pay->handle($data, $request->user()->getKey(), $this->acknowledged($request, [UnallocatedMoney::KIND]));
 
         return response()->json([...$payment->toArray(), 'warnings' => $this->warnings($payment)], 201);
     }
@@ -196,25 +201,27 @@ final class PaymentMadeController extends Controller
         if ($paymentMade->direction !== 'out' || $paymentMade->kind !== 'payment') {
             throw new NotFoundHttpException();
         }
-        $data = $this->validated($request, editing: true);
+        $data = $this->validated($request, editing: true, keep: $paymentMade->payment_method_id);
 
         return $this->present($edit->handle($paymentMade, $data, $data['reason'], $request->user()->getKey(), $this->current->membership(),
-            $this->acknowledged($request)));
+            $this->acknowledged($request, [UnallocatedMoney::KIND])));
     }
 
     /**
-     * A payment made as sent, checked: for a new one, and for the edit of a posted one (with its reason).
+     * A payment made as sent, checked: for a new one, and for the edit of a posted one (with its reason). The method is
+     * the company's (PaymentMethods): one that works like a cheque needs its number as a cheque does; an edit keeps one
+     * since switched off ($keep).
      *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, bool $editing = false): array
+    private function validated(Request $request, bool $editing = false, ?string $keep = null): array
     {
-        return $request->validate([
+        return PaymentMethods::resolve($request->validate([
             // An edit keeps the payment's own supplier and currency, whatever is sent.
             'contact_id' => [$editing ? 'nullable' : 'required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . app(CurrentCompany::class)->today()],
-            'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules(),
             'reference' => ['nullable', 'string', 'max:100'],
             'currency' => [$editing ? 'nullable' : 'required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
@@ -238,7 +245,7 @@ final class PaymentMadeController extends Controller
             'items.*.item_id.distinct' => 'Each journal item appears once.',
             'items.prohibited' => 'Amounts owed by journal are applied on the payment\'s page, not in an edit.',
             'withholding_certificate.required_unless' => 'Give the number of the withholding receipt handed to the supplier.',
-        ]);
+        ]), keep: $keep);
     }
 
     /** Applies what the payment did not allocate (an advance) to the supplier's open bills. */

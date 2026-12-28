@@ -1,11 +1,12 @@
 ---
 title: Withholding tax
-summary: Withhold tax when you pay a supplier, give them a certificate, record tax your customers withheld from you, and file and pay the withholding return.
+summary: Withhold tax when you pay a supplier or record an expense, give them a certificate, record tax your customers withheld from you, and file, pay and clear withholding.
 ---
 
 Withholding tax is tax you keep back from a supplier's payment and pay to the tax authority for them. In Ethiopia
 the rate is 3% of the price before VAT, or 30% when the supplier has no TIN, once a payment is above the threshold.
-Evenbooks suggests the amount, keeps a register of every payment with tax withheld, and builds the monthly return.
+Evenbooks suggests the amount, keeps a register of every payment, expense and cash sale with tax withheld, and builds
+the monthly return.
 
 ## Before you start
 
@@ -81,6 +82,51 @@ withholding, the part of it before VAT that the tax is on, the rate, the tax wit
 worked out on the price before VAT, so 3% withheld shows as 3%. If the payment is later reversed, the certificate shows
 "Cancelled: the payment was reversed".
 
+## Withhold tax on an expense
+
+An expense is paid on the spot, so the tax you keep back from the supplier is entered on the expense itself.
+
+1. Record the expense under **Purchases › Expenses** as usual. See [Expenses](guide:purchases/expenses).
+2. Under the totals, in **Tax withheld from the supplier**, enter the tax you kept back. Its hint shows the rule and
+   the expense's goods and services before VAT, for example "WHT3: 3% of the price before VAT. This payment: goods
+   0.00, services 12,000.00; suggested 360.00.". Click **Use 360.00** to take the suggestion.
+3. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
+4. Click **Save and post**.
+
+The totals then show the **Total** (the expense, with VAT, as before), **Tax withheld from the supplier** and **Paid to
+the supplier**: what left the **Paid from** account. The suggestion is worked out as on a payment (see
+[How the suggestion is worked out](#how-the-suggestion-is-worked-out)); a line that is not a purchase, such as a loan
+repaid, is left out. On an expense in another currency, the amount is converted at the expense's rate before it is
+held against the thresholds, which are in birr: USD 111.00 of services at 134.523333 is ETB 14,932.09, above
+ETB 10,000.00, so USD 3.33 is suggested.
+
+Evenbooks refuses:
+
+- a tax withheld below zero, or as much as the total: "The tax withheld is less than the total: the rest is what the
+  supplier is paid.";
+- any tax withheld from an exempt supplier: "This supplier holds a withholding exemption certificate: no tax is
+  withheld.";
+- an expense dated in a month whose withholding return is filed: "The withholding tax return for … was filed on …:
+  date this after the period, or correct it in a later return."
+
+Editing a posted expense can change the tax withheld or take it away; voiding the expense reverses it with the rest.
+
+### What posts on an expense
+
+Bookkeeping for November from Abebe Accounting Services, ETB 12,000.00 plus VAT ETB 1,800.00, paid by bank transfer, with
+3% withheld (ETB 360.00):
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| The line's account, 6900 Professional fees | ETB 12,000.00 | |
+| VAT receivable | ETB 1,800.00 | |
+| Withholding tax payable | | ETB 360.00 |
+| Bank account | | ETB 13,440.00 |
+
+The expense is in the withholding register with its number, and in the month's return. To print its certificate, open
+the expense and click **Print it** next to **Tax withheld**, or **More › Withholding receipt**. It reads as a payment's
+does, with "Cancelled: the expense was voided" once it is voided.
+
 ## When a customer withholds from you
 
 When a customer pays you less because they withheld tax:
@@ -91,6 +137,92 @@ When a customer pays you less because they withheld tax:
 
 The invoice is settled by both together. Evenbooks debits Withholding tax receivable with the tax: it is a credit
 against your profit tax, not part of the withholding return. See [Payments received](guide:sales/payments-received).
+Under **Tax withheld by the customer**, the hint shows what is usual once you enter what the payment settles, for
+example "WHT3: 3% of the price before VAT. This payment: goods 25,000.00, services 0.00; suggested 750.00.". Enter what
+their certificate says, which may differ.
+
+## When a customer withholds on a cash sale
+
+1. Record the cash sale under **Sales › Cash sales**. See [Cash sales](guide:sales/cash-sales).
+2. Under the totals, in **Tax withheld by the customer**, enter the amount on their withholding certificate. The hint
+   shows the usual amount, with **Use** to take it.
+3. In **Their certificate number**, enter the certificate's number, and keep the certificate.
+4. Click **Save and post**.
+
+The sale itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show **Tax withheld
+by the customer** and **Received**, what went into the **Received into** account. The receipt printed for the customer
+shows "Tax withheld by you (certificate …)" and what they paid.
+
+Ten bags of coffee to Sheger Grand Hotel, ETB 25,000.00 plus VAT ETB 3,750.00, with 3% withheld (ETB 750.00), received by bank
+transfer:
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| Bank account | ETB 28,000.00 | |
+| Withholding tax receivable | ETB 750.00 | |
+| Sales | | ETB 25,000.00 |
+| VAT payable | | ETB 3,750.00 |
+
+A stock product's cost posts as on any cash sale.
+
+A credit note on such a sale credits its full value and leaves the tax withheld in Withholding tax receivable, because
+the customer's certificate still stands: refund the customer the whole amount credited. See
+[Issue a credit note](guide:sales/cash-sales#issue-a-credit-note).
+
+## Pay the authority on a bill or an expense
+
+Most companies pay the withholding by settling the return (see
+[File and settle the withholding return](#file-and-settle-the-withholding-return)). If you pay the tax authority
+through a bill or an expense instead, put the line on **Withholding tax payable**, above zero:
+
+- The line carries no tax and is left out of any withholding base.
+- On the **Withholding tax** tab, it is listed under **Paid to the tax authority on a bill or an expense**, and left out
+  of the period's withheld figure: it pays tax already withheld, as settling a return does.
+- Settling the return afterwards pays only what is left. Money paid to the authority after a period pays the oldest
+  tax owed first, so it counts against that period's return.
+
+For example, 60.00 was withheld from a supplier in November, and in December a bill from the tax authority has a line
+of 25.00 on Withholding tax payable. Settling the November return in December records 35.00: Withholding tax payable
+is debited 35.00 and the bank credited 35.00. Had the bill's line been the whole 60.00, nothing is left, and settling
+says so instead of paying twice: "Already paid: 60.00 was paid to the tax authority after this period (bill
+BILL-12-2026-0004), which covers this return."
+
+A line below zero on either withholding account is refused, because tax withheld is never a line: "A line on 2310
+Withholding tax payable is never below zero: tax withheld is not a line. Enter it in Tax withheld (under an expense's
+totals, or on Pay bills when a bill is paid)."
+
+## Tax paid in advance
+
+Withholding paid ahead of the profit tax, at customs for example, goes on a bill or an expense line on **Withholding
+tax receivable**, above zero. It is listed under **Tax paid in advance on a bill or an expense** and, like tax
+customers withheld, is a credit against your profit tax, not part of the withholding return.
+
+## Clear tax customers withheld
+
+Tax your customers withheld, and tax paid in advance, wait in Withholding tax receivable until you use them. Once your
+profit tax return takes them as a credit, clear them:
+
+1. Go to **Tax › Withholding** and choose the period.
+2. Under **Clear tax withheld by customers**, choose **Use against profit tax** or **Write off to an expense** (a
+   certificate never received, a credit the authority refused).
+3. Set the **Date**, the **Amount** (at most what the account holds on that day) and the account: **2600 Income tax
+   payable** to use it, or an expense such as **7100 Income tax expense** to write it off.
+4. Type a **Note** saying why, and click the button.
+
+One journal entry posts, and the register lists it under **Tax withheld by customers, cleared**. For example, with
+ETB 4,000.00 of tax customers withheld, the profit tax return for the year takes ETB 3,600.00 as a credit, and a
+customer never gave a certificate for the other ETB 400.00:
+
+| Clearing | Debit | Credit |
+| --- | --- | --- |
+| Use against profit tax | 2600 Income tax payable ETB 3,600.00 | Withholding tax receivable ETB 3,600.00 |
+| Write off to an expense | 7100 Income tax expense ETB 400.00 | Withholding tax receivable ETB 400.00 |
+
+Evenbooks refuses more than the account holds ("Tax withheld by customers holds … on …: clear at most that."), a date
+after today, and a date inside a month whose withholding return is filed. A clearing made by mistake is undone with
+**Undo** on its row: it is reversed on the day you give, with a reason, and the tax is back to claim. Only roles that
+file tax returns clear tax withheld or undo a clearing, and each one is in the audit log.
+
 
 ## Check the withholding return
 
@@ -101,8 +233,13 @@ against your profit tax, not part of the withholding return. See [Payments recei
    **Gross**, **Before VAT** and **Withheld**, with the totals. **Before VAT** is the price before VAT that the tax is
    on, in birr.
 
-When customers withheld tax from you in the period, a second table lists those payments, under "Tax customers withheld
-from payments to you (a credit against profit tax, not part of this return)".
+The register lists expenses with tax withheld too: under **Supplier**, each row says **Payment** or the expense's
+number, and opens it. When customers withheld tax from you in the period, a second table lists those payments and cash
+sales, under "Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this
+return)". Below them come the lines that paid the authority or paid tax in advance, the clearings, and **Balances**:
+what Withholding tax payable and Withholding tax receivable hold at the end of the period. Any other entry on either
+account (a manual journal, say) is listed under **Not explained by a current document**, with a **Payable** and a
+**Receivable** column.
 
 ![The withholding tab of the Tax centre with the register of payments to suppliers](shot:tax-withholding)
 
@@ -113,10 +250,14 @@ Filing and settling work as for VAT (see [Record the return as filed](guide:tax/
 1. File with the tax authority, then, on the **Withholding tax** tab for that month, fill in **Filed on** and
    **Authority's reference** and click **Record as filed**.
 2. On the return's page, in **Record the payment**, set **Paid on** and **Paid from**, and click **Record payment
-   of …**.
+   of …**. Above the button, the form shows what will be paid on the day chosen and, when some of it was already
+   paid to the authority after the period, those payments.
 
-Settling debits Withholding tax payable and credits the bank or cash account with the tax withheld. Filing locks the
-period for the withholding accounts: a later correction goes in a later return.
+Settling debits Withholding tax payable and credits the bank or cash account with what is still owed: the tax withheld
+in the period, less what was paid to the authority after it, on a bill, an expense or an earlier return's settlement
+(see [Pay the authority on a bill or an expense](#pay-the-authority-on-a-bill-or-an-expense)). Returns can be settled
+in any order: each pays its own. Filing locks the period for the withholding accounts: a later correction goes in a
+later return.
 
 > [!WARNING]
 > Recording a return as filed cannot be undone, and settling posts a journal entry. Check the register against the
