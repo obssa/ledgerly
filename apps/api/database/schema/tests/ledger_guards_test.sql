@@ -7236,6 +7236,263 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T216: a tax code on a deposit's other money (171). An other-money line names a VAT or turnover tax rate of its own
+-- company or of the country, in force on the deposit's date; never another company's, a withholding rate, a rate of
+-- another kind or a reverse charge. A payment line never names one, and no line has tax without a rate. The tax is the
+-- line's amount at the rate, of its sign: before tax, the amount times the rate; including tax, what the amount typed
+-- holds of it (ETB 0.96 at 15% is 0.83 and 0.13, where 0.83 before tax takes 0.12). A line is never changed, for the
+-- owner role too, and company B sees none of it. Company A as f1. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from, effective_to, reverse_charge) VALUES
+  ('00000000-0000-0000-0000-000000216a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a02', NULL, 'ET', 'T216CTY', 'Country VAT 15%', 'vat', 0.15, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a03', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216TOT', 'Turnover tax 2%', 'tot', 0.02, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a04', '00000000-0000-0000-0000-00000000000b', 'KE', 'T216B', 'B VAT 16%', 'vat', 0.16, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a05', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216WHT', 'Withholding 2%', 'withholding', 0.02, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a06', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216LOC', 'Local levy 5%', 'other', 0.05, '2020-01-01', NULL, false),
+  ('00000000-0000-0000-0000-000000216a07', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216RC', 'VAT 15% reverse charge', 'vat', 0.15, '2020-01-01', NULL, true),
+  ('00000000-0000-0000-0000-000000216a08', '00000000-0000-0000-0000-00000000000a', 'ET', 'T216OLD', 'VAT 10% until 2027', 'vat', 0.10, '2020-01-01', '2027-01-01', false);
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  own  constant uuid := '00000000-0000-0000-0000-000000216a01';   -- company A's VAT 15%
+  cty  constant uuid := '00000000-0000-0000-0000-000000216a02';   -- the country's VAT 15%
+  tot  constant uuid := '00000000-0000-0000-0000-000000216a03';   -- company A's turnover tax 2%
+  oth  constant uuid := '00000000-0000-0000-0000-000000216a04';   -- company B's VAT 16%
+  wht  constant uuid := '00000000-0000-0000-0000-000000216a05';
+  loc  constant uuid := '00000000-0000-0000-0000-000000216a06';   -- kind other
+  rc   constant uuid := '00000000-0000-0000-0000-000000216a07';
+  old  constant uuid := '00000000-0000-0000-0000-000000216a08';   -- ended 1 Jan 2027
+  bank constant uuid := '00000000-0000-0000-0000-000000216b01';   -- a birr bank account
+  uf   constant uuid := '00000000-0000-0000-0000-000000216b02';   -- undeposited funds
+  inc  constant uuid := '00000000-0000-0000-0000-000000216b03';   -- other income
+  vat  constant uuid := '00000000-0000-0000-0000-000000216b04';   -- VAT payable
+  p1   constant uuid := '00000000-0000-0000-0000-000000216c01';   -- ETB 500.00 waiting in undeposited funds
+  d1   constant uuid := '00000000-0000-0000-0000-000000216d01';   -- amounts before tax
+  d2   constant uuid := '00000000-0000-0000-0000-000000216d02';   -- amounts including tax
+  e1   constant uuid := '00000000-0000-0000-0000-000000216e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000216e02';
+  r    uuid;
+  n    int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (bank, a, 'T216-1', 'Birr account T216', 'asset', 'bank', NULL, NULL),
+    (uf, a, 'T216-2', 'Undeposited funds T216', 'asset', NULL, 'undeposited_funds', NULL),
+    (inc, a, 'T216-3', 'Other income T216', 'income', NULL, NULL, NULL),
+    (vat, a, 'T216-4', 'VAT payable T216', 'liability', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount)
+  VALUES (p1, a, 'in', c1, uf, '2027-08-01', 'cash', 'ETB', 1, 500, 0, NULL);
+  -- d1: ETB 1,000.00 at VAT 15%, 200.00 at the country's VAT, 100.00 at turnover tax 2%, and the payment: 1,982.00.
+  -- d2, including tax: ETB 1,150.00 and 0.96 at VAT 15%: 1,000.00 and 150.00, 0.83 and 0.13: 1,150.96.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92161, '2027-08-05', 'ETB', 1, 'deposit', d1),
+    (e2, a, 92162, '2027-08-05', 'ETB', 1, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e1, 1, bank, 1982, 0, 1982, NULL, false), (a, e1, 2, uf, 0, 500, -500, NULL, false),
+    (a, e1, 3, inc, 0, 1000, -1000, own, false), (a, e1, 4, vat, 0, 150, -150, own, true),
+    (a, e1, 5, inc, 0, 200, -200, cty, false), (a, e1, 6, vat, 0, 30, -30, cty, true),
+    (a, e1, 7, inc, 0, 100, -100, tot, false), (a, e1, 8, vat, 0, 2, -2, tot, true),
+    (a, e2, 1, bank, 1150.96, 0, 1150.96, NULL, false),
+    (a, e2, 2, inc, 0, 1000, -1000, own, false), (a, e2, 3, vat, 0, 150, -150, own, true),
+    (a, e2, 4, inc, 0, 0.83, -0.83, own, false), (a, e2, 5, vat, 0, 0.13, -0.13, own, true);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, amounts_are, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2161, '2027-08-05', bank, 'ETB', 'exclusive', 1982, e1, f1),
+    (d2, a, 2162, '2027-08-05', bank, 'ETB', 'inclusive', 1150.96, e2, f1);
+
+  -- a: another company's rate is refused.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, oth, 160);
+    RAISE EXCEPTION 'FAIL T216a: a deposit line named another company''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN
+    IF SQLERRM NOT LIKE '%not this company''s or its country''s%' THEN RAISE; END IF;
+  END;
+  -- b: a withholding rate, a rate of another kind and a reverse charge are refused.
+  FOREACH r IN ARRAY ARRAY[wht, loc, rc] LOOP
+    BEGIN
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, r, 0);
+      RAISE EXCEPTION 'FAIL T216b: a deposit line named a rate that is not VAT or turnover tax (%)', r;
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%takes a VAT or turnover tax rate%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  -- c: a rate no longer in force on the deposit's date is refused.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, old, 100);
+    RAISE EXCEPTION 'FAIL T216c: a deposit line named a rate that had ended';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%not in force on the deposit''s date (2027-08-05)%' THEN RAISE; END IF;
+  END;
+  -- d: a payment line never names a rate, and no line has tax without one.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount, tax_rate_id) VALUES (a, d1, 9, 'payment', p1, 500, own);
+    RAISE EXCEPTION 'FAIL T216d: a payment line named a tax rate';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%bank_deposit_lines_tax_on_other%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, 150);
+    RAISE EXCEPTION 'FAIL T216d: a line had tax without a rate';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%bank_deposit_lines_tax_has_rate%' THEN RAISE; END IF;
+  END;
+  -- e: before tax, the tax is the amount at the rate, of its sign: 149.00 on 1,000.00 is refused, as is 15.00 on money
+  -- taken out (-100.00), and 0.13 on 0.83 (0.83 at 15% is 0.12).
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 1000, own, 149);
+    RAISE EXCEPTION 'FAIL T216e: a line before tax took the wrong tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%is not its amount (1000.00) at T216VAT%before tax%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, -100, own, 15);
+    RAISE EXCEPTION 'FAIL T216e: money taken out took tax of the other sign';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d1, 9, 'other', inc, 0.83, own, 0.13);
+    RAISE EXCEPTION 'FAIL T216e: 0.83 before tax took 0.13 at 15%%';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- The company's rate, the country's and turnover tax are taken, each with its tax, beside the payment.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, payment_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d1, 1, 'other', inc, NULL, 1000, own, 150), (a, d1, 2, 'other', inc, NULL, 200, cty, 30),
+    (a, d1, 3, 'other', inc, NULL, 100, tot, 2), (a, d1, 4, 'payment', NULL, p1, 500, NULL, 0);
+  -- f: including tax, the amount is the amount typed over 1.15: 0.84 and 0.12 for 0.96 is refused; 0.83 and 0.13 is kept.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, d2, 9, 'other', inc, 0.84, own, 0.12);
+    RAISE EXCEPTION 'FAIL T216f: 0.96 including tax was split as 0.84 and 0.12';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%including tax%' THEN RAISE; END IF;
+  END;
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d2, 1, 'other', inc, 1000, own, 150), (a, d2, 2, 'other', inc, 0.83, own, 0.13);
+  -- Both deposits add up, their entries naming each rate.
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  -- g: a line's rate and tax are never changed.
+  BEGIN
+    UPDATE bank_deposit_lines SET tax_rate_id = cty WHERE deposit_id = d1 AND line_no = 1;
+    RAISE EXCEPTION 'FAIL T216g: a deposit line''s tax rate was changed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- h: company B sees none of it.
+  PERFORM set_config('app.company_id', b::text, true);
+  SELECT count(*) INTO n FROM bank_deposit_lines WHERE tax_rate_id IS NOT NULL OR deposit_id IN (d1, d2);
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T216h: company B saw company A''s deposit lines';
+  END IF;
+  PERFORM set_config('app.company_id', a::text, true);
+END $$;
+-- g: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposit_lines SET tax_amount = 0 WHERE deposit_id = '00000000-0000-0000-0000-000000216d01' AND line_no = 1;
+    RAISE EXCEPTION 'FAIL T216g: the owner role changed a deposit line''s tax';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T216 a deposit''s other money names a VAT or turnover tax rate of its company or country in force on its date, its tax at the rate before or including tax; never on a payment, never changed, never seen by company B';
+END $$;
+ROLLBACK;
+
+-- T217: a deposit with tax adds up (171). Its lines and their tax, less the cash back, are its total, which the bank
+-- takes; its entry names each rate for what the lines are at it before tax and for their tax, so the VAT return reads
+-- what the deposit says. A total without the tax, an entry with the tax on a line that names no rate, or with the tax
+-- line not marked as the tax, does not add up. Money taken out (a bank charge with VAT) counts against the rate. Whether
+-- a deposit's amounts are before or including tax never changes, for the owner role too. Company A as f1. Rolled back.
+BEGIN;
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  own  constant uuid := '00000000-0000-0000-0000-000000217a01';   -- company A's VAT 15%
+  bank constant uuid := '00000000-0000-0000-0000-000000217b01';   -- a birr bank account
+  inc  constant uuid := '00000000-0000-0000-0000-000000217b02';   -- other income
+  vat  constant uuid := '00000000-0000-0000-0000-000000217b03';   -- VAT payable
+  fee  constant uuid := '00000000-0000-0000-0000-000000217b04';   -- bank charges
+  cash constant uuid := '00000000-0000-0000-0000-000000217b05';   -- petty cash, for cash back
+  d1   constant uuid := '00000000-0000-0000-0000-000000217d01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000217e01';
+  dx   constant uuid := '00000000-0000-0000-0000-000000217d0f';   -- each deposit that does not add up
+  ex   constant uuid := '00000000-0000-0000-0000-000000217e0f';
+  k    int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from)
+  VALUES (own, a, 'ET', 'T217VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01');
+  INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES
+    (bank, a, 'T217-1', 'Birr account T217', 'asset', 'bank'),
+    (inc, a, 'T217-2', 'Other income T217', 'income', NULL),
+    (vat, a, 'T217-3', 'VAT payable T217', 'liability', NULL),
+    (fee, a, 'T217-4', 'Bank charges T217', 'expense', NULL),
+    (cash, a, 'T217-5', 'Petty cash T217', 'asset', 'cash');
+
+  -- a to c: ETB 1,000.00 at VAT 15%, ETB 1,150.00 banked, but the total, or the entry, does not say so.
+  FOR k IN 1..3 LOOP
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id)
+      VALUES (ex, a, 92179, '2027-08-06', 'ETB', 1, 'deposit', dx);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+        (a, ex, 1, bank, CASE WHEN k = 1 THEN 1000 ELSE 1150 END, 0, CASE WHEN k = 1 THEN 1000 ELSE 1150 END, NULL, false),
+        (a, ex, 2, inc, 0, 1000, -1000, own, false);
+      IF k = 2 THEN   -- the tax on a line that names no rate
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, ex, 3, vat, 0, 150, -150);
+      ELSIF k = 3 THEN   -- the tax line naming the rate but not marked as the tax
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES (a, ex, 3, vat, 0, 150, -150, own, false);
+      END IF;
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (dx, a, 2179, '2027-08-06', bank, 'ETB', CASE WHEN k = 1 THEN 1000 ELSE 1150 END, ex, f1);
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES (a, dx, 1, 'other', inc, 1000, own, 150);
+      SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T217%: a deposit added up that should not (case %)', chr(96 + k), k;
+    EXCEPTION WHEN check_violation THEN
+      IF k = 1 AND SQLERRM NOT LIKE '%and their tax (150.00)%are not its total (1000.00)%' THEN RAISE; END IF;
+      IF k > 1 AND SQLERRM NOT LIKE '%does not name each tax rate%' THEN RAISE; END IF;
+    END;
+    SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  END LOOP;
+
+  -- d: ETB 1,000.00 of takings and 150.00 VAT, a bank charge of 100.00 and 15.00 VAT taken out, ETB 50.00 kept back
+  -- in cash: 1,000.00 + 150.00 - 100.00 - 15.00 - 50.00 = 985.00 into the bank. VAT 15% on 900.00 is 135.00.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id)
+  VALUES (e1, a, 92171, '2027-08-06', 'ETB', 1, 'deposit', d1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e1, 1, bank, 985, 0, 985, NULL, false), (a, e1, 2, cash, 50, 0, 50, NULL, false),
+    (a, e1, 3, inc, 0, 1000, -1000, own, false), (a, e1, 4, vat, 0, 150, -150, own, true),
+    (a, e1, 5, fee, 100, 0, 100, own, false), (a, e1, 6, vat, 15, 0, 15, own, true);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, cash_back_account_id, cash_back_amount, total, journal_entry_id, created_by)
+  VALUES (d1, a, 2171, '2027-08-06', bank, 'ETB', cash, 50, 985, e1, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d1, 1, 'other', inc, 1000, own, 150), (a, d1, 2, 'other', fee, -100, own, -15);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  IF (SELECT amounts_are FROM bank_deposits WHERE id = d1) <> 'exclusive' THEN
+    RAISE EXCEPTION 'FAIL T217d: a deposit''s amounts were not before tax by default';
+  END IF;
+
+  -- e: whether its amounts are before or including tax never changes.
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'inclusive' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T217e: a posted deposit''s amounts became including tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%A posted deposit is not changed%' THEN RAISE; END IF;
+  END;
+END $$;
+-- e: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'inclusive' WHERE id = '00000000-0000-0000-0000-000000217d01';
+    RAISE EXCEPTION 'FAIL T217e: the owner role made a posted deposit''s amounts including tax';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T217 a deposit''s lines and their tax less the cash back are its total, its entry names each rate for its amounts before tax and its tax, and whether they include tax never changes';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

@@ -5176,7 +5176,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "make a deposit of cash and cheques",
    "i deposited the day's cash",
    "loan or supplier refund banked on the same slip",
-   "what entry does a deposit post"
+   "what entry does a deposit post",
+   "what is total banked on a deposit"
   ],
   "a-deposit-in-another-currency": [
    "can i deposit into a dollar account",
@@ -5191,6 +5192,22 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "an account is greyed out on my dollar deposit",
    "see the deposit total in birr as well as dollars",
    "bank converted my dollars to birr when i deposited"
+  ],
+  "tax-on-a-deposit-line": [
+   "vat on a bank deposit",
+   "takings with vat banked without an invoice",
+   "add a tax code to a deposit line",
+   "deposit amount includes vat",
+   "exclusive or inclusive of tax on a deposit",
+   "bank charge with vat on my deposit",
+   "turnover tax on cash banked",
+   "why can't i choose withholding on a deposit",
+   "why is there no tax code on the payments i ticked",
+   "does a deposit with vat show on the vat return",
+   "edit a deposit after the vat return is filed",
+   "void a deposit in a filed vat period",
+   "vat on a dollar deposit",
+   "where does the vat on a deposit go"
   ],
   "save-a-draft": [
    "save a deposit and finish later",
@@ -7348,7 +7365,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "green line says the period is already filed",
    "what is the by rate and documents part",
    "why does the worksheet open on last month",
-   "what are the cards on the tax centre"
+   "what are the cards on the tax centre",
+   "why is a bank deposit listed on my tax page"
   ],
   "choose-the-period": [
    "tax for last month",
@@ -7537,7 +7555,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "where is the vat report",
    "sales and purchases at each vat rate",
    "what does due to the authority mean",
-   "vat declaration figures for last month"
+   "vat declaration figures for last month",
+   "bank deposit on the vat return",
+   "what is bank deposit dep on the vat worksheet"
   ],
   "record-the-return-as-filed": [
    "i filed my vat return, now what",

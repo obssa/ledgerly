@@ -127,7 +127,10 @@ final class BankingPostingBuilder
      *   - A deposit in the company's currency: the bank takes what it was given. A payment in another currency comes off
      *     undeposited funds at its booked value; what the bank gave differs by an exchange gain or loss ($fxAccountId).
      *
-     * @param list<array{account_id: string, amount: Money, base?: ?Money, description?: ?string, contact_id?: ?string, dimensions?: array<string, string>}> $lines
+     * Other money with a tax code (171) comes as two lines, both naming the rate: the amount before tax, and right after
+     * it its tax (tax_line) on the tax account, so the VAT return counts them as it counts a journal's (159).
+     *
+     * @param list<array{account_id: string, amount: Money, base?: ?Money, description?: ?string, contact_id?: ?string, dimensions?: array<string, string>, tax_rate_id?: ?string, tax_line?: bool}> $lines
      */
     public function deposit(
         string $companyId,
@@ -180,9 +183,10 @@ final class BankingPostingBuilder
         foreach ($lines as $i => $l) {
             // A payment in another currency than this birr deposit leaves undeposited funds at its booked value: in birr.
             $txn = ! $foreign && isset($l['base']) ? $lineValues[$i] : $l['amount'];
-            $draft->add($l['amount']->isNegative()
+            $line = $l['amount']->isNegative()
                 ? JournalLineDraft::debit($l['account_id'], $lineValues[$i]->negated(), $txn->negated(), $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? [])
-                : JournalLineDraft::credit($l['account_id'], $lineValues[$i], $txn, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? []));
+                : JournalLineDraft::credit($l['account_id'], $lineValues[$i], $txn, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? []);
+            $draft->add(empty($l['tax_rate_id']) ? $line : $line->withTaxRate((string) $l['tax_rate_id'], (bool) ($l['tax_line'] ?? false)));
         }
         // A birr deposit of a payment in another currency: what the bank gave, against what the payment was booked at. Only
         // a deposit in the company's currency has one, so the line's amount in the entry's currency is its value.

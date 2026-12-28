@@ -150,6 +150,23 @@ final class BankingPostingBuilderTest extends TestCase
         $this->assertCount(3, $deposit('15190')->lines(), 'banked at its booked value: no difference');
     }
 
+    public function test_a_deposit_line_with_tax_and_its_tax_line_both_name_the_rate_valued_at_the_deposit_rate(): void
+    {
+        // 171: USD 100.00 to sales at VAT 15% and its USD 15.00 of tax, at 156.
+        $draft = (new BankingPostingBuilder())->deposit(
+            'co', new DateTimeImmutable('2026-11-10'), 'dep', 'usd-bank', [
+                ['account_id' => 'sales', 'amount' => Money::of('100', 'USD'), 'tax_rate_id' => 'vat15'],
+                ['account_id' => 'vat-payable', 'amount' => Money::of('15', 'USD'), 'tax_rate_id' => 'vat15', 'tax_line' => true],
+            ],
+            baseCurrency: 'ETB', rate: '156',
+        );
+
+        [$bank, $sale, $tax] = $draft->lines();
+        $this->assertSame(['17940.00', '115.00', null, false], [$bank->debit->toDecimalString(), $bank->amountTxn->toDecimalString(), $bank->taxRateId, $bank->taxLine]);
+        $this->assertSame(['15600.00', '-100.00', 'vat15', false], [$sale->credit->toDecimalString(), $sale->amountTxn->toDecimalString(), $sale->taxRateId, $sale->taxLine]);
+        $this->assertSame(['vat-payable', '2340.00', '-15.00', 'vat15', true], [$tax->accountId, $tax->credit->toDecimalString(), $tax->amountTxn->toDecimalString(), $tax->taxRateId, $tax->taxLine]);
+    }
+
     public function test_a_deposit_must_put_something_in_the_bank(): void
     {
         $this->expectException(InvalidArgumentException::class);

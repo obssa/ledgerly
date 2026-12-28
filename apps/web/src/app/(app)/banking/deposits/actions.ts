@@ -49,6 +49,8 @@ export async function saveDeposit(_: FormState | undefined, form: FormData): Pro
     // for each payment in another currency on a deposit in the company's.
     ...(text(form, "fx_rate") ? { fx_rate: text(form, "fx_rate") } : {}),
     ...(Object.keys(banked).length > 0 ? { banked } : {}),
+    // 171: whether the other money was typed before tax or including it (sent only when the form offers tax codes).
+    ...(text(form, "amounts_are") ? { amounts_are: text(form, "amounts_are") } : {}),
     ...(text(form, "memo") ? { memo: text(form, "memo") } : {}),
     ...(text(form, "slip_number") ? { slip_number: text(form, "slip_number") } : {}),
     ...(amount(text(form, "cash_back_amount")) ? { cash_back_amount: amount(text(form, "cash_back_amount")), cash_back_account_id: text(form, "cash_back_account_id") ?? null } : {}),

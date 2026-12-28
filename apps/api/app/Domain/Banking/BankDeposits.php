@@ -11,6 +11,7 @@ use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
+use App\Domain\Ledger\LineTax;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
@@ -44,6 +45,12 @@ use Illuminate\Validation\ValidationException;
  *     at the deposit's rate, on accounts in USD or the company's currency, as a journal in USD takes them.
  *   - Into an account in the company's currency: its payments, and any waiting in another currency for what the bank
  *     gave for it ("banked", its booked value unless typed); the difference is an exchange gain or loss (fx_gain_loss).
+ *
+ * Other money may carry a VAT or turnover tax code (171), as a journal's line may (159), with the deposit's amounts before
+ * tax or including it (amounts_are). The tax and the account it goes to are worked out by the code journals use (LineTax):
+ * the line is kept before tax with its tax beside it, and the entry has the line and its tax line, both naming the rate,
+ * so the VAT return counts the deposit. In another currency the tax is worked out in it and valued at the deposit's rate,
+ * as a journal in that currency values its tax. A payment line never has a tax code: its tax was on its invoice.
  * Closed books are reopened for an edit or a void by an admin only, and closed again; both
  * steps are audited. Every id from the request is loaded through a company-scoped model (CLAUDE.md rule 4).
  *
@@ -141,8 +148,9 @@ final class BankDeposits
      *
      * @param array{date: string, bank_account_id: string, fx_rate?: ?string, memo?: ?string, slip_number?: ?string, payments?: list<string>,
      *              banked?: array<string, ?string>, lines?: list<array<string, mixed>>, cash_back_account_id?: ?string, cash_back_amount?: ?string,
-     *              cash_back_memo?: ?string} $data  banked: what the bank gave, in the company's currency, for a payment in another currency
-     *              on a deposit in the company's, by payment id (its booked value when left out)
+     *              cash_back_memo?: ?string, amounts_are?: ?string} $data  banked: what the bank gave, in the company's currency, for a payment
+     *              in another currency on a deposit in the company's, by payment id (its booked value when left out); amounts_are:
+     *              exclusive (other money typed before tax, the default) or inclusive (typed with its tax)
      */
     public function save(array $data, string $userId, ?Membership $membership, ?BankDeposit $replaces = null, ?string $reason = null, array $acknowledge = []): BankDeposit
     {
@@ -160,8 +168,9 @@ final class BankDeposits
         $currency = $bank->currency ?? $base;
         $rate = $currency === $base ? '1' : $this->rates->forDocument($company, $currency, $data['date'], $data['fx_rate'] ?? null);
 
+        $inclusive = ($data['amounts_are'] ?? null) === 'inclusive';
         $lines = [...$this->paymentLines($data['payments'] ?? [], $data['banked'] ?? [], $replaces, $currency),
-            ...$this->otherLines($data['lines'] ?? [], $bank, $currency)];
+            ...$this->otherLines($data['lines'] ?? [], $bank, $currency, $data['date'], $inclusive)];
         if ($lines === []) {
             throw ValidationException::withMessages(['payments' => ['Select a payment to deposit, or add other money on a line.']]);
         }
@@ -171,7 +180,8 @@ final class BankDeposits
         if (! $cashBack->isZero()) {
             $cashBackAccount = $this->account($data['cash_back_account_id'] ?? null, 'cash_back_account_id', $bank, 'cash back', $currency);
         }
-        $total = array_reduce($lines, fn (Money $s, array $l) => $s->plus($l['amount']), Money::zero($currency));
+        // Each line and its tax (171).
+        $total = array_reduce($lines, fn (Money $s, array $l) => $s->plus($l['amount'])->plus($l['tax']), Money::zero($currency));
         $banked = $total->minus($cashBack);
         if ($banked->isZero() || $banked->isNegative()) {
             throw ValidationException::withMessages([$cashBack->isZero() ? 'lines' : 'cash_back_amount' => [
@@ -179,7 +189,8 @@ final class BankDeposits
         }
         // In another currency the account takes what the lines are worth in the company's, less the cash back at the rate.
         if ($currency !== $base) {
-            $worth = array_reduce($lines, fn (Money $s, array $l) => $s->plus($l['base'] ?? self::atRate($l['amount'], $rate, $base)), Money::zero($base))
+            $worth = array_reduce($lines, fn (Money $s, array $l) => $s->plus($l['base'] ?? self::atRate($l['amount'], $rate, $base))
+                ->plus(self::atRate($l['tax'], $rate, $base)), Money::zero($base))
                 ->minus(self::atRate($cashBack, $rate, $base));
             if ($worth->isZero() || $worth->isNegative()) {
                 throw ValidationException::withMessages(['fx_rate' => [
@@ -205,7 +216,7 @@ final class BankDeposits
             $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "edit deposit {$replaces->number}");
         }
 
-        $depositId = DB::transaction(function () use ($data, $userId, $company, $base, $currency, $rate, $fxAccount, $bank, $lines, $cashBack, $cashBackAccount, $banked, $replaces, $reason, $reopen, $closedUntil, $warnings, $membership, $acknowledge) {
+        $depositId = DB::transaction(function () use ($data, $userId, $company, $base, $currency, $rate, $fxAccount, $bank, $lines, $inclusive, $cashBack, $cashBackAccount, $banked, $replaces, $reason, $reopen, $closedUntil, $warnings, $membership, $acknowledge) {
             $before = null;
             if ($replaces !== null) {
                 $replaces = BankDeposit::query()->with('lines')->lockForUpdate()->findOrFail($replaces->getKey());
@@ -220,9 +231,7 @@ final class BankDeposits
             $number = $replaces?->number ?? $this->posting->nextNumber($company->getKey(), 'bank_deposit');
             $memo = $data['memo'] ?? null;
             $draft = $this->builder->deposit(
-                $company->getKey(), new DateTimeImmutable($data['date']), $depositId, $bank->getKey(),
-                array_map(fn (array $l) => ['account_id' => $l['account_id'], 'amount' => $l['amount'], 'base' => $l['base'] ?? null,
-                    'description' => $l['entry_description'], 'contact_id' => $l['contact_id'], 'dimensions' => $l['dimensions']], $lines),
+                $company->getKey(), new DateTimeImmutable($data['date']), $depositId, $bank->getKey(), self::entryLines($lines),
                 $cashBackAccount?->getKey(), $cashBack, 'Deposit ' . $number . ($memo ? ': ' . Str::limit(str_replace("\n", ' ', $memo), 200) : ''),
                 $data['cash_back_memo'] ?? null, $base, $rate, $fxAccount,
             );
@@ -248,7 +257,8 @@ final class BankDeposits
                 'id' => $depositId, 'company_id' => $company->getKey(), 'number' => $number,
                 'version' => $replaces === null ? 1 : $replaces->version + 1, 'replaces_id' => $replaces?->getKey(),
                 'edit_reason' => $replaces === null ? null : $reason,
-                'deposit_date' => $data['date'], 'bank_account_id' => $bank->getKey(), 'currency' => $currency, 'fx_rate' => $rate, 'memo' => $memo,
+                'deposit_date' => $data['date'], 'bank_account_id' => $bank->getKey(), 'currency' => $currency, 'fx_rate' => $rate,
+                'amounts_are' => $inclusive ? 'inclusive' : 'exclusive', 'memo' => $memo,
                 'slip_number' => $data['slip_number'] ?? null,
                 'cash_back_account_id' => $cashBackAccount?->getKey(), 'cash_back_amount' => $cashBack->toDecimalString(),
                 'cash_back_memo' => $cashBack->isZero() ? null : ($data['cash_back_memo'] ?? null),
@@ -260,6 +270,7 @@ final class BankDeposits
                     'kind' => $l['kind'], 'payment_id' => $l['payment_id'], 'contact_id' => $l['contact_id'],
                     'account_id' => $l['kind'] === 'other' ? $l['account_id'] : null, 'description' => $l['description'],
                     'method' => $l['method'], 'reference' => $l['reference'], 'amount' => $l['amount']->toDecimalString(),
+                    'tax_rate_id' => $l['tax_rate_id'], 'tax_amount' => $l['tax']->toDecimalString(),
                     'location_id' => $l['dimensions']['location_id'] ?? null, 'class_id' => $l['dimensions']['class_id'] ?? null,
                     'project_id' => $l['dimensions']['project_id'] ?? null,
                 ]);
@@ -326,16 +337,21 @@ final class BankDeposits
             ->get(['id', 'code', 'name'])->keyBy('id');
         $label = fn (?string $id) => $id === null ? null : trim(($accounts[$id]->code ?? '') . ' ' . ($accounts[$id]->name ?? ''));
         $contacts = $names('contacts', $d->lines->pluck('contact_id')->all());
+        $rateIds = array_values(array_unique(array_filter($d->lines->pluck('tax_rate_id')->all())));
+        $codes = $rateIds === [] ? collect() : DB::table('tax_rates')->whereIn('id', $rateIds)->pluck('code', 'id');
+        $taxed = $rateIds !== [];
 
         return [
             'number' => $d->number, 'version' => $d->version, 'date' => (string) $d->deposit_date, 'account' => $label($d->bank_account_id),
             'memo' => $d->memo, 'slip_number' => $d->slip_number, 'total' => (string) $d->total, 'currency' => $d->currency,
             ...($d->currency !== $this->current->get()->base_currency ? ['rate' => Transfers::rate($d->fx_rate)] : []),
             'cash_back' => (string) $d->cash_back_amount === '0.00' ? null : ['account' => $label($d->cash_back_account_id), 'amount' => (string) $d->cash_back_amount, 'memo' => $d->cash_back_memo],
+            ...($taxed ? ['amounts_are' => $d->amounts_are === 'inclusive' ? 'Inclusive of tax' : 'Exclusive of tax'] : []),
             'lines' => $d->lines->map(fn ($l) => [
                 'kind' => $l->kind, 'received_from' => $l->contact_id ? ($contacts[$l->contact_id] ?? null) : null,
                 'account' => $l->kind === 'payment' ? 'Undeposited funds' : $label($l->account_id), 'description' => $l->description,
                 'method' => $l->method, 'reference' => $l->reference, 'amount' => (string) $l->amount,
+                ...($l->tax_rate_id !== null ? ['tax_code' => $codes[$l->tax_rate_id] ?? null, 'tax' => (string) $l->tax_amount] : []),
             ])->all(),
         ];
     }
@@ -377,7 +393,7 @@ final class BankDeposits
                 continue;
             }
             $out[] = ['kind' => 'payment', 'payment_id' => $p->id, 'account_id' => $undeposited, 'contact_id' => $p->contact_id,
-                'amount' => $amount, 'base' => $booked, 'description' => null, 'method' => $p->method, 'reference' => $p->reference, 'dimensions' => [],
+                'amount' => $amount, 'tax' => Money::zero($currency), 'tax_rate_id' => null, 'base' => $booked, 'description' => null, 'method' => $p->method, 'reference' => $p->reference, 'dimensions' => [],
                 'entry_description' => 'Payment from ' . ($p->received_from ?? 'a customer') . ($p->reference ? " ({$p->reference})" : '')
                     . ($p->currency !== $currency ? ", {$p->currency} {$p->amount}" : '')];
         }
@@ -388,12 +404,21 @@ final class BankDeposits
         return $out;
     }
 
-    /** @return list<array<string, mixed>> the other money on the deposit, in its currency, each line's account, name and dimensions checked */
-    private function otherLines(array $lines, Account $bank, string $currency): array
+    /**
+     * The other money on the deposit, in its currency, each line's account, name, dimensions and tax code checked. A line
+     * with a tax code (171): its amount before tax, its tax, and the account the tax goes to, as LineTax works them out
+     * for a journal's line ($inclusive: the amount typed includes the tax).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function otherLines(array $lines, Account $bank, string $currency, string $date, bool $inclusive): array
     {
+        $company = $this->current->get();
         $lines = array_values($lines);
         $dimensions = ManualJournal::activeDimensions($lines);
         $contacts = Contact::query()->whereIn('id', array_values(array_filter(array_column($lines, 'contact_id'))))->where('is_active', true)->get(['id', 'name'])->keyBy('id');
+        $rates = LineTax::rates($company, $lines);
+        $accounts = [];
         $errors = [];
         $out = [];
         foreach ($lines as $i => $l) {
@@ -403,6 +428,7 @@ final class BankDeposits
                 $errors = [...$errors, ...$e->errors()];
                 continue;
             }
+            $accounts[$account->getKey()] = $account;
             $amount = Money::of((string) $l['amount'], $currency);
             if ($amount->isZero()) {
                 $errors["lines.{$i}.amount"] = ['Enter the amount, or remove the line.'];
@@ -411,13 +437,57 @@ final class BankDeposits
             if ($contactId !== null && ! isset($contacts[$contactId])) {
                 $errors["lines.{$i}.contact_id"] = ['Not an active customer, supplier or other name of this company.'];
             }
+            $rateId = is_string($l['tax_rate_id'] ?? null) && $l['tax_rate_id'] !== '' ? $l['tax_rate_id'] : null;
+            if ($rateId !== null && ($why = LineTax::refusal($rates[$rateId] ?? null, $account, $date, 'deposit', ['vat', 'tot'])) !== null) {
+                $errors["lines.{$i}.tax_rate_id"] = [$why];
+            }
             $description = isset($l['description']) && trim((string) $l['description']) !== '' ? trim((string) $l['description']) : null;
             $out[] = ['kind' => 'other', 'payment_id' => null, 'account_id' => $account->getKey(), 'contact_id' => $contactId, 'amount' => $amount,
+                'tax_rate_id' => $rateId, 'tax' => Money::zero($currency), 'tax_account_id' => null, 'tax_description' => null,
                 'description' => $description, 'method' => $l['method'] ?? null, 'reference' => $l['reference'] ?? null, 'dimensions' => $dimensions[$i] ?? [],
                 'entry_description' => $description ?? (isset($contacts[$contactId]) ? 'From ' . $contacts[$contactId]->name : 'Deposited')];
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
+        }
+
+        // The lines as a journal holds them (money in is a credit, money taken out a debit), given their tax lines by the
+        // code a journal's lines are; each tax line follows its own line. Read back: each line before tax, and its tax.
+        $journal = array_map(fn (array $l) => ['account_id' => $l['account_id'],
+            'debit' => $l['amount']->isNegative() ? $l['amount']->negated()->toDecimalString() : null,
+            'credit' => $l['amount']->isNegative() ? null : $l['amount']->toDecimalString(),
+            'description' => $l['entry_description'], 'contact_id' => $l['contact_id'], 'tax_rate_id' => $l['tax_rate_id']], $out);
+        [$withTax] = LineTax::withTaxLines($company, $date, $currency, $journal, $accounts, $rates, array_column($out, 'dimensions'), [], $inclusive);
+        $signed = fn (array $j): Money => $j['debit'] !== null ? Money::of((string) $j['debit'], $currency)->negated() : Money::of((string) $j['credit'], $currency);
+        $k = -1;
+        foreach ($withTax as $j) {
+            if (empty($j['tax_line'])) {
+                $out[++$k]['amount'] = $signed($j);
+                continue;
+            }
+            $out[$k] = [...$out[$k], 'tax' => $signed($j), 'tax_account_id' => $j['account_id'], 'tax_description' => $j['description']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The deposit's lines as its entry takes them: each line, and right after one with tax, its tax on the tax account,
+     * both naming the rate (171).
+     *
+     * @param list<array<string, mixed>> $lines
+     * @return list<array<string, mixed>>
+     */
+    private static function entryLines(array $lines): array
+    {
+        $out = [];
+        foreach ($lines as $l) {
+            $out[] = ['account_id' => $l['account_id'], 'amount' => $l['amount'], 'base' => $l['base'] ?? null, 'description' => $l['entry_description'],
+                'contact_id' => $l['contact_id'], 'dimensions' => $l['dimensions'], 'tax_rate_id' => $l['tax_rate_id']];
+            if (! $l['tax']->isZero()) {
+                $out[] = ['account_id' => $l['tax_account_id'], 'amount' => $l['tax'], 'description' => $l['tax_description'],
+                    'contact_id' => $l['contact_id'], 'dimensions' => $l['dimensions'], 'tax_rate_id' => $l['tax_rate_id'], 'tax_line' => true];
+            }
         }
 
         return $out;
