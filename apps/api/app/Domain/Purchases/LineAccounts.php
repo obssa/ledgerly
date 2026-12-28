@@ -21,9 +21,15 @@ use Illuminate\Database\Query\Builder;
  *
  * Refused, each with what to use instead: the accounts the documents themselves keep (receivables, payables, stock,
  * goods received not invoiced, retention, customer deposits), money accounts (a bank, cash or wallet line would count
- * the cost again as cash and leave a bank movement no payment explains), the tax accounts (the tax code on the line
- * posts them), undeposited funds, money between currencies, the year-end and opening balance equity, and accounts that
- * only reduce another asset.
+ * the cost again as cash and leave a bank movement no payment explains), the VAT and turnover tax accounts (the tax code
+ * on the line posts them), undeposited funds, money between currencies, the year-end and opening balance equity, and
+ * accounts that only reduce another asset.
+ *
+ * The two withholding accounts (172) are open to a bill's or an expense's line above zero: a line on withholding
+ * payable is tax withheld paid to the tax authority, one on withholding receivable is tax paid in advance (at customs,
+ * say). Both are settlements, outside the withholding base. A line below zero on either is refused: tax withheld from a
+ * supplier is entered in Tax withheld (under an expense's totals, or on Pay bills), never as a line. A supplier credit
+ * and a supplier's usual account keep refusing them.
  *
  * Orders, requisitions, staff expense claims and a product's own accounts stay costs only: what is ordered or claimed
  * is a cost, never a settlement.
@@ -59,9 +65,12 @@ final class LineAccounts
         'vat_payable' => 'put the tax code on the line, and the VAT goes there by itself',
         'vat_receivable' => 'put the tax code on the line, and the VAT goes there by itself',
         'tot_payable' => 'put the tax code on the line, and the turnover tax goes there by itself',
-        'withholding_payable' => 'withholding is taken when the bill is paid',
-        'withholding_receivable' => 'it is kept by withholding on customer payments',
+        'withholding_payable' => 'withholding is taken when the bill is paid, or in Tax withheld on an expense',
+        'withholding_receivable' => 'it is kept by withholding on customer payments and cash sales',
     ];
+
+    /** 172: the withholding accounts a bill's or an expense's line may use, above zero (see the class). */
+    public const WITHHOLDING_KEYS = ['withholding_payable', 'withholding_receivable'];
 
     /** Kinds the documents keep (an inventory line goes there by itself, from its product). */
     public const KEPT_KINDS = ['receivable' => 'it is kept by invoices and customer payments', 'payable' => 'the bill itself owes the supplier there',
@@ -117,6 +126,14 @@ final class LineAccounts
 
                     return;
                 }
+                // 172: a withholding line is a payment to the authority or tax paid in advance, so it is above zero.
+                if (preg_match('/^lines\.(\d+)\.account_id$/', $attribute, $m) === 1 && in_array($account->system_key, LineAccounts::WITHHOLDING_KEYS, true)
+                    && LineAccounts::belowZero($this->data['lines'][(int) $m[1]] ?? [])) {
+                    $fail("A line on {$account->code} {$account->name} is never below zero: tax withheld is not a line. Enter it in Tax withheld"
+                        . ($account->system_key === 'withholding_payable' ? ' (under an expense\'s totals, or on Pay bills when a bill is paid).' : ' on Receive payment or on a cash sale.'));
+
+                    return;
+                }
                 // A tax code only on a cost line: a loan repaid or drawings are not a purchase.
                 if (preg_match('/^lines\.(\d+)\.account_id$/', $attribute, $m) === 1 && LineAccounts::kind($account) !== LineAccounts::COST
                     && ! empty($this->data['lines'][(int) $m[1]]['tax_rate_id'] ?? null)) {
@@ -141,6 +158,9 @@ final class LineAccounts
         if ($inventory && in_array($use, [self::CREDIT, self::SUPPLIER], true)) {
             return null;   // goods returned go back to stock (059); a supplier of stock is billed there
         }
+        if ($use === self::BILL && in_array($account->system_key, self::WITHHOLDING_KEYS, true)) {
+            return null;   // 172: paying the authority, or tax paid in advance (a line above zero: rule())
+        }
         if ($use === self::COST) {
             $cost = $account->type === 'expense' || ($account->type === 'asset' && in_array($account->subtype, self::COST_ASSETS, true));
 
@@ -156,6 +176,18 @@ final class LineAccounts
         }
 
         return $why === null ? null : "{$name} can't be used here: {$why}.";
+    }
+
+    /** Whether a line, as sent, comes to less than zero (quantity times price). */
+    public static function belowZero(mixed $line): bool
+    {
+        $quantity = is_array($line) ? ($line['quantity'] ?? null) : null;
+        $price = is_array($line) ? ($line['unit_price'] ?? null) : null;
+        if (! is_numeric($quantity) || ! is_numeric($price)) {
+            return false;   // the line's own rules answer it
+        }
+
+        return bccomp(bcmul((string) $quantity, (string) $price, 6), '0', 6) < 0;
     }
 
     /** What a line on the account is to the books: a cost, a settlement or income (see the class). */

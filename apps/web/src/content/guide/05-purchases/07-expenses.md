@@ -42,8 +42,10 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
    **Amount** and the **Tax**. Under **Item details**, add the products bought: the **Product/service**, the **Qty**, the
    **Unit**, the **Rate** and the **Tax**. A stock product also needs **Goods arrive in** (the warehouse), and a product
    tracked by batch its **Batch** and expiry date.
-9. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
-10. Click **Save and post**. The expense is posted and its page opens. Or click **Save draft** to keep it without
+9. If you kept back withholding tax, enter it under the totals in **Tax withheld from the supplier**, with the
+   **Withholding receipt number**: see [Withhold tax on an expense](guide:tax/withholding#withhold-tax-on-an-expense).
+10. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
+11. Click **Save and post**. The expense is posted and its page opens. Or click **Save draft** to keep it without
     posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
 
 ![A new expense paid from cash](shot:purchases-expense-new)
@@ -58,6 +60,8 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | **Payment date** | When you paid. Today or earlier. |
 | **Category** | The account the line goes to, for example 6400 Vehicle and fuel. An expense, fixed asset or prepayment account, or a balance sheet account such as an accrual, a loan or drawings, as on a bill: see [Which accounts a line can use](guide:purchases/bills#which-accounts-a-line-can-use). |
 | **Tax** | The VAT on the line, if the receipt shows VAT. |
+| **Tax withheld from the supplier** | Withholding tax you kept back, under the totals. Its hint shows the rule and the suggested amount, with **Use** to take it. Less than the total; none from an exempt supplier. |
+| **Withholding receipt number** | Shown once you enter tax withheld: the number of the receipt you give the supplier. |
 | **Attachments** | PDF, PNG, JPEG or WebP, up to 10 MB each. |
 
 An expense has **Category details** and **Item details**, like a bill. A line can be below zero, as on a bill (a
@@ -101,7 +105,8 @@ A draft posts nothing. An expense posts when you click **Save and post**, or **P
 | Each line's account | Amount before VAT | |
 | Inventory, for a stock product's line | Amount before VAT | |
 | VAT receivable (input VAT) | VAT | |
-| The **Paid from** account | | Total paid |
+| Withholding tax payable, when tax was withheld | | Tax withheld |
+| The **Paid from** account | | Total paid, less any tax withheld |
 
 For example, diesel for the delivery van, ETB 4,200.00 from TotalEnergies Bole paid in cash, posts ETB 4,200.00 to
 6400 Vehicle and fuel and takes ETB 4,200.00 out of 1000 Cash on hand.
@@ -119,7 +124,9 @@ words and as debits and credits, without saving anything. See
 ## An expense's page
 
 Click an expense's number in the list. It shows who was **Paid to**, the **Date**, **Receipt**, **Paid from**, **Paid
-by**, the lines and the **Total paid**, with the journal entry it posted below. The status is **Paid** (or **Draft** or
+by**, the lines and the **Total paid**, with the journal entry it posted below. With tax withheld, it shows **Tax
+withheld** with the receipt number and **Print it** for the withholding certificate, and the totals end with **Paid to
+the supplier**. The status is **Paid** (or **Draft** or
 **Void**). The bar at the top has **Edit** (or, on a draft, **Post expense** and **Edit draft**) and a **More** menu
 with **Print**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
 **Activity** (who recorded, edited or voided it, with every earlier version), **Files** and **Tags**. To add a photo of

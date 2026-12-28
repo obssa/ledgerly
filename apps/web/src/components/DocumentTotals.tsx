@@ -31,6 +31,11 @@ export interface TotalsFigures {
   /** An invoice's deposit, taken off before the balance due. */
   deposit?: Scaled;
   balance?: { label: string; amount: Scaled } | null;
+  /**
+   * 172: an expense's or cash sale's tax withheld, taken off what was paid or received (lib/documentWithholding.ts).
+   * The total stays as it is; the rest is what moved through the money account.
+   */
+  withheld?: { label: string; amount: Scaled; rest: { label: string; amount: Scaled } } | null;
 }
 
 const row = "flex justify-between gap-3 py-1.5";
@@ -39,13 +44,15 @@ const small = "flex justify-between gap-3 py-1 text-[13px] text-muted";
 /**
  * The totals of an invoice, bill, expense, cash sale, quote or order. The form gives its discount and deposit fields as
  * `discountControl` and `depositControl`, and a word on the discount as `discountNote`. Rows after the balance (a quote's
- * deposits) come as `rows`; anything below the box (a refusal) as children.
+ * deposits) come as `rows`; anything below the box (a refusal) as children. The form gives its Tax withheld field as
+ * `withheldControl` (172).
  */
-export function DocumentTotals({ figures: f, discountControl, discountNote, depositControl, rows, children, className = "text-sm" }: {
+export function DocumentTotals({ figures: f, discountControl, discountNote, depositControl, withheldControl, rows, children, className = "text-sm" }: {
   figures: TotalsFigures;
   discountControl?: ReactNode;
   discountNote?: string;
   depositControl?: ReactNode;
+  withheldControl?: ReactNode;
   rows?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -87,6 +94,10 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
       {f.balance && f.inBase && f.inBase.balance !== undefined && f.inBase.balance !== null && (
         <div className={small}><dt>{f.balance.label} in {f.inBase.currency}</dt><dd className="num">{formatMoney(f.inBase.balance, f.inBase.currency)}</dd></div>
       )}
+      {withheldControl ?? (f.withheld && (
+        <div className={row}><dt>{f.withheld.label}</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>
+      ))}
+      {f.withheld && <div className={`${row} font-semibold`}><dt>{f.withheld.rest.label}</dt><dd className="num">{formatMoney(f.withheld.rest.amount, f.currency)}</dd></div>}
       {rows}
     </dl>
     {children}
@@ -120,7 +131,7 @@ export function savedTotals(doc: {
   currency: string; subtotal: string; tax_total: string; total: string; lines?: SavedLine[];
   discount_total?: string | null; discount_type?: string | null; discount_value?: string | null;
   prices_include_tax?: boolean; tax_mode?: string | null; deposit_amount?: string | null;
-}, rates?: { id: string; name: string }[] | null, more: Partial<Pick<TotalsFigures, "totalLabel" | "inBase" | "balance">> = {}): TotalsFigures {
+}, rates?: { id: string; name: string }[] | null, more: Partial<Pick<TotalsFigures, "totalLabel" | "inBase" | "balance" | "withheld">> = {}): TotalsFigures {
   const discount = parse(doc.discount_total ?? "0");
   const names = new Map((rates ?? []).map((r) => [r.id, r.name]));
   return {

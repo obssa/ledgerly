@@ -54,6 +54,9 @@ final class ExpenseController extends Controller
             // 150: what an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line,
             // closed books). These are not refusals: can.correct stays true, and the screen asks.
             'edit_warnings' => $posted ? $this->editWarnings($expense->journal_entry_id) : [],
+            // 172: what the tax withheld was worked out on (before VAT, goods and services), for the certificate.
+            'withholding_base' => bccomp((string) $expense->withholding, '0', 2) > 0
+                ? app(\App\Domain\Purchases\WithholdingBase::class)->ofDocuments($this->current->id(), [$expense->getKey()])[$expense->getKey()] ?? null : null,
             'can' => [
                 'void' => $expense->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // A draft is changed and posted by whoever may record expenses (posting it is what recording did).
@@ -63,6 +66,20 @@ final class ExpenseController extends Controller
                 'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
             ],
         ], $status);
+    }
+
+    /**
+     * 172: what the country's rules say about withholding on an expense paid to this supplier (the rate, the threshold,
+     * an exemption), for the suggestion on the form. Whoever records expenses may ask.
+     */
+    public function withholding(\App\Domain\Sales\Models\Contact $supplier, \App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('expenses.create');
+        if (! $supplier->is_vendor) {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
+
+        return response()->json($advice->for($this->current->get(), $supplier));
     }
 
     public function index(Request $request): JsonResponse
@@ -189,6 +206,10 @@ final class ExpenseController extends Controller
             // 110: the tax mode (Amounts are). Given, it decides; else prices_include_tax does (exclusive or inclusive).
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // 172: the tax withheld from the supplier (less than the total, none from an exempt supplier: DocumentWithholding)
+            // and the number of the withholding certificate given for it.
+            'withholding' => ['nullable', 'decimal:0,2', 'min:0'],
+            'withholding_certificate' => ['nullable', 'string', 'max:60'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.description' => ['required', 'string', 'max:500'],
             // As on a bill, a line may be below zero (a discount, a deposit returned); the total is above zero and a stock

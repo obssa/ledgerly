@@ -19,6 +19,13 @@ export const REFUSED_KEYS = [
   "retention_receivable", "currency_transit", "vat_payable", "vat_receivable", "tot_payable", "withholding_payable", "withholding_receivable",
 ] as const;
 
+/**
+ * 172: the withholding accounts a bill's or an expense's line may use, above zero: a line on withholding payable pays
+ * the tax withheld to the authority, one on withholding receivable is tax paid in advance (at customs, say). Both are
+ * settlements, outside the withholding base. A supplier credit and a supplier's usual account keep refusing them.
+ */
+export const WITHHOLDING_KEYS = ["withholding_payable", "withholding_receivable"] as const;
+
 /** Kinds that are never a line's account (inventory: a stock product's line goes there by itself). */
 const REFUSED_KINDS = ["receivable", "payable", "inventory", "contra_asset", "retained_earnings", "opening_balance", "bank", "cash", "mobile_money"];
 
@@ -35,6 +42,7 @@ export function mayUse(a: Kinded, use: PurchaseUse, base: string): boolean {
   const inventory = a.system_key === "inventory" || a.subtype === "inventory";
   if (inventory && (use === "credit" || use === "supplier")) return true;
   if (use === "cost") return a.type === "expense" || (a.type === "asset" && COST_ASSETS.includes(a.subtype ?? ""));
+  if (use === "bill" && (WITHHOLDING_KEYS as readonly string[]).includes(a.system_key ?? "")) return true;   // 172
   if ((REFUSED_KEYS as readonly string[]).includes(a.system_key ?? "")) return false;
   if (REFUSED_KINDS.includes(a.subtype ?? "")) return false;
   if (use === "supplier" && a.type === "income") return false;
@@ -48,6 +56,16 @@ export function lineKind(a: Kinded): LineKind {
   if (a.type === "asset") return SETTLEMENT_ASSETS.includes(a.subtype ?? "") ? "settlement" : "cost";
   if (a.type === "liability") return a.subtype === "accrual" ? "cost" : "settlement";
   return "settlement";
+}
+
+/**
+ * 172: why a line on a withholding account is refused as typed, in the API's words (LineAccounts): never below zero, as
+ * tax withheld is entered in Tax withheld, not as a line. Null for any other account, or a line above zero.
+ */
+export function withholdingLineProblem(a: Kinded & { code?: string; name?: string }, belowZero: boolean): string | null {
+  if (!belowZero || !(WITHHOLDING_KEYS as readonly string[]).includes(a.system_key ?? "")) return null;
+  const where = a.system_key === "withholding_payable" ? " (under an expense's totals, or on Pay bills when a bill is paid)." : " on Receive payment or on a cash sale.";
+  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: tax withheld is not a line. Enter it in Tax withheld${where}`;
 }
 
 /** Whether a line on the account may carry a tax code: only a cost line. */
