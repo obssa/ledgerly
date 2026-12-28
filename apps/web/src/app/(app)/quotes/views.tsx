@@ -19,7 +19,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { FormValue } from "@/components/entry/FormValue";
 import { suggestedNumber } from "@/lib/numbering";
 import type { Dimension, QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getQuote, getQuotes, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
+import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getPaymentMethods, getQuote, getQuotes, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -143,9 +143,10 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
   const noun = quote ? "quote" : "order";
   // 151: the delivery note names where its goods leave from, starting on the order's warehouse.
   // 151, 161: loaded only for the dialogs this member can open, together.
-  const [warehouses, moneyAccounts] = await Promise.all([
+  const [warehouses, moneyAccounts, paymentMethods] = await Promise.all([
     doc.can.deliver ? getWarehouses().then(warehouseChoices) : Promise.resolve([]),
     doc.can.take_deposit ? getMoneyAccounts(doc.currency) : Promise.resolve([]),
+    doc.can.take_deposit ? getPaymentMethods() : undefined,
   ]);
   const base = `${w.path}/${encodeURIComponent(doc.id)}`;
   const step = (name: string, label: string, busy: string) =>
@@ -241,7 +242,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
         </ActionDialog>
       )}
       {doc.can.take_deposit && (
-        <ActionDialog name="deposit" title="Take a deposit"><QuoteDeposit doc={doc} accounts={moneyAccounts} /></ActionDialog>
+        <ActionDialog name="deposit" title="Take a deposit"><QuoteDeposit doc={doc} accounts={moneyAccounts} paymentMethods={paymentMethods} /></ActionDialog>
       )}
       {doc.can.send && (
         <ActionDialog name="send" title="Mark as sent">

@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { EntryPage } from "@/components/entry/EntryPage";
 import { PageTitle, Pill } from "@/components/ui";
-import { getMoneyAccounts, getPaymentAccount, getRefund } from "@/lib/data";
+import { getMoneyAccounts, getPaymentAccount, getPaymentMethods, getRefund } from "@/lib/data";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { formatMoney } from "@/lib/format";
 import { editingOf, withCurrentAccount } from "@/lib/paymentEdit";
@@ -24,7 +24,7 @@ export default async function EditRefundPage({ params, searchParams }: PageProps
   const back = `/refunds/${encodeURIComponent(id)}`;
   if (refund.status !== "posted" || !refund.can.correct) redirect(back);
   const out = refund.direction === "out";
-  const [offered, current] = await Promise.all([getMoneyAccounts(refund.currency), getPaymentAccount(refund.account_id)]);
+  const [offered, current, paymentMethods] = await Promise.all([getMoneyAccounts(refund.currency), getPaymentAccount(refund.account_id), getPaymentMethods()]);
   // Always with the account the refund is in now, so saving never moves it to another one unless someone chose one.
   const base = offered[0]?.base ?? refund.currency;
   const accounts = withCurrentAccount(offered, current ? { ...current, currency: current.currency ?? base, base, subtype: "" } : null);
@@ -39,7 +39,7 @@ export default async function EditRefundPage({ params, searchParams }: PageProps
       />
       <div className="flex max-w-[560px] flex-col gap-4">
         <RefundPanel key={`${id}-${refund.lock_version ?? ""}`} side={out ? "customer" : "supplier"} contactId={refund.contact_id} currency={refund.currency}
-          left={refund.refundable ?? refund.amount} accounts={accounts} editing={{ ...editingOf(refund), acknowledged }} />
+          left={refund.refundable ?? refund.amount} accounts={accounts} editing={{ ...editingOf(refund), acknowledged }} paymentMethods={paymentMethods} />
       </div>
     </EntryPage>
   );

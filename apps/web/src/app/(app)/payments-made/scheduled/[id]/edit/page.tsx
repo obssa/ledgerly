@@ -29,8 +29,8 @@ export default async function EditScheduledPaymentPage({ params }: PageProps<"/p
       <PageTitle crumbs={[<Link key="plan" href={`/payments-made/scheduled/${encodeURIComponent(plan.id)}`} className="hover:underline">{plan.contact.name}</Link>, "Edit"]}
         title="Edit scheduled payment" />
       <ScheduleForm supplier={plan.contact} currency={plan.currency} today={plan.today} bills={bills}
-        accounts={choices.listed} refused={choices.refused}
-        initial={{ id: plan.id, pay_on: plan.pay_on, account_id: plan.account.id, method: plan.method, reference: plan.reference, note: plan.note,
+        accounts={choices.listed} refused={choices.refused} paymentMethods={options.paymentMethods}
+        initial={{ id: plan.id, pay_on: plan.pay_on, account_id: plan.account.id, method: plan.method, payment_method_id: plan.payment_method_id, reference: plan.reference, note: plan.note,
           bills: Object.fromEntries(plan.bills.map((b) => [b.id, b.amount])) }} />
     </>
   );

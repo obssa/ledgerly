@@ -97,6 +97,10 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/customer-statements/email' => 'invoices.create',
         'POST api/v1/payment-terms' => 'company.manage',
         'PUT api/v1/payment-terms/{paymentTerm}' => 'company.manage',
+        // 173: the company's payment methods; a method of its own is added by whoever records money paid or received.
+        'GET api/v1/payment-methods' => 'company.view',
+        'POST api/v1/payment-methods' => 'payment_methods.create',
+        'PUT api/v1/payment-methods/{paymentMethod}' => 'company.manage',
         'GET api/v1/opening-balances' => 'accounting.view',
         'PUT api/v1/opening-balances' => 'accounting.opening',
         'POST api/v1/opening-balances/invoices' => 'accounting.opening',

@@ -95,7 +95,7 @@ final class BankDeposits
                 ->whereColumn('l.payment_id', 'p.id')->where('d.status', 'posted')
                 ->when($except !== null, fn ($q) => $q->where('d.id', '<>', $except)))
             ->orderBy('p.payment_date')->orderBy('p.created_at')
-            ->select(['p.id', 'p.payment_date as date', 'p.contact_id', 'c.name as received_from', 'p.method', 'p.reference', 'p.currency', 'p.amount',
+            ->select(['p.id', 'p.payment_date as date', 'p.contact_id', 'c.name as received_from', 'p.method', 'p.payment_method_id', 'p.reference', 'p.currency', 'p.amount',
                 'p.fee', 'p.fx_rate'])
             // What the payment's own entry put in undeposited funds, in the company's currency (a fixed expression).
             ->selectSub(fn ($q) => $q->from('journal_lines as jl')->whereColumn('jl.company_id', 'p.company_id')
@@ -110,7 +110,7 @@ final class BankDeposits
                     : ($p->currency === $base ? $amount : self::atRate($amount, (string) $p->fx_rate, $base));
 
                 return (object) ['id' => $p->id, 'date' => (string) $p->date, 'contact_id' => $p->contact_id, 'received_from' => $p->received_from,
-                    'method' => $p->method, 'reference' => $p->reference, 'currency' => $p->currency,
+                    'method' => $p->method, 'payment_method_id' => $p->payment_method_id, 'reference' => $p->reference, 'currency' => $p->currency,
                     'amount' => $amount->toDecimalString(), 'booked' => $booked->toDecimalString()];
             });
     }
@@ -170,7 +170,7 @@ final class BankDeposits
 
         $inclusive = ($data['amounts_are'] ?? null) === 'inclusive';
         $lines = [...$this->paymentLines($data['payments'] ?? [], $data['banked'] ?? [], $replaces, $currency),
-            ...$this->otherLines($data['lines'] ?? [], $bank, $currency, $data['date'], $inclusive)];
+            ...$this->otherLines($data['lines'] ?? [], $bank, $currency, $data['date'], $inclusive, $replaces)];
         if ($lines === []) {
             throw ValidationException::withMessages(['payments' => ['Select a payment to deposit, or add other money on a line.']]);
         }
@@ -269,7 +269,7 @@ final class BankDeposits
                     'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'deposit_id' => $depositId, 'line_no' => $i + 1,
                     'kind' => $l['kind'], 'payment_id' => $l['payment_id'], 'contact_id' => $l['contact_id'],
                     'account_id' => $l['kind'] === 'other' ? $l['account_id'] : null, 'description' => $l['description'],
-                    'method' => $l['method'], 'reference' => $l['reference'], 'amount' => $l['amount']->toDecimalString(),
+                    'method' => $l['method'], 'payment_method_id' => $l['payment_method_id'], 'reference' => $l['reference'], 'amount' => $l['amount']->toDecimalString(),
                     'tax_rate_id' => $l['tax_rate_id'], 'tax_amount' => $l['tax']->toDecimalString(),
                     'location_id' => $l['dimensions']['location_id'] ?? null, 'class_id' => $l['dimensions']['class_id'] ?? null,
                     'project_id' => $l['dimensions']['project_id'] ?? null,
@@ -393,7 +393,7 @@ final class BankDeposits
                 continue;
             }
             $out[] = ['kind' => 'payment', 'payment_id' => $p->id, 'account_id' => $undeposited, 'contact_id' => $p->contact_id,
-                'amount' => $amount, 'tax' => Money::zero($currency), 'tax_rate_id' => null, 'base' => $booked, 'description' => null, 'method' => $p->method, 'reference' => $p->reference, 'dimensions' => [],
+                'amount' => $amount, 'tax' => Money::zero($currency), 'tax_rate_id' => null, 'base' => $booked, 'description' => null, 'method' => $p->method, 'payment_method_id' => $p->payment_method_id, 'reference' => $p->reference, 'dimensions' => [],
                 'entry_description' => 'Payment from ' . ($p->received_from ?? 'a customer') . ($p->reference ? " ({$p->reference})" : '')
                     . ($p->currency !== $currency ? ", {$p->currency} {$p->amount}" : '')];
         }
@@ -411,8 +411,10 @@ final class BankDeposits
      *
      * @return list<array<string, mixed>>
      */
-    private function otherLines(array $lines, Account $bank, string $currency, string $date, bool $inclusive): array
+    private function otherLines(array $lines, Account $bank, string $currency, string $date, bool $inclusive, ?BankDeposit $replaces = null): array
     {
+        // 173: a method the deposit being edited already has stays on it, switched off since or not.
+        $kept = $replaces === null ? [] : $replaces->lines()->whereNotNull('payment_method_id')->pluck('payment_method_id')->map(fn ($id) => (string) $id)->all();
         $company = $this->current->get();
         $lines = array_values($lines);
         $dimensions = ManualJournal::activeDimensions($lines);
@@ -441,10 +443,21 @@ final class BankDeposits
             if ($rateId !== null && ($why = LineTax::refusal($rates[$rateId] ?? null, $account, $date, 'deposit', ['vat', 'tot'])) !== null) {
                 $errors["lines.{$i}.tax_rate_id"] = [$why];
             }
+            // 173: one of the company's methods (its kind as the line's method), a kind alone (its built-in), or a word as before.
+            $method = ['method' => $l['method'] ?? null, 'payment_method_id' => $l['payment_method_id'] ?? null];
+            try {
+                $id = is_string($method['payment_method_id']) ? $method['payment_method_id'] : null;
+                $method = PaymentMethods::resolve($method, keep: in_array($id, $kept, true) ? $id : null);
+            } catch (ValidationException $e) {
+                foreach ($e->errors() as $key => $messages) {
+                    $errors["lines.{$i}.{$key}"] = $messages;
+                }
+            }
             $description = isset($l['description']) && trim((string) $l['description']) !== '' ? trim((string) $l['description']) : null;
             $out[] = ['kind' => 'other', 'payment_id' => null, 'account_id' => $account->getKey(), 'contact_id' => $contactId, 'amount' => $amount,
                 'tax_rate_id' => $rateId, 'tax' => Money::zero($currency), 'tax_account_id' => null, 'tax_description' => null,
-                'description' => $description, 'method' => $l['method'] ?? null, 'reference' => $l['reference'] ?? null, 'dimensions' => $dimensions[$i] ?? [],
+                'description' => $description, 'method' => $method['method'], 'payment_method_id' => $method['payment_method_id'] ?? null,
+                'reference' => $l['reference'] ?? null, 'dimensions' => $dimensions[$i] ?? [],
                 'entry_description' => $description ?? (isset($contacts[$contactId]) ? 'From ' . $contacts[$contactId]->name : 'Deposited')];
         }
         if ($errors !== []) {

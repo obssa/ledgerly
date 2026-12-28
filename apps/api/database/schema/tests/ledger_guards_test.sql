@@ -13044,6 +13044,348 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T221: payment methods of the company's own (173). Six built in, each named as its kind and one of each; any of the
+-- company's own, named once whatever its capitals, of one to forty letters with no spaces at the ends, working like one
+-- of the six kinds. What a method works like never changes, nor whether it is built in, nor a built-in's name, nor its
+-- company; any method is switched off and on, and one of the company's own renamed; none is ever deleted, by the
+-- application or the owner. Another company sees none of them and changes none. One transaction, rolled back. Company A
+-- as f1, company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  cash constant uuid := '00000000-0000-0000-0000-000000221a01';
+  tb   constant uuid := '00000000-0000-0000-0000-000000221a02';   -- Telebirr business, like mobile money
+BEGIN
+  -- a: a built-in method is named as its kind is, and there is one of each kind.
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like, built_in) VALUES (a, 'Cash box', 'cash', true);
+    RAISE EXCEPTION 'FAIL T221a: a built-in method was named otherwise than its kind';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO payment_methods (id, company_id, name, works_like, built_in) VALUES (cash, a, 'Cash', 'cash', true);
+  INSERT INTO payment_methods (company_id, name, works_like, built_in) VALUES
+    (a, 'Bank transfer', 'bank_transfer', true), (a, 'Cheque', 'cheque', true), (a, 'Card', 'card', true),
+    (a, 'Mobile money', 'mobile_money', true), (a, 'Other', 'other', true);
+  UPDATE payment_methods SET active = false WHERE id = cash;   -- a built-in is switched off like any other, and stays the one
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like, built_in) VALUES (a, 'Cash', 'cash', true);
+    RAISE EXCEPTION 'FAIL T221a: a second built-in cash method was kept';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+
+  -- b: one of the company's own: named once in any capitals, a whole name of at most forty letters, one of the six kinds.
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (tb, a, 'Telebirr business', 'mobile_money');
+  IF NOT (SELECT active AND NOT built_in FROM payment_methods WHERE id = tb) THEN
+    RAISE EXCEPTION 'FAIL T221b: a method of the company''s own did not start switched on and not built in';
+  END IF;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, 'TELEBIRR Business', 'cash');
+    RAISE EXCEPTION 'FAIL T221b: two methods had one name in other capitals';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, 'cash', 'cash');
+    RAISE EXCEPTION 'FAIL T221b: a method of the company''s own took a built-in''s name';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, ' CBE Birr', 'mobile_money');
+    RAISE EXCEPTION 'FAIL T221b: a name with a space at its start was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, '', 'mobile_money');
+    RAISE EXCEPTION 'FAIL T221b: a method without a name was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, repeat('M', 41), 'mobile_money');
+    RAISE EXCEPTION 'FAIL T221b: a name of 41 letters was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES (a, 'Crypto wallet', 'crypto');
+    RAISE EXCEPTION 'FAIL T221b: a method worked like none of the six kinds';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: what it works like, whether it is built in, a built-in's name and the company stay as they were.
+  BEGIN
+    UPDATE payment_methods SET works_like = 'cash' WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221c: what a method works like changed';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money for good%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE payment_methods SET built_in = true WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221c: a method of the company''s own became built in';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE payment_methods SET name = 'Cash box' WHERE id = cash;
+    RAISE EXCEPTION 'FAIL T221c: a built-in method was renamed';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%keeps its name (Cash)%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE payment_methods SET company_id = b WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221c: a method moved to another company';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+
+  -- d: one of the company's own is renamed and switched off, and on again; the application never deletes one.
+  UPDATE payment_methods SET name = 'Telebirr merchant', active = false WHERE id = tb;
+  UPDATE payment_methods SET active = true WHERE id = tb;
+  IF (SELECT name FROM payment_methods WHERE id = tb) <> 'Telebirr merchant' THEN
+    RAISE EXCEPTION 'FAIL T221d: a method of the company''s own was not renamed';
+  END IF;
+  BEGIN
+    DELETE FROM payment_methods WHERE id = tb;
+    RAISE EXCEPTION 'FAIL T221d: the application deleted a payment method';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF has_table_privilege('ledgerly_app', 'payment_methods', 'DELETE') OR has_table_privilege('ledgerly_app', 'payment_methods', 'TRUNCATE')
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'payment_methods'::regclass) THEN
+    RAISE EXCEPTION 'FAIL T221d: payment methods may be deleted by the application, or have no row-level security';
+  END IF;
+END $$;
+-- e: not by the owner either.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    DELETE FROM payment_methods WHERE id = '00000000-0000-0000-0000-000000221a02';
+    RAISE EXCEPTION 'FAIL T221e: the owner deleted a payment method';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE '%switched off, never deleted%' THEN RAISE; END IF;
+  END;
+END $$;
+SET ROLE ledgerly_web;
+-- f: another company sees none of them, adds none to company A and changes none.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM payment_methods WHERE company_id = '00000000-0000-0000-0000-00000000000a') THEN
+    RAISE EXCEPTION 'FAIL T221f: another company saw company A''s payment methods';
+  END IF;
+  UPDATE payment_methods SET active = false WHERE id = '00000000-0000-0000-0000-000000221a02';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T221f: another company switched off company A''s method';
+  END IF;
+  BEGIN
+    INSERT INTO payment_methods (company_id, name, works_like) VALUES ('00000000-0000-0000-0000-00000000000a', 'Planted', 'cash');
+    RAISE EXCEPTION 'FAIL T221f: another company added a method to company A';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Its own, of the same name, is its own.
+  INSERT INTO payment_methods (company_id, name, works_like) VALUES (app_company_id(), 'Telebirr merchant', 'mobile_money');
+  RAISE NOTICE 'PASS T221 payment methods: six built in by their kinds'' names, the company''s own named once, each working like one kind for good, switched off and never deleted, each company''s own';
+END $$;
+ROLLBACK;
+
+-- T222: which of the company's methods a row names (173): a payment, a document, a scheduled payment and a deposit's
+-- line name one of their own company's, working like the row's kind; none names another company's. A method of the
+-- company's own that works like a cheque is a cheque to every rule (029): written without its number, it is refused. An
+-- expense or a cash sale names one with its kind, an invoice none. A deposit's payment line takes its payment's method,
+-- whatever was sent; another line's method fits the line's kind. One transaction, rolled back. Company A as f1,
+-- customer c1, supplier c8; company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2   constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  uf   constant uuid := '00000000-0000-0000-0000-000000222a01';   -- undeposited funds
+  inc  constant uuid := '00000000-0000-0000-0000-000000222a02';   -- other income
+  tb   constant uuid := '00000000-0000-0000-0000-000000222a03';   -- Telebirr business, like mobile money
+  cq   constant uuid := '00000000-0000-0000-0000-000000222a04';   -- Dashen cheque, like a cheque
+  bm   constant uuid := '00000000-0000-0000-0000-000000222a05';   -- company B's M-Pesa
+  p1   constant uuid := '00000000-0000-0000-0000-000000222b01';
+  p2   constant uuid := '00000000-0000-0000-0000-000000222b02';
+  sp   constant uuid := '00000000-0000-0000-0000-000000222c01';
+  d1   constant uuid := '00000000-0000-0000-0000-000000222d01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000222e01';
+BEGIN
+  PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (bm, b, 'M-Pesa T222', 'mobile_money');
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (tb, a, 'Telebirr business T222', 'mobile_money'), (cq, a, 'Dashen cheque T222', 'cheque');
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+    (uf, a, 'T222-U', 'Undeposited funds T222', 'asset', NULL, 'undeposited_funds'), (inc, a, 'T222-I', 'Other income T222', 'income', NULL, NULL);
+
+  -- a: a payment names one of its company's methods that works like its kind.
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+    (p1, a, 'in', c1, uf, '2027-08-01', 'mobile_money', tb, 'ETB', 250);
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+      (a, 'in', c1, bank, '2027-08-01', 'cash', tb, 'ETB', 250);
+    RAISE EXCEPTION 'FAIL T222a: a payment in cash named a method that works like mobile money';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+      (a, 'in', c1, bank, '2027-08-01', 'mobile_money', bm, 'ETB', 250);
+    RAISE EXCEPTION 'FAIL T222a: a payment named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    UPDATE payments SET payment_method_id = bm WHERE id = p1;
+    RAISE EXCEPTION 'FAIL T222a: a payment took another company''s method';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+
+  -- b: a method of the company's own that works like a cheque is a cheque: written, it carries its number.
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+      (a, 'out', c8, bank, '2027-08-01', 'cheque', cq, 'ETB', 50);
+    RAISE EXCEPTION 'FAIL T222b: a cheque of the company''s own method was written without its number';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%payments_cheques_written_are_numbered%' THEN RAISE; END IF;
+  END;
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, cheque_number, currency, amount) VALUES
+    (p2, a, 'out', c8, bank, '2027-08-01', 'cheque', cq, '000222', 'ETB', 50);
+
+  -- c: an expense names one with its kind; an invoice names none.
+  INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, payment_method_id)
+    VALUES (a, 'expense', c8, '2027-08-01', 'ETB', 100, bank, 'mobile_money', tb);
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, payment_method_id)
+      VALUES (a, 'sales_receipt', c1, '2027-08-01', 'ETB', 100, bank, 'cash', tb);
+    RAISE EXCEPTION 'FAIL T222c: a cash sale in cash named a method that works like mobile money';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, payment_method_id)
+      VALUES (a, 'invoice', c1, '2027-08-01', 'ETB', 100, tb);
+    RAISE EXCEPTION 'FAIL T222c: an invoice named a payment method';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%not no method%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, payment_method_id)
+      VALUES (a, 'expense', c8, '2027-08-01', 'ETB', 100, bank, 'mobile_money', bm);
+    RAISE EXCEPTION 'FAIL T222c: an expense named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- d: a scheduled payment names one with its kind, and keeps it fitting as its kind changes.
+  INSERT INTO scheduled_payments (id, company_id, contact_id, account_id, pay_on, method, payment_method_id, currency, created_by)
+    VALUES (sp, a, c8, bank, '2027-12-31', 'mobile_money', tb, 'ETB', f1);
+  BEGIN
+    UPDATE scheduled_payments SET method = 'cash' WHERE id = sp;
+    RAISE EXCEPTION 'FAIL T222d: a scheduled payment''s kind left its method behind';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  UPDATE scheduled_payments SET method = 'cash', payment_method_id = NULL WHERE id = sp;   -- its kind's built-in, as before 173
+  BEGIN
+    UPDATE scheduled_payments SET method = 'mobile_money', payment_method_id = bm WHERE id = sp;
+    RAISE EXCEPTION 'FAIL T222d: a scheduled payment named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- e: a deposit's payment line takes its payment's method, whatever was sent; another line's method fits its kind.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e1, a, 92221, '2027-08-02', 'ETB', 'deposit', d1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, bank, 255, 0, 255), (a, e1, 2, uf, 0, 250, -250), (a, e1, 3, inc, 0, 5, -5);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2221, '2027-08-02', bank, 'ETB', 1, 255, e1, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount, method, payment_method_id) VALUES (a, d1, 1, 'payment', p1, 250, 'cash', NULL);
+  IF (SELECT method FROM bank_deposit_lines WHERE deposit_id = d1 AND line_no = 1) IS DISTINCT FROM 'mobile_money'
+     OR (SELECT payment_method_id FROM bank_deposit_lines WHERE deposit_id = d1 AND line_no = 1) IS DISTINCT FROM tb THEN
+    RAISE EXCEPTION 'FAIL T222e: a deposit''s payment line did not take its payment''s method';
+  END IF;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'cash', tb);
+    RAISE EXCEPTION 'FAIL T222e: other money in cash named a method that works like mobile money';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%works like mobile_money, not cash%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'mobile_money', bm);
+    RAISE EXCEPTION 'FAIL T222e: other money named another company''s method';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'mobile_money', tb);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  RAISE NOTICE 'PASS T222 a payment, a document, a scheduled payment and a deposit''s line name one of their company''s methods, working like their kind';
+END $$;
+ROLLBACK;
+
+-- T223: a payment's method once it is recorded (173 with 147). It changes only with the edit, as its kind does: the
+-- version before saved and the entry replaced; on its own it stays. A method switched off stays on the payments made with
+-- it (the application offers it on nothing new). Another company sees and changes none of it. One transaction, rolled
+-- back. Company A as f1, customer c1; company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  tb   constant uuid := '00000000-0000-0000-0000-000000223a01';   -- Telebirr business
+  cbe  constant uuid := '00000000-0000-0000-0000-000000223a02';   -- CBE Birr business, both like mobile money
+  p1   constant uuid := '00000000-0000-0000-0000-000000223b01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000223e01';   -- p1's entry, its mirror, its successor
+  m1   constant uuid := '00000000-0000-0000-0000-000000223e02';
+  s1   constant uuid := '00000000-0000-0000-0000-000000223e03';
+BEGIN
+  INSERT INTO payment_methods (id, company_id, name, works_like) VALUES (tb, a, 'Telebirr business T223', 'mobile_money'), (cbe, a, 'CBE Birr business T223', 'mobile_money');
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, payment_method_id, currency, amount) VALUES
+    (p1, a, 'in', c1, bank, '2027-07-05', 'mobile_money', tb, 'ETB', 600);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e1, a, 92231, '2027-07-05', 'ETB', 'payment', p1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, e1, 1, bank, 600, 0), (a, e1, 2, ar, 0, 600);
+  UPDATE payments SET journal_entry_id = e1 WHERE id = p1;
+
+  -- a: on its own, the method of a recorded payment stays.
+  BEGIN
+    UPDATE payments SET payment_method_id = cbe WHERE id = p1;
+    RAISE EXCEPTION 'FAIL T223a: the method of a recorded payment was rewritten';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE payments SET payment_method_id = NULL WHERE id = p1;
+    RAISE EXCEPTION 'FAIL T223a: a recorded payment lost its method';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: with the edit (the version before saved, the entry replaced as 142 does), it changes.
+  UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 92231, '2027-07-05', 'ETB', 'reversal', e1, 'replaced');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, m1, 1, bank, 0, 600), (a, m1, 2, ar, 600, 0);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, replaces_id) VALUES (s1, a, 92231, '2027-07-05', 'ETB', 'payment', p1, e1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, s1, 1, bank, 600, 0), (a, s1, 2, ar, 0, 600);
+  INSERT INTO payment_versions (company_id, payment_id, version, journal_entry_id, snapshot, reason, edited_by)
+    VALUES (a, p1, 1, e1, jsonb_build_object('method', 'mobile_money', 'method_name', 'Telebirr business T223'), 'It came by CBE Birr', f1);
+  UPDATE payments SET journal_entry_id = s1, payment_method_id = cbe WHERE id = p1;
+  IF (SELECT payment_method_id FROM payments WHERE id = p1) IS DISTINCT FROM cbe
+     OR (SELECT snapshot->>'method_name' FROM payment_versions WHERE payment_id = p1) <> 'Telebirr business T223' THEN
+    RAISE EXCEPTION 'FAIL T223b: the edit did not change the method, or the version lost the one it had';
+  END IF;
+
+  -- c: switched off, the method stays on the payment made with it.
+  UPDATE payment_methods SET active = false WHERE id = cbe;
+  IF (SELECT payment_method_id FROM payments WHERE id = p1) IS DISTINCT FROM cbe THEN
+    RAISE EXCEPTION 'FAIL T223c: a payment lost its method as the method was switched off';
+  END IF;
+END $$;
+-- d: another company sees none of it and changes none of it.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM payments WHERE id = '00000000-0000-0000-0000-000000223b01')
+     OR EXISTS (SELECT 1 FROM payment_methods WHERE id IN ('00000000-0000-0000-0000-000000223a01', '00000000-0000-0000-0000-000000223a02')) THEN
+    RAISE EXCEPTION 'FAIL T223d: another company saw a payment or its method';
+  END IF;
+  UPDATE payment_methods SET active = true WHERE id = '00000000-0000-0000-0000-000000223a02';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T223d: another company switched on company A''s method';
+  END IF;
+  RAISE NOTICE 'PASS T223 a recorded payment''s method changes only with the edit, stays when switched off, and is its company''s alone';
+END $$;
+ROLLBACK;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

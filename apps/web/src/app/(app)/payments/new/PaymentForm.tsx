@@ -20,7 +20,7 @@ import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
-import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
+import { ADD_NEW, AddBankAccount, PaymentMethodSelect, moneyLine, withBank } from "@/components/QuickAdd";
 import type { TransactionDraftDetail } from "@/lib/api";
 import { formDataOf } from "@/lib/formData";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
@@ -29,9 +29,6 @@ import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import { field, rows } from "@/lib/transactionDrafts";
 import { typedById, typedList, type TypedById } from "@/lib/allocations";
 
-const METHODS: Record<string, string> = {
-  bank_transfer: "Bank transfer", cash: "Cash", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", card: "Card", other: "Other",
-};
 
 /**
  * A payment from the chosen customer, allocated to their open invoices (oldest first with one click). What it settles
@@ -194,12 +191,9 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
             <label className="field-label" htmlFor="payment_date">Date</label>
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
           </div>
-          <div>
-            <label className="field-label" htmlFor="method">Payment method</label>
-            <select className="field" id="method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
-              {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
+          {/* 173: one of the company's payment methods ("Telebirr business"), sent with the kind it works like. */}
+          <PaymentMethodSelect id="method" methods={options.paymentMethods?.data ?? []} canAdd={Boolean(options.paymentMethods?.can.add) && !options.demo}
+            defaultId={kept("payment_method_id")} defaultKind={kept("method") ?? "bank_transfer"} invalid={bad("method") || bad("payment_method_id")} />
           <div>
             <label className="field-label" htmlFor="account_id">Received into</label>
             <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required

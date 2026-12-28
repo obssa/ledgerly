@@ -187,7 +187,7 @@ export const ADMIN: NavSection = {
   items: [
     { href: "/settings", label: "Company", keywords: "company settings profile name address tin logo contact export data" },
     { href: "/settings/accounting", label: "Accounting", keywords: "books currency calendar fiscal year conversion date time zone date format vat tax approval period lock close exchange rates" },
-    { href: "/settings/sales", label: "Sales", keywords: "invoice template pdf payment reminders late interest terms net 30" },
+    { href: "/settings/sales", label: "Sales", keywords: "invoice template pdf payment reminders late interest terms net 30 payment methods" },
     { href: "/settings/forms", label: "Forms", keywords: "customize form content custom fields numbering prefix track classes locations" },
     { href: "/settings/tracking", label: "Tracking", keywords: "locations branches classes departments projects dimensions" },
     { href: "/settings/billing", label: "Plan and billing", keywords: "subscription plan pay trial" },

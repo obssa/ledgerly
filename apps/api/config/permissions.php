@@ -16,6 +16,9 @@
 |                    (a refund received from a supplier needs payments.receive)
 | expenses.create    record an expense already paid (fuel, utilities, petty cash): bookkeeper, accountant, owner, admin
 | expenses.view      read expenses: also approvers and viewers
+| payment_methods.create  add a payment method of the company's own (173) from the form that records money: every role
+|                    that records a payment received, a payment made or an expense (accountant, bookkeeper, sales,
+|                    owner, admin); renaming one and switching it off is company.manage
 | expenses.claim     claim back what one paid for the company out of one's own pocket (083): every role that works, not viewers;
 |                    the claimant sees and submits their own claims, someone with bills.approve posts them
 | inventory.view     items, warehouses, stock on hand: every role that works with goods
@@ -72,9 +75,9 @@ return [
     'roles' => [
         'owner' => ['*'],
         'admin' => ['*'],
-        'accountant' => ['company.view', 'assistant.use', 'periods.close', 'payments.*', 'accounting.*', 'journals.*', 'transactions.edit', 'invoices.*', 'bills.*', 'expenses.*', 'inventory.*', 'banking.*', 'reports.*', 'tax.*', 'contacts.*', 'projects.*', 'assets.*', 'audit.view'],
-        'bookkeeper' => ['company.view', 'assistant.use', 'payments.view', 'payments.receive', 'accounting.view', 'invoices.view', 'invoices.create', 'transactions.edit', 'bills.view', 'bills.create', 'expenses.view', 'expenses.create', 'expenses.claim', 'bills.request', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'inventory.deliver', 'banking.*', 'contacts.*', 'reports.view', 'projects.view', 'projects.time', 'assets.view'],
-        'sales' => ['company.view', 'assistant.use', 'payments.view', 'invoices.view', 'invoices.create', 'contacts.view', 'contacts.create', 'payments.receive', 'inventory.view', 'inventory.deliver', 'projects.time', 'expenses.claim', 'bills.request'],
+        'accountant' => ['company.view', 'assistant.use', 'periods.close', 'payments.*', 'payment_methods.create', 'accounting.*', 'journals.*', 'transactions.edit', 'invoices.*', 'bills.*', 'expenses.*', 'inventory.*', 'banking.*', 'reports.*', 'tax.*', 'contacts.*', 'projects.*', 'assets.*', 'audit.view'],
+        'bookkeeper' => ['company.view', 'assistant.use', 'payments.view', 'payments.receive', 'payment_methods.create', 'accounting.view', 'invoices.view', 'invoices.create', 'transactions.edit', 'bills.view', 'bills.create', 'expenses.view', 'expenses.create', 'expenses.claim', 'bills.request', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'inventory.deliver', 'banking.*', 'contacts.*', 'reports.view', 'projects.view', 'projects.time', 'assets.view'],
+        'sales' => ['company.view', 'assistant.use', 'payments.view', 'invoices.view', 'invoices.create', 'contacts.view', 'contacts.create', 'payments.receive', 'payment_methods.create', 'inventory.view', 'inventory.deliver', 'projects.time', 'expenses.claim', 'bills.request'],
         'purchasing' => ['company.view', 'assistant.use', 'bills.view', 'bills.create', 'contacts.view', 'contacts.create', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'projects.time', 'expenses.claim', 'bills.request'],
         'approver' => ['company.view', 'assistant.use', 'payments.view', 'invoices.view', 'invoices.approve', 'bills.view', 'bills.approve', 'expenses.view', 'inventory.view', 'payments.approve', 'accounting.view', 'journals.approve', 'journals.review', 'projects.view', 'projects.time', 'assets.view', 'expenses.claim', 'bills.request'],
         'viewer' => ['company.view', 'assistant.use', 'payments.view', 'accounting.view', 'invoices.view', 'bills.view', 'expenses.view', 'inventory.view', 'banking.view', 'reports.view', 'tax.view', 'projects.view', 'assets.view'],
@@ -95,6 +98,7 @@ return [
         'payments.receive' => 'Payments: record money received',
         'payments.pay' => 'Payments: pay suppliers and refund customers',
         'payments.reverse' => 'Payments: reverse a payment',
+        'payment_methods.create' => 'Payments: add a payment method of the company\'s own',
         'contacts.view' => 'Contacts: see customers and suppliers',
         'contacts.create' => 'Contacts: add customers and suppliers',
         'contacts.edit' => 'Contacts: change or archive customers and suppliers',

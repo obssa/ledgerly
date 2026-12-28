@@ -1,4 +1,5 @@
 import { sourceHref } from "./journal";
+import { isKind } from "./paymentMethods";
 /**
  * A document's history in words: what each audit record was, and what it changed. Amounts stay the API's decimal
  * strings; nothing here does arithmetic on money.
@@ -257,6 +258,17 @@ function lineChanges(before: unknown, after: unknown): Change[] {
   ];
 }
 
+/**
+ * 173: a state that carries the payment method's name ("Telebirr business") shows it as its method, in place of the
+ * kind it works like, so moving from one mobile money method to another reads as the change it is.
+ */
+function named(state: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...state };
+  if ("method_name" in state) out.method = state.method_name;
+  if ("payment_method_name" in state) out.payment_method = state.payment_method_name;
+  return out;
+}
+
 /** The fields and lines one change touched, between two states of the document. */
 export function diffStates(before: Record<string, unknown> | null, after: Record<string, unknown> | null, subject?: string): Change[] {
   if (!before || !after) return [];
@@ -265,12 +277,13 @@ export function diffStates(before: Record<string, unknown> | null, after: Record
   // An expense's reference is the receipt's number, not a supplier's bill number.
   const payment = !journal && ("payment_date" in before || "payment_date" in after || "allocations" in before || "allocations" in after || subject === "payment");
   const fields = subject === "transfer" ? TRANSFER_FIELDS : journal ? JOURNAL_FIELDS : payment ? PAYMENT_FIELDS : subject === "expense" ? { ...FIELDS, reference: "Receipt number" } : FIELDS;
-  // "bank_transfer" reads "bank transfer", as on the expense's page.
-  const value = (key: string, v: unknown) => ((key === "payment_method" || key === "method") && typeof v === "string" ? v.replace(/_/g, " ") : show(v));
+  // "bank_transfer" reads "bank transfer", as on the expense's page; a company's own method reads as it is named.
+  const value = (key: string, v: unknown) => ((key === "payment_method" || key === "method") && isKind(v) ? v.replace(/_/g, " ") : show(v));
+  const a = named(before), b = named(after);
   for (const [key, label] of Object.entries(fields)) {
-    if (!(key in before) && !(key in after)) continue;
-    const from = value(key, before[key]);
-    const to = value(key, after[key]);
+    if (!(key in a) && !(key in b)) continue;
+    const from = value(key, a[key]);
+    const to = value(key, b[key]);
     if (from !== to) out.push({ kind: "field", label, from, to });
   }
   return [...out, ...lineChanges(before.lines ?? before.allocations, after.lines ?? after.allocations)];

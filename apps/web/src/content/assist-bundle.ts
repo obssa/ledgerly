@@ -1279,6 +1279,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why cant i choose a term on a new customer",
    "30 days from invoice date"
   ],
+  "payment-methods-of-your-own": [
+   "rename a payment method",
+   "switch off a payment method",
+   "stop offering telebirr as a payment method",
+   "list of our payment methods",
+   "delete a payment method",
+   "change what a payment method works like",
+   "where are payment methods in settings",
+   "who can rename payment methods",
+   "built in payment method name cannot be changed"
+  ],
   "what-is-recorded": [
    "are sales settings changes logged",
    "audit log of sales settings",
@@ -3186,6 +3197,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "invoice owes only less than what i typed",
    "the amount received fills in by itself"
   ],
+  "payment-methods-of-your-own": [
+   "add telebirr business as a payment method",
+   "add my own payment method when receiving a payment",
+   "customer paid by cbe birr, which method do i choose",
+   "the payment method i need is not in the list",
+   "name a payment method after our wallet",
+   "a method of our own that works like mobile money",
+   "show our wallet's name on the receipt",
+   "custom payment method",
+   "add new payment method from the payment form"
+  ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
    "customer has an unapplied payment, settle an invoice with it",
@@ -4116,6 +4138,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "allocated more than i paid the supplier",
    "record payment is off on pay bills",
    "bill owes only less than what i typed"
+  ],
+  "payment-methods-of-your-own": [
+   "add dashen cheque as a payment method",
+   "my own payment method for paying suppliers",
+   "a cheque method of our own asks for the cheque number",
+   "our own transfer method in the bank file",
+   "why is my cheque method missing in pay many bills",
+   "name the bank we pay suppliers through on each payment",
+   "add a payment method while paying bills"
   ],
   "use-a-credit": [
    "apply an advance to a bill",
@@ -5184,6 +5215,19 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "loan or supplier refund banked on the same slip",
    "what entry does a deposit post",
    "what is total banked on a deposit"
+  ],
+  "a-customer-or-supplier-with-something-open": [
+   "the customer on my deposit line has open invoices",
+   "deposit line says the customer has open invoices",
+   "receive against them on a bank deposit",
+   "record the customer's payment for an invoice from the deposit form",
+   "cash i am banking was a customer paying an invoice",
+   "the deposit line became a ticked payment",
+   "you owe the supplier open bills note on a deposit",
+   "supplier paid back their credit and i am banking it",
+   "record a refund against a supplier credit from the deposit",
+   "keep as other money on a deposit line",
+   "what does the note under a deposit line mean"
   ],
   "a-deposit-in-another-currency": [
    "can i deposit into a dollar account",

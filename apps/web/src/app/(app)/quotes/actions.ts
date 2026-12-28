@@ -117,8 +117,10 @@ export async function takeOrderDeposit(_: FormState | undefined, form: FormData)
   const money = (name: string) => (text(form, name) ?? "").replace(/[,\s]/g, "");
   try {
     const reference = text(form, "reference");
+    const methodId = text(form, "payment_method_id");
     await ledgerly.takeOrderDeposit(text(form, "id") ?? "", {
       account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "bank_transfer",
+      ...(methodId ? { payment_method_id: methodId } : {}),
       amount: money("amount"), ...(reference ? { reference } : {}), ...(money("account_amount") ? { account_amount: money("account_amount") } : {}),
     }, ctx);
   } catch (error) {

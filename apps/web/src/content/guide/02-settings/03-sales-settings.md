@@ -1,12 +1,12 @@
 ---
 title: Sales settings
-summary: How your invoices, quotes and sales orders look, their terms and conditions, how customers pay you, delivery notes for orders delivered in parts, automatic payment reminders, interest on late payment and payment terms.
+summary: How your invoices, quotes and sales orders look, their terms and conditions, how customers pay you, delivery notes for orders delivered in parts, automatic payment reminders, interest on late payment, payment terms and your payment methods.
 ---
 
 **Settings › Sales** decides what customers see on an invoice, quote or sales order and what happens when they pay late:
 the accent colour, the payment details printed on invoices, the terms and conditions for each kind of document, a footer line, whether sales orders are delivered in parts with delivery
 notes, automatic reminders and interest on late payment. It also holds the **Terms** list (Net 30, Due end of month),
-which sets the due dates of both invoices and bills.
+which sets the due dates of both invoices and bills, and your **Payment methods**, which every payment uses.
 
 ## Before you start
 
@@ -141,10 +141,44 @@ the day (12 March) is always due the next month.
 A term is never deleted. Turned off, it stays on the customers, suppliers and documents that already have it, but new
 ones cannot choose it.
 
+## Payment methods of your own
+
+The **Payment methods** card lists how money is paid and received in your company: the six built-in methods
+(**Bank transfer**, **Cash**, **Cheque**, **Mobile money**, **Card** and **Other**) and your own. A company in
+Ethiopia starts with **Telebirr** and **CBE Birr** as well, both working like mobile money. Every payment, expense,
+cash sale, refund and scheduled payment chooses one, and so can each line of other money on a deposit.
+
+Each method works like one of the six kinds, for good, and follows that kind's rules: a cheque needs its number, a bank
+transfer or mobile money payment goes in the bank payment file, cash gets the cash limit's warning. A built-in method
+keeps its name; your own can be renamed at any time.
+
+### Add a payment method
+
+1. In the **Payment methods** card, go to **Add a payment method** at the end of the list.
+2. Type the **Name**, for example "Telebirr business". Each name is used once.
+3. In **Works like**, choose the kind, for example **Mobile money (telebirr, M-PESA …)**.
+4. Click **Add method**.
+
+You can also add one while you record a payment: choose **+ Add new** in **Payment method**, as in
+[Payment methods of your own](guide:sales/payments-received#payment-methods-of-your-own). Adding a method is open to
+the Owner, Admin, Accountant, Bookkeeper and Sales roles.
+
+### Rename or switch off a method
+
+1. Change the method's **Name** in its box, for example from "Telebirr business" to "Telebirr merchant".
+2. To stop it being offered, untick **In use (switched off, it stays on the payments that have it)**.
+3. Click **Save**.
+
+A renamed method shows its new name everywhere, on the payments it was used for as well. A method is never deleted.
+Switched off, it is no longer offered on new payments, but the payments that have it keep it: editing one keeps its
+method, and a payment scheduled by it can still be confirmed. Tick **In use** again to offer it again. What a method
+works like never changes: to pay another way, add another method. Only an **owner** or **admin** can rename or switch
+off a method.
+
 ## What is recorded
 
 Changes to the sales settings are recorded in the [audit log](guide:settings/audit-log) with their values before and
-after.
+after, and so is each payment method added, renamed or switched off.
 
 ## Related
 

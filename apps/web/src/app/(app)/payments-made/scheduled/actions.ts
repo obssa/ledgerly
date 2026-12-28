@@ -32,6 +32,8 @@ const id = (form: FormData) => {
 function planBody(form: FormData) {
   return {
     account_id: text(form, "account_id") ?? "", pay_on: text(form, "pay_on") ?? "", method: text(form, "method") ?? "",
+    // 173: the company's payment method (none: the kind's built-in, or the one the plan has, of that kind).
+    payment_method_id: text(form, "payment_method_id") ?? null,
     reference: text(form, "reference") ?? null, note: text(form, "note") ?? null, bills: scheduleBills(form),
   };
 }

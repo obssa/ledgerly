@@ -49,6 +49,8 @@ trait CompanyFixtures
             ->assertCreated()->json('id');
         $ids['payment_term'] = $this->postJson('/api/v1/payment-terms', ['name' => 'Due on the 10th', 'kind' => 'day_of_month', 'day_of_month' => 10], $h)
             ->assertCreated()->json('id');   // 109
+        // 173: one of the company's own payment methods, as its country pack seeds it (Telebirr, like mobile money).
+        $ids['payment_method'] = $this->owner()->table('payment_methods')->where(['company_id' => $company, 'name' => 'Telebirr'])->value('id');
         $this->putJson('/api/v1/currencies', ['currency' => 'USD', 'enabled' => true], $h)->assertOk();
         $this->postJson('/api/v1/exchange-rates', ['currency' => 'USD', 'rate_date' => '2026-11-02', 'rate' => '134.523333'], $h)->assertCreated();
 
@@ -281,6 +283,7 @@ trait CompanyFixtures
             'bin' => $ids['bin'],
             'timeEntry' => $ids['time_entry'],
             'paymentTerm' => $ids['payment_term'],
+            'paymentMethod' => $ids['payment_method'],
             'milestone' => $ids['milestone'],
             'cheque' => $ids['post_dated_cheque'],
             'scheduledPayment' => $ids['scheduled_payment'],
