@@ -18,7 +18,7 @@ BEGIN
         SELECT 1 FROM tax_rates r JOIN companies c ON c.id = NEW.company_id
          WHERE r.id = NEW.tax_rate_id
            AND (r.company_id = c.id OR (r.company_id IS NULL AND r.country_code = c.country_code))) THEN
-        RAISE EXCEPTION 'A line names a tax rate that is neither its company''s own nor one of its company''s country'
+        RAISE EXCEPTION 'A line names a tax rate that is not this company''s or its country''s'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
     RETURN NEW;
