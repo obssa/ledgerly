@@ -5,7 +5,9 @@ import { useLayoutEffect, useRef, type KeyboardEvent, type TextareaHTMLAttribute
 /**
  * A line's description that can be read in full: a text box one line high, the height of the fields beside it, that
  * grows a line at a time as the words wrap (CSS field-sizing: content; where a browser lacks it, its height is set
- * here). On a form with a save bar (an entry page), Enter moves on to the next field instead of sending the form, so a
+ * here), up to about eight lines, then scrolls. It never grows sideways: its width is its column's, whatever is typed
+ * (contain: inline-size). Without that, one long word (a link, an account number) made the box as wide as the word
+ * and the line table thousands of pixels wide (28 Dec 2026). On a form with a save bar (an entry page), Enter moves on to the next field instead of sending the form, so a
  * half-typed invoice is never sent by it; in a pop-up, or a small form of its own (a reason, a note), Enter sends the
  * form with its button, as the one-line box it replaced did (28 Dec 2026). Shift+Enter starts a new line. It takes the same props as the <input> it replaces (name, value or defaultValue, onChange,
  * maxLength…), so server actions, kept drafts (FormDrafts) and live checks work as before.
@@ -72,7 +74,7 @@ export function LineText({ className = "", onKeyDown, onInput, value, ...props }
       {...props}
       onKeyDown={keyDown}
       onInput={(e) => { onInput?.(e); fit(e.currentTarget); }}
-      className={`field block max-h-48 resize-none [field-sizing:content] ${className}`}
+      className={`field block max-h-48 resize-none [contain:inline-size] [field-sizing:content] ${className}`}
     />
   );
 }

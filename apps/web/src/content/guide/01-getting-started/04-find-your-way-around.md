@@ -131,9 +131,10 @@ same way, up to about twenty lines, and then scrolls inside itself.
 Lists on a document's lines (account, product, tax) fill their column. A name too long for it is cut short; point at
 the list, or open it, to read it in full.
 
-- **Class, project and location** are on a row of their own under each line, labelled, so the line itself keeps room
-  for the description and the amounts. To give every line the same class or location, choose it in **Class for every
-  line…** or **Location for every line…**, beside **+ Add line**.
+- **Class, project and location** are columns of each line, after **Tax**, so a line is always one row. A long
+  description wraps and its box grows downward; it never pushes the line wider. When a window is too narrow for every
+  column, each line shows as a card of its labelled fields instead, as on a phone. To give every line the same class or
+  location, choose it in **Class for every line…** or **Location for every line…**, beside **+ Add line**.
 - **When the columns still do not fit** across the window, for example a bill with many columns on a laptop, or with
   the assistant open beside the form, each line is shown as a card: its fields side by side, as many as fit, each with
   its name above it, and the description across the card. It goes back to a table as soon as there is room again. On a

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
 import { getAttachments, getInvoice, getInvoiceOptions } from "@/lib/data";
 import { InvoiceForm } from "../../new/InvoiceForm";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { CreditNoteForm } from "../credit-note/CreditNoteForm";
 
@@ -60,6 +61,7 @@ export default async function EditInvoicePage({ params, searchParams }: PageProp
       <PageTitle
         crumbs={[<Link key="up" href={back} className="hover:underline">{invoice.number ?? "Draft"}</Link>, "Edit"]}
         title={draft ? <>Edit invoice <Pill>Draft</Pill></> : <>Edit invoice <span className="num">{invoice.number}</span> <Pill tone="brand">Posted</Pill></>}
+        actions={<CustomizeFormLink />}
       />
       <InvoiceForm options={options} draft={invoice} acknowledged={draft ? [] : acknowledged} attachments={files ? { files: files.data, canAdd: files.can.add } : null} />
     </>

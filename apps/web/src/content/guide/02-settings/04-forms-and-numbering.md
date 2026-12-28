@@ -39,7 +39,7 @@ If you report by branch or department, set how they are recorded on documents:
 
 - **Track classes** and **Track locations**: **Off**, **On each line (usual)** or **One for the whole transaction**.
   - **On each line**: every line of an invoice, bill, expense, quote or order has its own **Class** and **Location**,
-    on a row under the line, so one sale for two departments is split correctly. **Class for every line…** and
+    in columns of the line, so one sale for two departments is split correctly. **Class for every line…** and
     **Location for every line…**, beside **+ Add line**, put one choice on every line at once. New lines start on the
     last choice made there.
   - **One for the whole transaction**: one choice at the top of the form, used for all its lines.
