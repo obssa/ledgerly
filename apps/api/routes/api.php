@@ -333,6 +333,8 @@ Route::prefix('v1')->group(function () {
             Route::post('revaluations', [RevaluationController::class, 'store']);
             // 137: the value left in the company's currency at a nil foreign balance, to exchange gain or loss (accounting.revalue).
             Route::post('accounts/{account}/clear-remainder', [RevaluationController::class, 'clearRemainder']);
+            // 169: a credit applied across two rates before its exchange difference was booked with it (accounting.revalue).
+            Route::post('credit-applications/{application}/exchange-difference', [RevaluationController::class, 'creditDifference'])->whereUuid('application');
             Route::get('journal-requests/{journalRequest}', [JournalRequestController::class, 'show'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/approve', [JournalRequestController::class, 'approve'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/reject', [JournalRequestController::class, 'reject'])->whereUuid('journalRequest');
@@ -395,6 +397,9 @@ Route::prefix('v1')->group(function () {
             Route::post('tax-returns', [TaxReturnController::class, 'store']);
             Route::get('tax-returns/{taxReturn}', [TaxReturnController::class, 'show'])->whereUuid('taxReturn');
             Route::post('tax-returns/{taxReturn}/settle', [TaxReturnController::class, 'settle'])->whereUuid('taxReturn');
+            Route::get('tax-returns/{taxReturn}/settle-preview', [TaxReturnController::class, 'settlePreview'])->whereUuid('taxReturn');   // 172: what settling would pay
+            Route::post('tax/withholding/clear', [TaxReturnController::class, 'clear']);   // 172: tax customers withheld, cleared
+            Route::post('tax/withholding/cleared/{entry}/reverse', [TaxReturnController::class, 'undoClear'])->whereUuid('entry');
             Route::post('tax-rates', [TaxRateController::class, 'store']);
 
             Route::get('customers', [CustomerController::class, 'index']);
@@ -538,6 +543,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
+            Route::get('expenses/withholding/{supplier}', [ExpenseController::class, 'withholding'])->whereUuid('supplier');   // 172
             Route::get('expenses/{expense}', [ExpenseController::class, 'show']);
             Route::put('expenses/{expense}', [ExpenseController::class, 'update']);   // a draft changed (E1)
             Route::post('expenses/{expense}/post', [ExpenseController::class, 'post']);   // a draft posted (E1)
@@ -588,6 +594,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('payments-received', [PaymentReceivedController::class, 'index']);
             Route::post('payments-received', [PaymentReceivedController::class, 'store']);
+            Route::get('payments-received/withholding', [PaymentReceivedController::class, 'withholding']);   // 172: before {payment}
             Route::get('payments-received/{payment}', [PaymentReceivedController::class, 'show']);
             Route::put('payments-received/{payment}', [PaymentReceivedController::class, 'update']);   // 147
             Route::get('payments-received/{payment}/history', [PaymentReceivedController::class, 'history']);

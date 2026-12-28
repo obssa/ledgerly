@@ -172,6 +172,9 @@ final class EditPostedInvoice
             $this->calculator->assertCreditable($original, $calc['totals']['total'], $invoice);
         }
         $calc['lock_version'] = $data['lock_version'] ?? null;
+        // 172: an expense's or a cash sale's tax withheld goes with the edit (kept when not sent), checked against the new total.
+        $calc['withholding'] = \App\Domain\Tax\DocumentWithholding::fields((string) $invoice->type, $data, $invoice, (string) $calc['totals']['total'],
+            (string) ($calc['header']['contact_id'] ?? $invoice->contact_id));
 
         // Closed period: admin only, and only once it is confirmed.
         $closedUntil = $company->books_closed_until?->format('Y-m-d');
@@ -245,6 +248,7 @@ final class EditPostedInvoice
             // 3. Apply the corrected lines and put the corrected entry in the place of the original.
             SaveInvoiceDraft::writeLines($invoice, $calc['lines']);
             $invoice->fill($calc['header']);
+            $invoice->forceFill($calc['withholding']);   // before the entry is built: it posts what was withheld
             if ($invoice->type === 'bill') {
                 app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $invoice->contact_id, $invoice->reference, $invoice->getKey(), $invoice->claimed_by === null);
             }
@@ -355,7 +359,8 @@ final class EditPostedInvoice
     /** The fields compared before and after an edit, lines included. */
     private function summary(array $doc): array
     {
-        $fields = ['contact_id', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'fx_rate', 'notes', 'salesperson_id', 'subtotal', 'tax_total', 'total', 'amount_due'];
+        $fields = ['contact_id', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'fx_rate', 'notes', 'salesperson_id', 'subtotal', 'tax_total', 'total', 'amount_due',
+            'withholding', 'withholding_certificate'];
         $out = array_intersect_key($doc, array_flip($fields));
         $out['lines'] = array_map(
             fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'description', 'quantity', 'unit_price', 'discount_rate', 'tax_rate_id', 'account_id', 'line_subtotal', 'line_tax'])),

@@ -35,7 +35,7 @@ final class ExchangeDifference
      * @param bool $undo the settlement is taken back: each amount moves the other way
      */
     public function post(string $side, string $contactId, string $currency, array $rows, string $date, string $entryRate, string $memo,
-        string $sourceType, string $sourceId, string $userId, bool $undo = false): ?JournalEntry
+        string $sourceType, string $sourceId, ?string $userId, bool $undo = false): ?JournalEntry
     {
         $company = $this->current->get();
         $base = $company->base_currency;

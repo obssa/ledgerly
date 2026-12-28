@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly } from "@/lib/api";
+import { ApiError, ledgerly, type WithholdingAdvice } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
@@ -93,4 +93,21 @@ export async function voidExpense(_: FormState | undefined, form: FormData): Pro
   }
   refresh();
   return { notice: "Voided. The number is kept and the entry reversed." };
+}
+
+/**
+ * 172: what the country pack says about withholding tax from this supplier, for the expense form's suggestion: the rate,
+ * the thresholds, or why none is withheld (an exemption certificate). Null when it cannot be asked (a role that may not
+ * record expenses, a supplier not of this company). Read only.
+ */
+export async function expenseWithholding(supplierId: string): Promise<WithholdingAdvice | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(supplierId)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return await ledgerly.expenseWithholdingAdvice(supplierId, { token, companyId });
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
 }

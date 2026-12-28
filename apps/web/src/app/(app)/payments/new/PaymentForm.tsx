@@ -8,7 +8,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { ReceiveOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccountChoices, paymentCurrencies, spreadOverOwed } from "@/lib/payments";
+import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccountChoices, paymentCurrencies, spreadOverOwed, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { AllocationSummary } from "@/components/AllocationSummary";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
@@ -115,6 +115,8 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   const totals = allocationCheck(amount, withholding, settleRows);
   const blocked = allocationBlock(totals, keptUpTo, "invoice");
   const over = new Map(totals.rowsOver.map((r) => [r.index, r.text]));
+  // 172: what the customer usually withholds on what is settled (the country pack's rate and thresholds), as a suggestion.
+  const withheldHint = options.advice?.applies && alloc.some((a) => a.trim() !== "") ? withholdingHint(options.advice, withholdingBasis(alloc, invoices), rate.foreign ? rate.rate : null) : "On their withholding certificate";
   // The exchange gain or loss the payment will book: each invoice cleared at the rate it was entered at.
   const settledAt = [
     ...invoices.map((inv, i) => ({ number: inv.number, amount: alloc[i] ?? "", rate: inv.fx_rate ?? "" })),
@@ -185,7 +187,7 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           <Field name="amount" label={`Amount received (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount") || amountAsked}
             hint={amountAsked ? "Type the amount received." : !amountTyped && amount !== "" ? "What is settled below, until you type it" : undefined} />
-          <Field name="withholding" label="Tax withheld by the customer" value={withholding} onChange={setWithholding} hint="On their withholding certificate" invalid={bad("withholding")} />
+          <Field name="withholding" label="Tax withheld by the customer" value={withholding} onChange={setWithholding} hint={withheldHint} invalid={bad("withholding")} />
           {withholding.trim() !== "" && <Field name="withholding_certificate" label="Their certificate number" hint="Keep the certificate: it backs the credit against profit tax" invalid={bad("withholding_certificate")} defaultValue={kept("withholding_certificate")} />}
           <Field name="fee" label="Bank fee kept" invalid={bad("fee")} value={fee} onChange={setFee} />
           <div>

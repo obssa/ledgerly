@@ -372,8 +372,8 @@ export interface WithholdingRule {
  * (Ethiopia: goods above ETB 20,000, services above ETB 10,000); the rate applies to each part above its threshold
  * (half-cents round up). Empty when neither is. The person paying confirms it; the API checks only exemptions.
  */
-export function suggestedWithholding(rule: WithholdingRule, basis: WithholdingBasis): string {
-  const on = withheldOn(rule, basis);
+export function suggestedWithholding(rule: WithholdingRule, basis: WithholdingBasis, fxRate?: string | null): string {
+  const on = withheldOn(rule, basis, fxRate);
   if (rule.rate === null || on === 0n) return "";
   let r: bigint;
   try {
@@ -384,9 +384,14 @@ export function suggestedWithholding(rule: WithholdingRule, basis: WithholdingBa
   return toString((on * r + 500_000n) / 1_000_000n);
 }
 
-/** The parts of the basis above their threshold: what the rate applies to. A part with no threshold is never taxed. */
-function withheldOn(rule: WithholdingRule, basis: WithholdingBasis): bigint {
-  const above = (part: string, threshold: string | null) => (threshold !== null && safe(part) > safe(threshold) ? safe(part) : 0n);
+/**
+ * The parts of the basis above their threshold: what the rate applies to. A part with no threshold is never taxed.
+ * The thresholds are in the company's currency: a part in another currency is held against them at the rate given (172).
+ */
+function withheldOn(rule: WithholdingRule, basis: WithholdingBasis, fxRate?: string | null): bigint {
+  const r = fxRate ? cleanRate(fxRate) : null;
+  const inBase = (part: string) => (r === null ? safe(part) : (toBase(safe(part), r) ?? safe(part)));
+  const above = (part: string, threshold: string | null) => (threshold !== null && inBase(part) > safe(threshold) ? safe(part) : 0n);
   return above(basis.goods, rule.goods_above) + above(basis.services, rule.services_above);
 }
 
@@ -403,8 +408,8 @@ export function withholdingRate(withheld: bigint, base: bigint): string {
  * The hint under "Tax withheld": the code and rate, what is being paid as goods and services, and the suggestion (or
  * that both are within their thresholds). The same words on the payment, the scheduled payment and the pay run.
  */
-export function withholdingHint(rule: WithholdingRule & { code: string | null }, basis: WithholdingBasis): string {
-  const suggestion = suggestedWithholding(rule, basis);
+export function withholdingHint(rule: WithholdingRule & { code: string | null }, basis: WithholdingBasis, fxRate?: string | null): string {
+  const suggestion = suggestedWithholding(rule, basis, fxRate);
   const rate = rule.rate === null ? "" : `${+(Number(rule.rate) * 100).toFixed(2)}% `;
   const parts = `This payment: goods ${formatAmount(basis.goods)}, services ${formatAmount(basis.services)}`;
   return `${rule.code ?? "Withholding"}: ${rate}of the price before VAT. ${parts}${suggestion ? `; suggested ${formatAmount(suggestion)}.` : "; within the thresholds, nothing to withhold."}`;

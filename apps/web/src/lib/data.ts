@@ -16,7 +16,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
+import type { ListAgreement, MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
@@ -588,7 +588,7 @@ export async function getNumbering(): Promise<Numbering[]> {
   return (await withApi((ctx) => shared.numbering(ctx))).data.filter((n) => types.includes(n.doc_type));
 }
 
-export async function getCustomers(q: { search?: string; archived?: boolean }): Promise<{ data: Customer[]; can: { create: boolean; edit: boolean }; demo: boolean }> {
+export async function getCustomers(q: { search?: string; archived?: boolean }): Promise<{ data: Customer[]; can: { create: boolean; edit: boolean }; demo: boolean; agreement?: ListAgreement | null }> {
   await connection();
   if (isDemoMode()) {
     const s = q.search?.toLowerCase();
@@ -651,6 +651,8 @@ export interface InvoiceOptions {
   numbers?: Numbering[];
   /** For an expense: the bank, cash and wallet accounts it can be paid from. */
   moneyAccounts?: (AccountLine & { currency: string | null })[];
+  /** 172: on a cash sale, what a customer usually withholds (the country pack's rule), suggested under Tax withheld. */
+  withholding?: WithholdingAdvice | null;
   /** Items to pick on a line, and the warehouses stock lines use. */
   items?: { id: string; name: string; type: string; unit: string; price: string | null; account_id: string | null; sku?: string | null; units?: { id: string; name: string; factor: string; barcode?: string | null }[]; tracking?: string; barcode?: string | null }[];
   warehouses?: { id: string; name: string; main?: boolean }[];
@@ -761,7 +763,7 @@ export async function getBillOptions(use: Exclude<PurchaseUse, "supplier"> = "bi
     // with its type and kind, for the Category list's groups and notes.
     const cost = accounts.data
       .filter((a) => mayUse(a, use, currencies.base_currency))
-      .map((a) => ({ ...accountLine(a), type: a.type, subtype: a.subtype ?? null }));
+      .map((a) => ({ ...accountLine(a), type: a.type, subtype: a.subtype ?? null, system_key: a.system_key ?? null }));
     return {
       terms: terms.data,
       calendar,
@@ -828,9 +830,10 @@ export async function getUninvoicedGoods(): Promise<UninvoicedGoods | null> {
 export async function getSalesReceiptOptions(): Promise<InvoiceOptions> {
   const options = await getInvoiceOptions();
   if (options.demo) return options;
-  const { data } = await withApi((ctx) => shared.accounts(ctx));
+  // 172: the tax a customer usually withholds, for the suggestion; none for a role that may not receive payments.
+  const [{ data }, withholding] = await withApi((ctx) => Promise.all([shared.accounts(ctx), ledgerly.receivedWithholdingAdvice(ctx).catch(() => null)]));
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
-  return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data) };
+  return { ...options, moneyAccounts: money, withholding, accountsAbove: ancestorsOfLists([options.accounts, money], data) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1341,7 +1344,7 @@ export async function getSupplierChoices(): Promise<{ id: string; name: string }
   });
 }
 
-export async function getSuppliers(q: { search?: string; archived?: boolean }): Promise<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean }; demo: boolean }> {
+export async function getSuppliers(q: { search?: string; archived?: boolean }): Promise<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean }; demo: boolean; agreement?: ListAgreement | null }> {
   await connection();
   if (isDemoMode()) return { data: [], can: { create: false, edit: false, bill: false }, demo: true };
   const result = await withApi((ctx) => ledgerly.suppliers({ search: q.search || undefined, include_archived: q.archived ? "1" : undefined }, ctx));
@@ -1680,6 +1683,8 @@ export interface ReceiveOptions {
   accounts: (AccountLine & { currency: string | null })[];
   currencies: string[];
   baseCurrency: string;
+  /** 172: what a customer usually withholds (the country pack's rule), suggested under Tax withheld. */
+  advice?: WithholdingAdvice | null;
   demo: boolean;
 }
 
@@ -1692,9 +1697,9 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
   return withApi(async (ctx) => {
     const [customers, accounts, currencies] = await Promise.all([shared.customers(ctx), shared.accounts(ctx), shared.currencies(ctx)]);
     const customer = customers.data.find((c) => c.id === customerId) ?? null;
-    const [invoices, openItems] = customer
-      ? await Promise.all([everyPage((cursor) => ledgerly.openInvoices(customer.id, ctx, cursor)), partyOpenItems("customer", customer.id, ctx)])
-      : [[] as Invoice[], null];
+    const [invoices, openItems, advice] = customer
+      ? await Promise.all([everyPage((cursor) => ledgerly.openInvoices(customer.id, ctx, cursor)), partyOpenItems("customer", customer.id, ctx), ledgerly.receivedWithholdingAdvice(ctx).catch(() => null)])
+      : [[] as Invoice[], null, null];
     return {
       customers: customers.data.map((c) => ({ id: c.id, name: c.name })),
       customer: customer ? { id: customer.id, name: customer.name, currency: customer.currency } : null,
@@ -1706,6 +1711,7 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
+      advice,
       demo: false,
     };
   });

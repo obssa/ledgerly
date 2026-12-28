@@ -56,6 +56,14 @@ describe("invoiceBody", () => {
     expect(invoiceBody(form([["payment_terms_id", "t30"], ["due_date", "2026-12-02"], ["lines", "[]"]]))).toMatchObject({ payment_terms_id: "t30", due_date: "2026-12-02" });
     expect(invoiceBody(form([["payment_terms_id", ""], ["lines", "[]"]]))).not.toHaveProperty("payment_terms_id");
   });
+
+  it("sends an expense's or cash sale's tax withheld with its certificate, none as zero, and nothing when the form has no field", () => {
+    expect(invoiceBody(form([["withholding", "1,060.50"], ["withholding_certificate", " WHT-0042 "], ["lines", "[]"]]))).toMatchObject({ withholding: "1060.50", withholding_certificate: "WHT-0042" });
+    expect(invoiceBody(form([["withholding", "60"], ["lines", "[]"]]))).toMatchObject({ withholding: "60", withholding_certificate: null });
+    // Emptied: nothing withheld, and the certificate goes with it.
+    expect(invoiceBody(form([["withholding", ""], ["withholding_certificate", "WHT-0042"], ["lines", "[]"]]))).toMatchObject({ withholding: "0", withholding_certificate: null });
+    expect(invoiceBody(form([["lines", "[]"]]))).not.toHaveProperty("withholding");
+  });
 });
 
 describe("parseLines", () => {

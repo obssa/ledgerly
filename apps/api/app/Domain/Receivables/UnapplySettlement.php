@@ -6,6 +6,7 @@ namespace App\Domain\Receivables;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\EntryNumbers;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Document;
@@ -148,15 +149,33 @@ final class UnapplySettlement
         }
         $this->assertDate($date, substr((string) $row->applied_on, 0, 10));
 
+        // 169: the exchange difference it booked goes back with it, never dated before that entry.
+        $reversal = $this->reverseDifference($row->fx_entry_id, $date, $userId);
         ApplicationDates::removedOn($date, fn () => DB::table('credit_application_reversals')->insert([
             'id' => (string) Str::uuid7(), 'company_id' => $companyId, 'application_id' => $id, 'reversed_by' => $userId,
+            'fx_reversal_entry_id' => $reversal?->getKey(),
         ]));
         // Named as the bill's or invoice's history reads it (RecordHistory), like a credit un-applied by its void (124).
         $this->audit->record($companyId, 'credit_unapplied', $credit->type, $credit->getKey(), null,
-            [($doc->type === 'bill' ? 'bill' : 'invoice') => $doc->number, 'amount' => (string) $row->amount, 'date' => $date], userId: $userId);
+            [($doc->type === 'bill' ? 'bill' : 'invoice') => $doc->number, 'amount' => (string) $row->amount, 'date' => $date,
+                ...($reversal === null ? [] : ['exchange_difference_entry' => $reversal->number])], userId: $userId);
 
         return ['kind' => 'credit_application', 'id' => $id, 'credit' => (string) $credit->number, 'target' => (string) $doc->number, 'amount' => (string) $row->amount,
             'currency' => (string) $credit->currency, 'date' => $date];
+    }
+
+    /**
+     * Reverses the exchange difference a credit application booked (169), on the given date or on the entry's own when that
+     * is later (a difference posted afterwards from the check report is dated the first open day). Null when it booked none.
+     */
+    public function reverseDifference(?string $entryId, string $date, string $userId): ?JournalEntry
+    {
+        if ($entryId === null) {
+            return null;
+        }
+        $own = substr((string) JournalEntry::query()->whereKey($entryId)->value('entry_date'), 0, 10);
+
+        return $this->posting->reverse($entryId, new DateTimeImmutable(max($own, substr($date, 0, 10))), $userId);
     }
 
     /** @return array<string, string> */

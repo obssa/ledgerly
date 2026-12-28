@@ -3318,7 +3318,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "credit note is bigger than what the invoice still owes",
    "customer has no other open invoice for the credit note",
    "invoice not offered when applying a credit note",
-   "set off a cn against the customer's next invoice"
+   "set off a cn against the customer's next invoice",
+   "apply a dollar credit note to an invoice at a different rate",
+   "exchange gain when applying a usd credit note",
+   "credit note and invoice have different exchange rates"
   ],
   "use-a-credit": [
    "apply credit note while receiving a payment",
@@ -4039,7 +4042,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "offset a debit note against what we owe",
    "take a supplier credit off a bill without voiding it",
    "save a supplier refund as a draft",
-   "why is a bill not offered when applying a supplier credit"
+   "why is a bill not offered when applying a supplier credit",
+   "apply a usd supplier credit to a bill at another rate",
+   "exchange difference when using a supplier credit",
+   "supplier credit and bill at different exchange rates"
   ],
   "who-can-do-this": [
    "who can record a supplier credit",
@@ -7683,6 +7689,23 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why does the certificate show 3%",
    "payment was reversed, what about its certificate"
   ],
+  "withhold-tax-on-an-expense": [
+   "withhold tax on an expense",
+   "tax withheld from the supplier on an expense",
+   "expense paid in cash with withholding",
+   "withholding on a receipt i paid on the spot",
+   "deduct wht from a petty cash expense",
+   "why is the tax withheld refused on my expense",
+   "tax withheld is less than the total",
+   "withholding on an expense in dollars",
+   "print a withholding certificate for an expense",
+   "use the suggested withholding on an expense",
+   "what entry does an expense with withholding make",
+   "paid to the supplier after withholding",
+   "expense credits withholding tax payable",
+   "why did less leave the bank than the expense total",
+   "is the expense total reduced by the tax withheld"
+  ],
   "when-a-customer-withholds-from-you": [
    "customer paid me less because of withholding",
    "record the certificate my customer gave me",
@@ -7696,6 +7719,44 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "is tax withheld from me part of the withholding return",
    "credit against profit tax"
   ],
+  "when-a-customer-withholds-on-a-cash-sale": [
+   "customer withheld tax on a cash sale",
+   "tax withheld by the customer on a sales receipt",
+   "cash sale paid less because of withholding",
+   "does withholding reduce the cash sale total",
+   "e-invoice after the customer withheld tax",
+   "received less than the cash sale",
+   "their certificate number on a cash sale"
+  ],
+  "pay-the-authority-on-a-bill-or-an-expense": [
+   "pay the withholding to the authority with a bill",
+   "bill line on withholding tax payable",
+   "expense line to pay the tax authority",
+   "paid to the tax authority on a bill or an expense",
+   "is never below zero: tax withheld is not a line",
+   "negative line on withholding tax payable refused",
+   "do i still settle the return after paying by bill",
+   "already paid: was paid to the tax authority after this period",
+   "settle pays only what is left of the withholding"
+  ],
+  "tax-paid-in-advance": [
+   "withholding paid at customs",
+   "tax paid in advance on an import",
+   "bill line on withholding tax receivable",
+   "advance profit tax paid on a bill",
+   "where does tax paid in advance show"
+  ],
+  "clear-tax-customers-withheld": [
+   "use tax withheld by customers against profit tax",
+   "clear withholding tax receivable",
+   "write off withholding tax receivable",
+   "customer never gave the withholding certificate",
+   "move withholding receivable to income tax payable",
+   "set the wht credit against my profit tax",
+   "undo a clearing of tax withheld",
+   "clear at most what it holds",
+   "who can clear tax withheld by customers"
+  ],
   "check-the-withholding-return": [
    "monthly withholding report",
    "register of payments with tax withheld",
@@ -7706,6 +7767,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "wht return for last month",
    "total tax i withheld from suppliers this month",
    "before vat column on the withholding register",
+   "expenses and cash sales in the withholding register",
+   "balances of the withholding accounts at month end",
    "list of suppliers i withheld from",
    "withholding declaration"
   ],
@@ -8171,7 +8234,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "accounts receivable aging",
    "who has not paid me",
    "other ledger movement column",
-   "is a customer's overdue amount growing"
+   "is a customer's overdue amount growing",
+   "does the aged receivables report agree with the trial balance",
+   "ar ageing total is different from accounts receivable in the trial balance",
+   "ap ageing does not match accounts payable on the trial balance",
+   "what does no difference mean at the bottom of the ageing",
+   "trade receivables in the ledger line on the ageing report",
+   "why does the ageing say differs",
+   "aging report and trial balance show different receivables",
+   "customer list total does not match accounts receivable",
+   "unrealised exchange difference column on the ageing",
+   "revaluation shows on the aged receivables"
   ],
   "ar-ageing-detail": [
    "list every unpaid invoice by how late it is",
@@ -8235,7 +8308,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "reconcile accounts receivable to its open items",
    "move to accounts payable button",
    "does the check change anything in my books",
-   "subledger does not agree with the control account"
+   "subledger does not agree with the control account",
+   "post the difference button on the payables and receivables check",
+   "credit note applied at a different exchange rate left a difference",
+   "old usd credit applied with no exchange gain or loss",
+   "fix exchange difference on a credit applied before",
+   "supplier credit in dollars applied to a bill at another rate",
+   "credits applied with no exchange difference",
+   "who can post the missing exchange difference",
+   "what date is the exchange difference posted on"
   ],
   "the-same-balance-everywhere": [
    "customer balance differs between two pages",
@@ -10287,6 +10368,7 @@ export const ASSIST_ROUTES: Record<string, string> = {
  "/expenses": "purchases/expenses#the-expenses-list",
  "/expenses/[id]": "purchases/expenses#an-expense-s-page",
  "/expenses/[id]/edit": "purchases/expenses#fix-a-mistake",
+ "/expenses/[id]/withholding-certificate": "tax/withholding#withhold-tax-on-an-expense",
  "/expenses/new": "purchases/expenses#record-an-expense",
  "/fixed-assets": "accounting/fixed-assets#the-register",
  "/fixed-assets/[id]": "accounting/fixed-assets#open-an-asset",

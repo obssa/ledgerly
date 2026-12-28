@@ -7,6 +7,7 @@ namespace App\Domain\Purchases\Actions;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Receivables\ApplicationDates;
+use App\Domain\Receivables\UnapplySettlement;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Models\Membership;
@@ -20,7 +21,8 @@ use Illuminate\Support\Str;
  * row appended to credit_application_reversals, the application itself unchanged (the bills
  * owe that much again, the credit holds its whole amount), then the credit is voided like a bill: its entry reversed
  * through PostingService, goods sent back brought in again, the number kept (InvoiceWorkflow::void). All in one
- * transaction; the database refuses a reversed application whose credit is not void by the end of it.
+ * transaction; the database refuses a reversed application whose credit is not void by the end of it. An exchange
+ * difference an application booked (169) is reversed with it.
  *
  * A refund the supplier paid out of the credit is money that moved: it is reversed on its own page first.
  */
@@ -30,6 +32,7 @@ final class VoidSupplierCredit
         private readonly CurrentCompany $current,
         private readonly InvoiceWorkflow $workflow,
         private readonly AuditLogger $audit,
+        private readonly UnapplySettlement $unapply,
     ) {
     }
 
@@ -65,16 +68,19 @@ final class VoidSupplierCredit
                     ->leftJoin('credit_application_reversals as r', 'r.application_id', '=', 'ca.id')
                     ->where(['ca.company_id' => $credit->company_id, 'ca.credit_note_id' => $credit->getKey()])->whereNull('r.id')
                     ->orderBy('ca.created_at')->orderBy('ca.id')
-                    ->get(['ca.id', 'ca.amount', 'd.id as bill_id', 'd.number as bill_number']);
+                    ->get(['ca.id', 'ca.amount', 'ca.fx_entry_id', 'd.id as bill_id', 'd.number as bill_number']);
                 // 139: logged as removed on the day the void is dated.
                 $on = $this->workflow->voidDate($credit, $this->current->get())->format('Y-m-d');
-                ApplicationDates::removedOn($on, function () use ($applications, $credit, $reason, $userId) {
+                ApplicationDates::removedOn($on, function () use ($applications, $credit, $reason, $userId, $on) {
                     foreach ($applications as $a) {
+                        $fx = $this->unapply->reverseDifference($a->fx_entry_id === null ? null : (string) $a->fx_entry_id, $on, $userId);
                         DB::table('credit_application_reversals')->insert([
                             'id' => (string) Str::uuid7(), 'company_id' => $credit->company_id, 'application_id' => $a->id, 'reversed_by' => $userId,
+                            'fx_reversal_entry_id' => $fx?->getKey(),
                         ]);
-                        $this->audit->record($this->current->id(), 'credit_unapplied', 'vendor_credit', $credit->getKey(),
-                            null, ['bill' => $a->bill_number, 'amount' => (string) $a->amount], $reason, $userId);   // named in after: the bill's history finds it
+                        $this->audit->record($this->current->id(), 'credit_unapplied', 'vendor_credit', $credit->getKey(), null,
+                            ['bill' => $a->bill_number, 'amount' => (string) $a->amount, ...($fx === null ? [] : ['exchange_difference_entry' => $fx->number])],
+                            $reason, $userId);   // named in after: the bill's history finds it
                     }
                 });
             }
