@@ -417,7 +417,7 @@ final class ReportFilterTest extends TestCase
         $this->assertSame(['expense', 'payment'], $this->lines(['payment_method' => 'cash'])->pluck('source_type')->unique()->sort()->values()->all());
         $transfers = $this->rows('payments_made', ['payment_method' => 'bank_transfer']);
         $this->assertContains($this->c['payment_made'], $transfers->pluck('id')->all());
-        $this->assertSame(['bank_transfer'], $transfers->pluck('method')->unique()->values()->all());
+        $this->assertSame(['Bank transfer'], $transfers->pluck('method')->unique()->values()->all());   // by its name (173)
 
         // A tag on an invoice: the invoice on the list, its entry on the transaction list.
         $this->putJson("/api/v1/invoices/{$this->c['invoice']}/tags", ['tag_ids' => [$this->c['tag']]], $this->h)->assertOk();
