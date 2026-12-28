@@ -144,6 +144,7 @@ export async function refundForDeposit(form: FormData): Promise<Added<RecordedPa
       contact_id: text(form, "contact_id") ?? "", account_id: account, payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "",
       currency: text(form, "currency") ?? "", amount: amount(text(form, "amount")), ...(kind === "vendor_credit" ? { credit_id: id } : { payment_id: id }),
       ...(text(form, "reference") ? { reference: text(form, "reference") } : {}),
+      ...(text(form, "payment_method_id") ? { payment_method_id: text(form, "payment_method_id") } : {}),
       ...(amount(text(form, "fx_rate")) ? { fx_rate: amount(text(form, "fx_rate")) } : {}),
     };
     const p = await ledgerly.recordRefund("supplier", body, ctx);
@@ -156,7 +157,7 @@ export async function refundForDeposit(form: FormData): Promise<Added<RecordedPa
 /** What the deposit needs of the payment just recorded: no more than its own list of waiting payments shows. */
 function recorded(p: PaymentReceived): RecordedPayment {
   return { id: p.id, contact_id: p.contact_id, contact: p.contact ? { name: p.contact.name } : null, payment_date: p.payment_date, method: p.method,
-    reference: p.reference, currency: p.currency, amount: p.amount, fee: p.fee, fx_rate: p.fx_rate, account_amount: p.account_amount ?? null };
+    payment_method_id: p.payment_method_id ?? null, reference: p.reference, currency: p.currency, amount: p.amount, fee: p.fee, fx_rate: p.fx_rate, account_amount: p.account_amount ?? null };
 }
 
 /** Voids a deposit with the reason given: its entry is reversed and its payments wait to be deposited again. */

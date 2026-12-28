@@ -152,7 +152,8 @@ function VersionSnapshot({ snapshot }: { snapshot: Record<string, unknown> }) {
         <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
           <dt className="text-muted">Date</dt><dd className="num"><Dt v={f("payment_date")} /></dd>
           <dt className="text-muted">Account</dt><dd>{f("account")}</dd>
-          <dt className="text-muted">Method</dt><dd>{f("method").replace(/_/g, " ")}</dd>
+          {/* 173: by the company's name for it, in a version saved since; before, by its kind. */}
+          <dt className="text-muted">Method</dt><dd>{snapshot.method_name ? f("method_name") : f("method").replace(/_/g, " ")}</dd>
           <dt className="text-muted">Reference</dt><dd className="num">{f("reference")}</dd>
           <dt className="text-muted">Amount</dt><dd className="num font-semibold">{f("currency")} {f("amount")}</dd>
           {snapshot.withholding && snapshot.withholding !== "0.00" ? <><dt className="text-muted">Tax withheld</dt><dd className="num">{f("withholding")}</dd></> : null}

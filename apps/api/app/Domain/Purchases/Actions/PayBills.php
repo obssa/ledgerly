@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Purchases\Actions;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\Models\Account;
@@ -142,6 +143,7 @@ final class PayBills
         return [
             'contact' => $supplier, 'account' => $account, 'currency' => $currency, 'date' => $data['payment_date'], 'method' => $data['method'],
             'reference' => $data['reference'] ?? null, 'moved' => $moved, 'amount' => $amount, 'rate' => $rate, 'fee' => $fee, 'withholding' => $withholding,
+            'payment_method_id' => PaymentMethods::idFor($data['payment_method_id'] ?? null, $data['method']),
             'cheque_number' => ($data['method'] ?? null) === 'cheque' ? ($data['cheque_number'] ?? null) : null,
             'withholding_certificate' => $withholding->isZero() ? null : ($data['withholding_certificate'] ?? null),
             'allocations' => $allocations, 'items' => $items,
@@ -157,7 +159,7 @@ final class PayBills
     public function row(array $c): array
     {
         return [
-            'account_id' => $c['account']->getKey(), 'payment_date' => $c['date'], 'method' => $c['method'],
+            'account_id' => $c['account']->getKey(), 'payment_date' => $c['date'], 'method' => $c['method'], 'payment_method_id' => $c['payment_method_id'],
             'reference' => $c['reference'], 'fx_rate' => $c['rate'],
             'amount' => $c['amount']->toDecimalString(), 'fee' => $c['fee']->toDecimalString(), 'withholding' => $c['withholding']->toDecimalString(),
             'account_amount' => $c['moved']?->toDecimalString(),

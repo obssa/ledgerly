@@ -13,7 +13,7 @@ export const receivePayment: Tour = {
     { target: "#amount", title: "Amount received", text: "What arrived in your account, in the currency of the payment." },
     { target: "#withholding", title: "Tax withheld by the customer", optional: true, text: "If the customer kept back withholding tax, type it here. It settles the invoice together with the money received, and you ask them for their certificate." },
     { target: "#payment_date", title: "Date", text: "The day the money arrived." },
-    { target: "#method", title: "Payment method", text: "How it was paid: bank transfer, cash, cheque, mobile money or card." },
+    { target: "#method", title: "Payment method", text: "How it was paid: bank transfer, cash, cheque, mobile money or card, or a method of your own such as Telebirr business (+ Add new)." },
     { target: "#account_id", title: "Received into", text: "The bank, cash or wallet account the money went into." },
     { target: "#reference", title: "Reference", optional: true, text: "The transfer or receipt number, so the payment is easy to find on the bank statement later." },
     { target: "section[aria-label=\"Invoices settled\"]", title: "Invoices settled", text: "In the Settle column, type how much of the payment goes to each invoice." },

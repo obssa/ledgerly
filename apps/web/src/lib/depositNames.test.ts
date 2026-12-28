@@ -120,6 +120,13 @@ describe("a payment recorded from a deposit line", () => {
     expect(waitingFrom({ ...usd, fee: "2.00", account_amount: "13500.00" }, "ETB")).toMatchObject({ booked: "13230.95" });
   });
 
+  it("keeps the company's payment method it was recorded by (173), so the deposit names it", () => {
+    expect(waitingFrom({ ...recorded, method: "mobile_money", payment_method_id: "telebirr" }, "ETB"))
+      .toMatchObject({ method: "mobile_money", payment_method_id: "telebirr" });
+    // One recorded by a built-in method carries no id: it reads as its kind's built-in.
+    expect(waitingFrom(recorded, "ETB")).not.toHaveProperty("payment_method_id");
+  });
+
   it("takes the line's place, ticked, and leaves every other line and tick as it was", () => {
     const abebeLine = line({ contact_id: "abebe", amount: "12,400.00", account_id: "sales" });
     const owner = line({ account_id: "equity", amount: "500" });

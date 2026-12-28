@@ -20,6 +20,12 @@ describe("paymentBody", () => {
       amount: "1115.50", withholding: "34.50", allocations: [{ invoice_id: "i1", amount: "1150.00" }],
     });
   });
+
+  it("sends the company's payment method with its kind, and the kind alone when none is chosen (173)", () => {
+    const base: [string, string][] = [["contact_id", "c1"], ["account_id", "bank"], ["payment_date", "2026-12-28"], ["method", "mobile_money"], ["currency", "ETB"], ["amount", "2,500.00"]];
+    expect(paymentBody(form([...base, ["payment_method_id", "pm-telebirr"]]))).toMatchObject({ method: "mobile_money", payment_method_id: "pm-telebirr", amount: "2500.00" });
+    expect(paymentBody(form([...base, ["payment_method_id", ""]]))).not.toHaveProperty("payment_method_id");
+  });
 });
 
 describe("allocateOldestFirst", () => {

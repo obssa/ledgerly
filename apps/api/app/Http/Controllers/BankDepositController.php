@@ -190,6 +190,7 @@ final class BankDepositController extends Controller
             'lines.*.contact_id' => ['nullable', 'uuid'],
             'lines.*.description' => ['nullable', 'string', 'max:500'],
             'lines.*.method' => ['nullable', 'string', 'max:40'],
+            'lines.*.payment_method_id' => ['nullable', 'uuid'],   // 173: one of the company's methods
             'lines.*.reference' => ['nullable', 'string', 'max:60'],
             'lines.*.location_id' => ['nullable', 'uuid'],
             'lines.*.class_id' => ['nullable', 'uuid'],
@@ -284,7 +285,7 @@ final class BankDepositController extends Controller
                 'payment' => $own($l->payment_id),
                 'contact_id' => $l->contact_id, 'received_from' => $l->contact_id ? ($contacts[$l->contact_id] ?? null) : null,
                 'account' => $l->kind === 'other' ? $account($l->account_id) : null, 'description' => $l->description, 'method' => $l->method,
-                'reference' => $l->reference, 'amount' => (string) $l->amount,
+                'payment_method_id' => $l->payment_method_id, 'reference' => $l->reference, 'amount' => (string) $l->amount,
                 'tax_rate_id' => $l->tax_rate_id, 'tax_code' => $l->tax_rate_id ? ($rates[$l->tax_rate_id]->code ?? null) : null,
                 'tax_rate' => $l->tax_rate_id ? (isset($rates[$l->tax_rate_id]) ? (string) $rates[$l->tax_rate_id]->rate : null) : null, 'tax_amount' => (string) $l->tax_amount,
                 'location_id' => $l->location_id, 'class_id' => $l->class_id, 'project_id' => $l->project_id,

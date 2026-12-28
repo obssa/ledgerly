@@ -11,11 +11,12 @@ import { LineTable } from "@/components/entry/LineTable";
 import { Dt } from "@/components/Dt";
 import { useStateDraft } from "@/components/FormDrafts";
 import Link from "@/components/Link";
-import { ADD_NEW, AddAccount, AddBankAccount, withAccount } from "@/components/QuickAdd";
+import { ADD_NEW, AddAccount, AddBankAccount, AddPaymentMethod, withAccount } from "@/components/QuickAdd";
+import { methodKey, offeredMethods, withMethod } from "@/lib/paymentMethods";
 import { CurrencyRateFields } from "@/components/CurrencyRateFields";
 import { Card } from "@/components/ui";
 import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
-import type { BankDepositDetail, BankDepositOptions, TransactionDraftDetail, WaitingPayment } from "@/lib/api";
+import type { BankDepositDetail, BankDepositOptions, PaymentMethod, PaymentMethodList, TransactionDraftDetail, WaitingPayment } from "@/lib/api";
 import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import {
@@ -35,7 +36,6 @@ import { afterQuickPayment, dismissNote, nameNote, noteDismissed, recordedNotice
 import { saveDeposit } from "./actions";
 import { NameNoteView, QuickReceive, QuickRefund, useOpenForNames } from "./DepositNames";
 
-const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
 const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "operating", "cogs", "fixed_asset", "prepayment"];
 
@@ -53,7 +53,8 @@ const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "oper
  * real payment into undeposited funds that then takes the line's place, ticked; or Keep as other money.
  */
 export function DepositForm({ options, deposit, saved, draft, acknowledged = [] }: {
-  options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
+  /** With the company's payment methods (173; none: the kinds), for the lines and the waiting payments' names. */
+  options: BankDepositOptions & { paymentMethods?: PaymentMethodList }; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
   /** What the person confirmed in the pop-up on the deposit's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
 }) {
@@ -79,14 +80,18 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const [addingFor, setAddingFor] = useState<string | null>(null);   // the line key (or "cash_back") whose list is adding an account
   const [selected, setSelected] = useState<string[]>(deposit ? deposit.lines.filter((l) => l.payment_id).map((l) => l.payment_id as string)
     : Array.isArray(draft?.payload.payments) ? draft.payload.payments.filter((p): p is string => typeof p === "string") : []);
+  // The waiting payments shown: all, or those by one method, by its name ("Telebirr business", "Cash").
   const [method, setMethod] = useState("");
+  // 173: the company's payment methods, with any added from a line's "+ Add new".
+  const [methodList, setMethodList] = useState<PaymentMethod[]>(options.paymentMethods?.data ?? []);
+  const [addingMethodFor, setAddingMethodFor] = useState<string | null>(null);   // the line key whose method list is adding one
   // 171: an edit opens as the deposit was typed; a draft as it was kept; a new one as the company's documents are.
   const keptAre = kept("amounts_are");
   const [amountsAre, setAmountsAre] = useState<AmountsAre>(deposit?.amounts_are ?? (keptAre === "inclusive" || keptAre === "exclusive" ? keptAre : options.amounts_are ?? "exclusive"));
   const [lines, setLines] = useState<DepositLineInput[]>(() => {
     const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
     const kept = deposit ? depositLinesFrom(deposit.lines, deposit.amounts_are === "inclusive") : rows(draft?.payload, "lines").map((l): DepositLineInput => ({
-      ...newDepositLine(), contact_id: str(l.contact_id), account_id: str(l.account_id), description: str(l.description), method: str(l.method),
+      ...newDepositLine(), contact_id: str(l.contact_id), account_id: str(l.account_id), description: str(l.description), method: str(l.method), payment_method_id: str(l.payment_method_id),
       reference: str(l.reference), amount: groupAmount(str(l.amount)), location_id: str(l.location_id), class_id: str(l.class_id), project_id: str(l.project_id),
       tax_rate_id: str(l.tax_rate_id),
     }));
@@ -119,8 +124,17 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const { cross, elsewhere } = depositablePayments(allWaiting, currency, base);
   const waiting = allWaiting.filter((p) => !elsewhere.includes(p));
   const elsewhereNote = waitingElsewhereNote(elsewhere, base);
-  const shown = waiting.filter((p) => !method || p.method === method);
-  const methods = [...new Set(waiting.map((p) => p.method))];
+  const methodName = (p: { method: string; payment_method_id?: string | null }) => methodLabel(p.method, p.payment_method_id, methodList);
+  const shown = waiting.filter((p) => !method || methodName(p) === method);
+  const methods = [...new Set(waiting.map(methodName))];
+  // A line's method: the company's one it has (switched off since or not), else the built-in of its kind; "" for none.
+  const lineMethods = (l: DepositLineInput) => offeredMethods(methodList, undefined, l.payment_method_id);
+  const lineMethod = (l: DepositLineInput) => {
+    const offered = lineMethods(l);
+    const m = l.payment_method_id ? offered.find((o) => o.id === l.payment_method_id)
+      : offered.find((o) => o.works_like === l.method && o.built_in) ?? offered.find((o) => o.works_like === l.method);
+    return m ? methodKey(m) : "";
+  };
   const chosen = waiting.filter((p) => selected.includes(p.id));
   // 171: the VAT and turnover tax rates in force on the deposit's date, and a line's own when it has another.
   const rates = useMemo(() => options.tax_rates ?? [], [options.tax_rates]);
@@ -332,7 +346,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
               <label className="field-label" htmlFor="method_filter">Payment method</label>
               <select className="field" id="method_filter" value={method} onChange={(e) => setMethod(e.target.value)}>
                 <option value="">All methods</option>
-                {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                {methods.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
           )}
@@ -365,7 +379,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                       checked={selected.includes(p.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, p.id] : s.filter((id) => id !== p.id)))} /></td>
                     <td>{p.received_from ?? "—"}{bad && <div className="text-[12px] text-bad">{bad}</div>}</td>
                     <td className="num"><Dt v={p.date} /></td>
-                    <td>{methodLabel(p.method)}</td>
+                    <td>{methodName(p)}</td>
                     <td className="num">{p.reference ?? "—"}</td>
                     <td className="num text-right">{other ? `${p.currency} ` : ""}{formatAmount(p.amount)}</td>
                     {cross.length > 0 && (
@@ -423,6 +437,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 const amountBad = lineError(l.key, "amount") ?? (tried && !blankDepositLine(l) && (cleanAmount(l.amount) === null || Number(cleanAmount(l.amount)) === 0) ? "Enter the amount." : null);
                 const nameBad = lineError(l.key, "contact_id");
                 const taxBad = lineError(l.key, "tax_rate_id");
+                const methodBad = lineError(l.key, "method") ?? lineError(l.key, "payment_method_id");
                 const lineTaxed = depositLineTax(l, rates, inclusive).tax;
                 const note = moneyLineNote(accountById.get(l.account_id), bank, l.description);
                 const says = noteFor(l);
@@ -462,10 +477,17 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                     <td data-label="Description" className="line-wide"><LineText className="min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
                       onChange={(e) => setLine(l.key, { description: e.target.value })} /></td>
                     <td data-label="Method">
-                      <select className="field" aria-label={`Line ${i + 1} method`} value={l.method} onChange={(e) => setLine(l.key, { method: e.target.value })}>
+                      <select className={`field ${methodBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} method`} value={lineMethod(l)} aria-invalid={Boolean(methodBad) || undefined}
+                        onChange={(e) => {
+                          if (e.target.value === ADD_NEW) return setAddingMethodFor(l.key);
+                          const m = lineMethods(l).find((o) => methodKey(o) === e.target.value);
+                          setLine(l.key, m ? { method: m.works_like, payment_method_id: m.id } : { method: "", payment_method_id: "" });
+                        }}>
                         <option value="">—</option>
-                        {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                        {options.paymentMethods?.can.add && <option value={ADD_NEW}>+ Add new</option>}
+                        {lineMethods(l).map((m) => <option key={methodKey(m)} value={methodKey(m)}>{m.name}{m.active ? "" : " (switched off)"}</option>)}
                       </select>
+                      {methodBad && <div className="mt-1 text-[12px] text-bad">{methodBad}</div>}
                     </td>
                     <td data-label="Ref no."><input className="field" aria-label={`Line ${i + 1} reference`} value={l.reference} maxLength={60}
                       onChange={(e) => setLine(l.key, { reference: e.target.value })} /></td>
@@ -627,10 +649,12 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
       )}
       {quick?.kind === "receive" && quickLine && quickName && quickName.kind === "customer" && quickNote && (
         <QuickReceive customer={quickName} owed={quickNote.owed} currency={currency} base={base} date={date} rate={rate} line={quickLine}
+          methods={methodList} canAddMethod={Boolean(options.paymentMethods?.can.add)}
           onClose={() => setQuick(null)} onRecorded={recorded("payment", quickLine.key, { id: quickName.id, name: quickName.name, kind: "customer" })} />
       )}
       {quick?.kind === "refund" && quickLine && quickName && quickName.kind === "supplier" && quickNote && quickNote.credits.length > 0 && (
         <QuickRefund supplier={quickName} credits={quickNote.credits} currency={currency} base={base} date={date} rate={rate} line={quickLine}
+          methods={methodList} canAddMethod={Boolean(options.paymentMethods?.can.add)}
           onClose={() => setQuick(null)} onRecorded={recorded("refund", quickLine.key, { id: quickName.id, name: quickName.name, kind: "supplier" })} />
       )}
       {addingFor && (
@@ -643,6 +667,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
               setCashBackAccount(a.id);
             } else setLine(addingFor, { account_id: a.id });
             setAddingFor(null);
+          }} />
+      )}
+      {addingMethodFor && (
+        <AddPaymentMethod onClose={() => setAddingMethodFor(null)}
+          onAdded={(m) => {
+            setMethodList((list) => withMethod(list, m));
+            setLine(addingMethodFor, { method: m.works_like, payment_method_id: m.id });
+            setAddingMethodFor(null);
           }} />
       )}
     </ActionForm>

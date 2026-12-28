@@ -15,8 +15,11 @@ import { PayingAccountOptions } from "@/components/PayingAccountOptions";
 import { treeLabel, type NamedAccount } from "@/lib/accountTree";
 import type { PaidElsewhere } from "@/lib/batchPayments";
 import { NOTE_CLASS } from "@/components/OtherCurrencies";
+import { PaymentMethodSelect } from "@/components/QuickAdd";
+import type { PaymentMethodList } from "@/lib/api";
 
-const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
+/** A run pays no cheque: each carries its own number from the cheque book, so cheques are paid one supplier at a time. */
+const BATCH_KINDS = ["bank_transfer", "mobile_money", "cash", "card", "other"];
 
 /**
  * The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number.
@@ -24,7 +27,7 @@ const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile
  * The run pays in the company's currency only: bills open in another are named, each supplier with a link to Pay bills.
  * Its accounts are those in the company's currency, as on a single payment; one in another is listed greyed, with why.
  */
-export function BatchPayForm({ bills, accounts: all, above, currency, advice = {}, notApplied = {}, elsewhere = [] }: {
+export function BatchPayForm({ bills, accounts: all, above, currency, advice = {}, notApplied = {}, elsewhere = [], paymentMethods }: {
   bills: Bill[]; accounts: (NamedAccount & { subtype?: string; bank: boolean; currency?: string | null })[]; currency: string;
   /** The main accounts above the listed ones that the list leaves out. */
   above?: NamedAccount[];
@@ -34,6 +37,8 @@ export function BatchPayForm({ bills, accounts: all, above, currency, advice = {
   notApplied?: Record<string, string>;
   /** What is open in each other currency, and with which suppliers. */
   elsewhere?: PaidElsewhere[];
+  /** 173: the company's payment methods (none: the kinds) and whether one may be added. */
+  paymentMethods?: PaymentMethodList;
 }) {
   const [state, action, pending] = useActionState(payBatch, undefined);
   // The run is in the company's currency: `currency` is it.
@@ -74,12 +79,8 @@ export function BatchPayForm({ bills, accounts: all, above, currency, advice = {
           </select>
         </div>
         <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>
-        <div>
-          <label className="field-label" htmlFor="method">Payment method</label>
-          <select className="field" id="method" name="method" defaultValue="bank_transfer" required>
-            {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </div>
+        <PaymentMethodSelect id="method" methods={paymentMethods?.data ?? []} kinds={BATCH_KINDS} defaultKind="bank_transfer" canAdd={Boolean(paymentMethods?.can.add)}
+          invalid={Boolean(state?.fields?.method || state?.fields?.payment_method_id)} />
         <div><label className="field-label" htmlFor="reference">Reference</label><input className="field" id="reference" name="reference" maxLength={100} placeholder="RUN-11" /></div>
       </div>
 

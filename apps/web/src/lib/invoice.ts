@@ -67,7 +67,8 @@ export function invoiceBody(form: FormData): Record<string, unknown> {
     prices_include_tax: form.get("tax_mode") === "inclusive" || form.get("prices_include_tax") === "on",
     lines: parseLines(form.get("lines")),
   };
-  for (const name of ["due_date", "notes", "number", "reference", "paid_from_account_id", "payment_method", "warehouse_id", "salesperson_id", "payment_terms_id"]) if (value(name) !== "") body[name] = value(name);
+  // 173: an expense's and a cash sale's payment method: the company's one (payment_method_id) and the kind it works like.
+  for (const name of ["due_date", "notes", "number", "reference", "paid_from_account_id", "payment_method", "payment_method_id", "warehouse_id", "salesperson_id", "payment_terms_id"]) if (value(name) !== "") body[name] = value(name);
   if (["exclusive", "inclusive", "out_of_scope"].includes(value("tax_mode"))) body.tax_mode = value("tax_mode");
   // 113: a discount before tax (none when its value is empty), and a deposit with the account it goes into.
   if (form.has("discount_type")) {

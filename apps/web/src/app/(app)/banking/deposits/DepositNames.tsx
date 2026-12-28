@@ -6,13 +6,13 @@ import { AllocationSummary } from "@/components/AllocationSummary";
 import { useDates } from "@/components/DatePrefs";
 import { Dt } from "@/components/Dt";
 import { NOTE_CLASS, OtherCurrencies } from "@/components/OtherCurrencies";
-import { QuickDialog } from "@/components/QuickAdd";
+import { PaymentMethodSelect, QuickDialog } from "@/components/QuickAdd";
 import type { Added } from "@/app/(app)/quick-add-actions";
+import type { PaymentMethod } from "@/lib/api";
 import { groupAmount } from "@/lib/amountFormat";
 import { parse } from "@/lib/decimal";
 import { cleanAmount, type DepositLineInput } from "@/lib/deposit";
 import { fillOldestFirst, lineStartAmount, type NameNote, type NameOpen, type OpenCredit, type OpenDoc, type RecordedPayment } from "@/lib/depositNames";
-import { methodLabel } from "@/lib/docStatus";
 import { formatAmount } from "@/lib/format";
 import { allocationBlock, allocationCheck } from "@/lib/payments";
 import { openForName, receiveForDeposit, refundForDeposit } from "./actions";
@@ -24,7 +24,6 @@ import { openForName, receiveForDeposit, refundForDeposit } from "./actions";
  * deposit then ticks it in the line's place (DepositForm). Nothing is blocked: Keep as other money puts the note away.
  */
 
-const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
 
 /**
  * What is open for each name chosen on the lines, asked for once a name is chosen: one request for each name, the answer
@@ -121,9 +120,9 @@ function RateField({ id, currency, base, rate, onRate, bad }: { id: string; curr
  * withheld) until one is typed in by hand; step 4's checks hold (more allocated than received: Save off; less: the
  * amber note and the Keep as a credit tick). Recorded into undeposited funds on the deposit's date.
  */
-export function QuickReceive({ customer, owed, currency, base, date, rate: depositRate, line, onRecorded, onClose }: {
+export function QuickReceive({ customer, owed, currency, base, date, rate: depositRate, line, methods, canAddMethod, onRecorded, onClose }: {
   customer: { id: string; name: string }; owed: OpenDoc[]; currency: string; base: string; date: string; rate: string;
-  line: DepositLineInput; onRecorded: (p: RecordedPayment) => void; onClose: () => void;
+  line: DepositLineInput; methods: readonly PaymentMethod[]; canAddMethod: boolean; onRecorded: (p: RecordedPayment) => void; onClose: () => void;
 }) {
   const id = useId();
   const { date: day } = useDates();
@@ -131,7 +130,6 @@ export function QuickReceive({ customer, owed, currency, base, date, rate: depos
   const [pending, start] = useTransition();
   const [amount, setAmount] = useState(groupAmount(lineStartAmount(line)));
   const [withholding, setWithholding] = useState("");
-  const [method, setMethod] = useState(METHODS.includes(line.method) ? line.method : "cash");
   const [rate, setRate] = useState(depositRate.trim());
   const foreign = currency !== base;
   // Filled oldest first up to what the payment settles, until a row is typed in by hand.
@@ -172,11 +170,8 @@ export function QuickReceive({ customer, owed, currency, base, date, rate: depos
           <input className="field" id={`${id}-certificate`} name="withholding_certificate" maxLength={60} autoComplete="off" />
         </Field>
       )}
-      <Field id={`${id}-method`} label="Payment method">
-        <select className="field" id={`${id}-method`} name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-          {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
-        </select>
-      </Field>
+      {/* 173: the company's methods, the line's own first (as on the deposit), with + Add new for whoever may add one. */}
+      <PaymentMethodSelect id={`${id}-method`} methods={methods} defaultId={line.payment_method_id || null} defaultKind={line.method || "cash"} canAdd={canAddMethod} />
       <Field id={`${id}-reference`} label="Reference" bad={fields.reference?.[0]}>
         <input className="field" id={`${id}-reference`} name="reference" maxLength={100} autoComplete="off" defaultValue={line.reference} />
       </Field>
@@ -214,9 +209,9 @@ export function QuickReceive({ customer, owed, currency, base, date, rate: depos
  * Record a refund against it: a supplier's refund of a credit or advance of ours, from the deposit line, as Refunds
  * records it (never more than is left of the one chosen), into undeposited funds on the deposit's date.
  */
-export function QuickRefund({ supplier, credits, currency, base, date, rate: depositRate, line, onRecorded, onClose }: {
+export function QuickRefund({ supplier, credits, currency, base, date, rate: depositRate, line, methods, canAddMethod, onRecorded, onClose }: {
   supplier: { id: string; name: string }; credits: OpenCredit[]; currency: string; base: string; date: string; rate: string;
-  line: DepositLineInput; onRecorded: (p: RecordedPayment) => void; onClose: () => void;
+  line: DepositLineInput; methods: readonly PaymentMethod[]; canAddMethod: boolean; onRecorded: (p: RecordedPayment) => void; onClose: () => void;
 }) {
   const id = useId();
   const { date: day } = useDates();
@@ -229,7 +224,6 @@ export function QuickRefund({ supplier, credits, currency, base, date, rate: dep
   const startFor = (cr: OpenCredit | undefined) => groupAmount(cr && (fromLine === "" || parse(fromLine) > parse(cr.open)) ? cr.open : fromLine);
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   const amount = typedAmount ?? startFor(credit);
-  const [method, setMethod] = useState(METHODS.includes(line.method) ? line.method : "cash");
   const [rate, setRate] = useState(depositRate.trim());
   const foreign = currency !== base;
   const tooMuch = credit && above(amount) && parse(cleanAmount(amount) ?? "0") > parse(credit.open) ? `${credit.label} has only ${formatAmount(credit.open)} left to refund.` : null;
@@ -260,11 +254,8 @@ export function QuickRefund({ supplier, credits, currency, base, date, rate: dep
         <input className={`field num text-right ${fields.amount || tooMuch ? "!border-bad" : ""}`} id={`${id}-amount`} name="amount" inputMode="decimal" autoComplete="off"
           value={amount} onChange={(e) => setTypedAmount(e.target.value)} />
       </Field>
-      <Field id={`${id}-method`} label="Payment method">
-        <select className="field" id={`${id}-method`} name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-          {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
-        </select>
-      </Field>
+      {/* 173: the company's methods, the line's own first (as on the deposit), with + Add new for whoever may add one. */}
+      <PaymentMethodSelect id={`${id}-method`} methods={methods} defaultId={line.payment_method_id || null} defaultKind={line.method || "cash"} canAdd={canAddMethod} />
       <Field id={`${id}-reference`} label="Reference" bad={fields.reference?.[0]}>
         <input className="field" id={`${id}-reference`} name="reference" maxLength={100} autoComplete="off" defaultValue={line.reference} />
       </Field>

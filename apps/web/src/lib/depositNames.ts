@@ -157,6 +157,8 @@ export interface RecordedPayment {
   contact?: { name: string } | null;
   payment_date: string;
   method: string;
+  /** 173: the company's method it was paid by (none: its kind's built-in). */
+  payment_method_id?: string | null;
   reference: string | null;
   currency: string;
   amount: string;
@@ -180,7 +182,8 @@ export function waitingFrom(p: RecordedPayment, base: string): WaitingPayment {
     const moved = p.account_amount ? scaled(p.account_amount) : toBase(scaled(p.amount), rate) ?? 0n;
     booked = moved - (fee === 0n ? 0n : toBase(fee, rate) ?? 0n);
   }
-  return { id: p.id, date: p.payment_date, contact_id: p.contact_id, received_from: p.contact?.name ?? null, method: p.method, reference: p.reference,
+  return { id: p.id, date: p.payment_date, contact_id: p.contact_id, received_from: p.contact?.name ?? null, method: p.method,
+    ...(p.payment_method_id ? { payment_method_id: p.payment_method_id } : {}), reference: p.reference,
     currency: p.currency, amount: toString(amount), booked: toString(booked) };
 }
 
