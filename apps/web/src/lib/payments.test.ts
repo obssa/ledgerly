@@ -120,6 +120,18 @@ describe("a payment through an account in another currency", () => {
     expect(paymentAccounts(accounts, "ETB", "ETB").map((a) => a.id)).toEqual(["birr"]);
   });
 
+  it("lists the accounts in a third currency after them, greyed with why (27 Dec 2026)", async () => {
+    const { paymentAccountChoices } = await import("./payments");
+    const accounts = [{ id: "birr", currency: null }, { id: "eur", currency: "EUR" }, { id: "usd", currency: "USD" }];
+    const usd = paymentAccountChoices(accounts, "USD", "ETB");
+    expect(usd.usable.map((a) => a.id)).toEqual(["usd", "birr"]);
+    expect(usd.listed.map((a) => a.id)).toEqual(["usd", "birr", "eur"]);
+    expect(usd.refused).toEqual({ eur: "Kept in EUR: a payment in USD goes through an account in USD or ETB. Move money between currencies with a transfer." });
+    const birr = paymentAccountChoices(accounts, "ETB", "ETB");
+    expect(birr.listed.map((a) => a.id)).toEqual(["birr", "eur", "usd"]);
+    expect(birr.refused.usd).toBe("Kept in USD: a payment in ETB goes through an account in ETB. Move money between currencies with a transfer.");
+  });
+
   it("works out the bank's rate from what the account moved", async () => {
     const { bankRate } = await import("./payments");
     expect(bankRate("14000", "100")).toBe("140.000000");

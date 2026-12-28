@@ -75,6 +75,32 @@ final class BankDepositTest extends TestCase
         return (string) \Brick\Math\BigDecimal::of($a)->plus($b)->toScale(2);
     }
 
+    /** What an account holds in its own currency: an account kept in another one sums its amounts in it (137). */
+    private function held(string $account): string
+    {
+        return (string) $this->owner()->table('journal_lines')->where(['company_id' => $this->c['company'], 'account_id' => $account])
+            ->selectRaw('coalesce(sum(amount_txn), 0)::numeric(20,2)::text AS b')->value('b');
+    }
+
+    private function system(string $key): string
+    {
+        return (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => $key])->value('id');
+    }
+
+    /** A deposit's journal lines, by account: each line's [debit, credit, amount in the entry's currency]. */
+    private function entryLines(string $entry): \Illuminate\Support\Collection
+    {
+        return $this->owner()->table('journal_lines')->where(['company_id' => $this->c['company'], 'journal_entry_id' => $entry])->orderBy('line_no')
+            ->get(['account_id', 'debit', 'credit', 'amount_txn'])
+            ->map(fn ($l) => ['account' => $l->account_id, 'line' => [$this->plus((string) $l->debit, '0'), $this->plus((string) $l->credit, '0'), $this->plus((string) $l->amount_txn, '0')]]);
+    }
+
+    /** A dollar payment from the fixture's customer into undeposited funds: USD 100.00 less a USD 2.00 fee, ETB 15,500.00 received. */
+    private function dollars(string $reference = 'CHQ-USD'): string
+    {
+        return $this->received('100', ['currency' => 'USD', 'account_amount' => '15500', 'fee' => '2', 'reference' => $reference]);
+    }
+
     public function test_a_deposit_banks_waiting_payments_other_money_and_keeps_cash_back(): void
     {
         $first = $this->received('300');
@@ -189,6 +215,112 @@ final class BankDepositTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
         $this->deposit(['bank_account_id' => $nib, 'lines' => [['account_id' => $nib, 'amount' => '10']]])
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+    }
+
+    public function test_a_deposit_into_a_dollar_account_moves_dollar_payments_at_their_booked_value_and_other_money_at_its_rate(): void
+    {
+        // Booked in undeposited funds at the rate the payment was received at: 15,500 / 100 = 155; less the fee at that
+        // rate (310.00), ETB 15,190.00 for USD 98.00.
+        $usdPayment = $this->dollars();
+        $birrPayment = $this->received('300');
+        $usd = $this->postJson('/api/v1/bank-accounts', ['name' => 'CBE dollars', 'kind' => 'bank', 'currency' => 'USD'], $this->h)->assertCreated()->json('id');
+        $eur = $this->postJson('/api/v1/bank-accounts', ['name' => 'Euro wallet', 'kind' => 'mobile_money', 'currency' => 'EUR'], $this->h)->assertCreated()->json('id');
+
+        $options = $this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk();
+        $waiting = collect($options->json('waiting'))->keyBy('id');
+        $this->assertSame(['USD', '98.00', '15190.00'], [$waiting[$usdPayment]['currency'], $waiting[$usdPayment]['amount'], $waiting[$usdPayment]['booked']]);
+        $this->assertSame(['ETB', '300.00', '300.00'], [$waiting[$birrPayment]['currency'], $waiting[$birrPayment]['amount'], $waiting[$birrPayment]['booked']]);
+        $banks = collect($options->json('bank_accounts'))->keyBy('id');
+        $this->assertSame(['USD', 'EUR', 'ETB'], [$banks[$usd]['currency'], $banks[$eur]['currency'], $banks[$this->c['bank']]['currency']], 'every account, with its currency');
+        $this->assertSame('ETB', collect($options->json('accounts'))->firstWhere('id', $this->c['equity'])['currency']);
+        $this->getJson('/api/v1/bank-deposits', $this->h)->assertOk()->assertJsonPath('waiting.total', '15490.00');   // what waits, in birr as booked
+
+        // What a dollar deposit cannot take: a birr payment, an account in a third currency.
+        $this->deposit(['bank_account_id' => $usd, 'fx_rate' => '156', 'payments' => [$birrPayment]])->assertUnprocessable()->assertJsonValidationErrors('payments.0');
+        $this->deposit(['bank_account_id' => $usd, 'fx_rate' => '156', 'lines' => [['account_id' => $eur, 'amount' => '10']]])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->deposit(['bank_account_id' => $eur, 'fx_rate' => '170', 'payments' => [$usdPayment]])->assertUnprocessable()->assertJsonValidationErrors('payments.0');
+
+        // USD 98.00 of payments, USD 50.00 the owner put in, USD 20.00 kept back in the till, at 156.
+        $made = $this->deposit(['bank_account_id' => $usd, 'fx_rate' => '156', 'payments' => [$usdPayment],
+            'lines' => [['account_id' => $this->c['equity'], 'amount' => '50', 'description' => 'Owner put in']],
+            'cash_back_account_id' => $this->cash, 'cash_back_amount' => '20'])
+            ->assertCreated()->assertJsonPath('currency', 'USD')->assertJsonPath('fx_rate', '156')->assertJsonPath('total', '128.00')
+            ->assertJsonPath('total_base', '19870.00')->assertJsonPath('lines.0.amount', '98.00')->assertJsonPath('lines.0.payment', null);
+        $lines = $this->entryLines($made->json('journal_entry.id'));
+        // Dr the dollar account: what the lines are worth less the cash back (15,190 + 7,800 - 3,120); no exchange line.
+        $this->assertEquals([
+            ['account' => $usd, 'line' => ['19870.00', '0.00', '128.00']],
+            ['account' => $this->cash, 'line' => ['3120.00', '0.00', '20.00']],
+            ['account' => $this->undeposited, 'line' => ['0.00', '15190.00', '-98.00']],
+            ['account' => $this->c['equity'], 'line' => ['0.00', '7800.00', '-50.00']],
+        ], $lines->all());
+        $this->assertSame('128.00', $this->held($usd));
+        $this->assertSame('0.00', $this->balance($this->system('fx_gain_loss')));
+        $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $made->json('id'), 'action' => 'deposit_made'])->count());
+
+        // Edited: no cash back, at 157; the payment keeps its booked value.
+        $edited = $this->putJson('/api/v1/bank-deposits/' . $made->json('id'), ['date' => '2026-11-10', 'bank_account_id' => $usd, 'fx_rate' => '157',
+            'payments' => [$usdPayment], 'lines' => [['account_id' => $this->c['equity'], 'amount' => '50']], 'reason' => 'Nothing was kept back'], $this->h)
+            ->assertOk()->assertJsonPath('version', 2)->assertJsonPath('total', '148.00')->assertJsonPath('fx_rate', '157')->assertJsonPath('total_base', '23040.00');
+        $this->assertSame('148.00', $this->held($usd));
+        $audit = $this->owner()->table('audit_log')->where(['subject_id' => $edited->json('id'), 'action' => 'deposit_edited'])->first();
+        $this->assertSame(['156', '157'], [json_decode($audit->before, true)['rate'], json_decode($audit->after, true)['rate']]);
+
+        // Without a rate, the company's rate for the date.
+        $this->postJson('/api/v1/exchange-rates', ['currency' => 'USD', 'rate_date' => '2026-11-12', 'rate' => '155.5'], $this->h)->assertCreated();
+        $this->deposit(['date' => '2026-11-12', 'bank_account_id' => $usd, 'lines' => [['account_id' => $this->c['equity'], 'amount' => '10']]])
+            ->assertCreated()->assertJsonPath('fx_rate', '155.5')->assertJsonPath('total_base', '1555.00');
+
+        // Voided: the dollar payment waits again, and the account is back where it was before.
+        $this->postJson('/api/v1/bank-deposits/' . $edited->json('id') . '/void', ['reason' => 'Wrong account'], $this->h)->assertOk()->assertJsonPath('status', 'voided');
+        $this->assertSame('10.00', $this->held($usd));
+        $this->assertContains($usdPayment, array_column($this->getJson('/api/v1/bank-deposits/options', $this->h)->json('waiting'), 'id'));
+
+        // Another company sees neither the dollar deposit nor the dollar payment waiting.
+        $b = $this->companyWithRecords('usd-b@example.test', 'Blue Nile Traders');
+        $hb = ['X-Company-Id' => $b['company']];
+        $this->getJson('/api/v1/bank-deposits/' . $made->json('id'), $hb)->assertNotFound();
+        $this->assertNotContains($usdPayment, array_column($this->getJson('/api/v1/bank-deposits/options', $hb)->assertOk()->json('waiting'), 'id'));
+        $this->assertNull(collect($this->getJson('/api/v1/bank-deposits/options', $hb)->json('bank_accounts'))->firstWhere('id', $usd));
+    }
+
+    public function test_a_birr_deposit_takes_a_dollar_payment_for_what_the_bank_gave_and_books_the_difference(): void
+    {
+        $payment = $this->dollars();
+        $fx = $this->system('fx_gain_loss');
+        $bankBefore = $this->balance($this->c['bank']);
+
+        // "Banked" must be more than nothing.
+        $this->deposit(['payments' => [$payment], 'banked' => [$payment => '0']])->assertUnprocessable()->assertJsonValidationErrors("banked.{$payment}");
+
+        // The bank gave ETB 15,800.00 for the USD 98.00 booked at ETB 15,190.00: a gain of 610.00.
+        $made = $this->deposit(['payments' => [$payment], 'banked' => [$payment => '15800']])
+            ->assertCreated()->assertJsonPath('currency', 'ETB')->assertJsonPath('fx_rate', '1')->assertJsonPath('total', '15800.00')
+            ->assertJsonPath('total_base', null)->assertJsonPath('lines.0.amount', '15800.00')
+            ->assertJsonPath('lines.0.payment.currency', 'USD')->assertJsonPath('lines.0.payment.amount', '98.00');
+        $this->assertEquals([
+            ['account' => $this->c['bank'], 'line' => ['15800.00', '0.00', '15800.00']],
+            ['account' => $this->undeposited, 'line' => ['0.00', '15190.00', '-15190.00']],
+            ['account' => $fx, 'line' => ['0.00', '610.00', '-610.00']],
+        ], $this->entryLines($made->json('journal_entry.id'))->all());
+        $this->assertSame($this->plus($bankBefore, '15800'), $this->balance($this->c['bank']));
+        $this->assertSame('-610.00', $this->balance($fx));
+
+        // Edited to what the bank's slip really said, ETB 15,000.00: a loss of 190.00 instead.
+        $edited = $this->putJson('/api/v1/bank-deposits/' . $made->json('id'), ['date' => '2026-11-10', 'bank_account_id' => $this->c['bank'],
+            'payments' => [$payment], 'banked' => [$payment => '15000'], 'reason' => 'The slip said 15,000'], $this->h)
+            ->assertOk()->assertJsonPath('version', 2)->assertJsonPath('total', '15000.00');
+        $this->assertContains(['account' => $fx, 'line' => ['190.00', '0.00', '190.00']], $this->entryLines($edited->json('journal_entry.id'))->all());
+        $this->assertSame('190.00', $this->balance($fx));
+        $this->assertSame($this->plus($bankBefore, '15000'), $this->balance($this->c['bank']));
+
+        // Voided: no gain or loss is left, and the payment waits again; then banked at its booked value, it has none.
+        $this->postJson('/api/v1/bank-deposits/' . $edited->json('id') . '/void', ['reason' => 'Banked twice'], $this->h)->assertOk();
+        $this->assertSame('0.00', $this->balance($fx));
+        $this->deposit(['payments' => [$payment]])->assertCreated()->assertJsonPath('total', '15190.00');
+        $this->assertSame('0.00', $this->balance($fx));
+        $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $edited->json('id'), 'action' => 'deposit_voided'])->count());
     }
 
     public function test_viewers_see_deposits_and_cannot_make_one(): void

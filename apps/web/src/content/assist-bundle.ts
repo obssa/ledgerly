@@ -3176,6 +3176,7 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "the bank gave a different rate for the dollar payment",
    "exchange gain when a customer pays in usd",
    "work out the birr amount of a foreign payment",
+   "why is a bank account greyed out in received into",
    "amount received and allocated do not match",
    "record payment button is greyed out",
    "why can't i record this customer payment",
@@ -4103,6 +4104,7 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which rate does paying a dollar bill use",
    "exchange loss on paying a foreign bill",
    "the bank took a different birr amount for the dollar bill",
+   "why is my euro account greyed out in paid from",
    "amount paid and allocated to bills differ",
    "keep the rest as an advance to the supplier",
    "allocated more than i paid the supplier",
@@ -5174,8 +5176,21 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "make a deposit of cash and cheques",
    "i deposited the day's cash",
    "loan or supplier refund banked on the same slip",
-   "can i deposit into a dollar account",
    "what entry does a deposit post"
+  ],
+  "a-deposit-in-another-currency": [
+   "can i deposit into a dollar account",
+   "deposit dollars into my usd bank account",
+   "bank a usd payment into a birr account",
+   "exchange rate on a bank deposit",
+   "deposit foreign currency cash or cheques",
+   "the bank gave a different birr amount for my dollar payment",
+   "exchange gain or loss when i bank dollars",
+   "why is my euro payment not on the dollar deposit",
+   "make a deposit in another currency",
+   "an account is greyed out on my dollar deposit",
+   "see the deposit total in birr as well as dollars",
+   "bank converted my dollars to birr when i deposited"
   ],
   "save-a-draft": [
    "save a deposit and finish later",

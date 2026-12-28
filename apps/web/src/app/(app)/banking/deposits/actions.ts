@@ -33,17 +33,22 @@ const json = <T,>(form: FormData, name: string, fallback: T): T => {
 };
 
 /**
- * Makes a deposit, or (with an id and a reason) saves its edit. The payments and the other lines come as JSON from the
- * form's own state. "Save and new" opens a blank form saying what was saved; "Save and close" opens the deposit.
+ * Makes a deposit, or (with an id and a reason) saves its edit. The payments, what the bank gave for those in another
+ * currency, and the other lines come as JSON from the form's own state. "Save and new" opens a blank form saying what was saved; "Save and close" opens the deposit.
  * Save draft keeps a new one to finish later (E2); a reopened draft is posted and is gone.
  */
 export async function saveDeposit(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const id = text(form, "id");
   const amount = (v: string | undefined) => (v ?? "").replace(/[,\s]/g, "");
+  const banked = json<Record<string, string>>(form, "banked", {});
   const body: Record<string, unknown> = {
     date: text(form, "date") ?? "", bank_account_id: text(form, "bank_account_id") ?? "",
     payments: json<string[]>(form, "payments", []), lines: json<Record<string, string>[]>(form, "lines", []),
+    // 170: the rate of a deposit into an account in another currency (none in the company's), and what the bank gave
+    // for each payment in another currency on a deposit in the company's.
+    ...(text(form, "fx_rate") ? { fx_rate: text(form, "fx_rate") } : {}),
+    ...(Object.keys(banked).length > 0 ? { banked } : {}),
     ...(text(form, "memo") ? { memo: text(form, "memo") } : {}),
     ...(text(form, "slip_number") ? { slip_number: text(form, "slip_number") } : {}),
     ...(amount(text(form, "cash_back_amount")) ? { cash_back_amount: amount(text(form, "cash_back_amount")), cash_back_account_id: text(form, "cash_back_account_id") ?? null } : {}),

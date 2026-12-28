@@ -512,7 +512,10 @@ export interface BankDepositRow {
   lines: number;
 }
 
-/** A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee). */
+/**
+ * A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee), in
+ * its own currency; booked: what that was worth in the company's currency when it was received.
+ */
 export interface WaitingPayment {
   id: string;
   date: string;
@@ -520,7 +523,9 @@ export interface WaitingPayment {
   received_from: string | null;
   method: string;
   reference: string | null;
+  currency: string;
   amount: string;
+  booked: string;
 }
 
 /** An account named on a deposit; kind when it is a bank, wallet or cash account (money from another of the company's own). */
@@ -531,6 +536,8 @@ export interface BankDepositLine {
   kind: "payment" | "other";
   payment_id: string | null;
   payment_date: string | null;
+  /** A payment in another currency than the deposit's: what it was in its own (less the fee). amount is what the bank gave. */
+  payment?: { currency: string; amount: string } | null;
   contact_id: string | null;
   received_from: string | null;
   account: DepositAccount | null;
@@ -552,7 +559,12 @@ export interface BankDepositDetail {
   version: number;
   status: "posted" | "voided" | "replaced";
   date: string;
+  /** The account's currency; with its rate to the company's (1 in the company's own). */
   currency: string;
+  fx_rate?: string;
+  base_currency?: string;
+  /** In another currency: what the account took, in the company's currency. */
+  total_base?: string | null;
   bank_account: DepositAccount;
   memo: string | null;
   slip_number: string | null;
@@ -576,11 +588,14 @@ export interface BankDepositDetail {
 export interface BankDepositOptions {
   base_currency: string;
   next_number: number;
-  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance?: string }[];
-  /** Only for whoever may see balances (160). */
+  /** Each in its currency; balance in that currency, only for whoever may see balances (160). */
+  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; currency: string; balance?: string }[];
+  /** In the company's currency; only for whoever may see balances (160). */
   undeposited_balance?: string;
+  /** Every payment waiting, in any currency. */
   waiting: WaitingPayment[];
-  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
+  /** Every account a line may use, with the currency it is kept in: a deposit takes those in its currency or the company's. */
+  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null; currency: string }[];
   /** The main accounts above those of accounts that a deposit may not use (archived, kept by documents): headings. */
   accounts_above?: ListedAccount[];
   names: { id: string; name: string; kind: "customer" | "supplier" | "other" }[];
@@ -3141,7 +3156,7 @@ export const ledgerly = {
   reviewStatementLine: (id: string, step: "match" | "categorise" | "split" | "exclude" | "undo", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<StatementLine>(`statement-lines/${encodeURIComponent(id)}/${step}`, { ...ctx, method: "POST", body }),
   bankDeposits: (query: { from?: string; to?: string; bank_account_id?: string; status?: string; search?: string }, ctx: RequestOptions) =>
-    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
+    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; base_currency?: string; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
   bankDepositOptions: (depositId: string | undefined, ctx: RequestOptions) =>
     api<BankDepositOptions>("bank-deposits/options", { ...ctx, query: depositId ? { deposit_id: depositId } : {} }),
   bankDeposit: (id: string, ctx: RequestOptions) => api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, ctx),
