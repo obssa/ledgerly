@@ -4,11 +4,10 @@ import { DismissMenus } from "./DismissMenus";
 import { EntryClose } from "@/components/entry/EntryShell";
 import { MenuButton } from "./Sidebar";
 import { NewMenu, SectionTabs } from "./SectionNav";
-import { InstallButton } from "@/components/InstallApp";
 
 /**
- * The bar over every page: the company being worked in, the search that opens anything (Ctrl+K), Install app (components/InstallApp), Help (the assistant, components/assist),
- * the "+ New" menu and who is signed in; under it,
+ * The bar over every page: the company being worked in, the search that opens anything (Ctrl+K), Help (the assistant,
+ * components/assist), the "+ New" menu and who is signed in (Install the app is in its menu); under it,
  * the tabs of the section being worked in. Where you are is the one breadcrumb under the tabs (PageTitle, PageCrumbs).
  */
 export function Topbar({ user, company, help }: { user: ReactNode; company?: ReactNode; help?: ReactNode }) {
@@ -22,7 +21,6 @@ export function Topbar({ user, company, help }: { user: ReactNode; company?: Rea
           <CommandPalette />
         </div>
         <div className="ml-auto flex items-center gap-2 md:ml-0">
-          <InstallButton />
           {help}
           <NewMenu />
           {user}
