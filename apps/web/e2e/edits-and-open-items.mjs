@@ -1083,8 +1083,9 @@ try {
       check(!(await rail.isVisible()), `${label}: the side menu still shows on the form`);
       check(await close.count() === 1 && /Close/.test(await textOf(close.first())), `${label}: ${await close.count()} Close buttons show on the form, not one`);
       check(await $("[data-page-title] [data-entry-close]").count() === 1, `${label}: Close is not in the form's title bar`);
-      check(!(await $("[data-entry-bar] [data-entry-close]").count()), `${label}: the save bar shows a Close as well as the title bar`);
-      check(!(await $("[data-entry-bar]").getByRole("link", { name: "Cancel", exact: true }).count()), `${label}: the save bar still has Cancel beside Close`);
+      // <html> carries data-entry-bar too (entryMode), so the bar itself is div[data-entry-bar].
+      check(!(await $("div[data-entry-bar] [data-entry-close]").count()), `${label}: the save bar shows a Close as well as the title bar`);
+      check(!(await $("div[data-entry-bar]").getByRole("link", { name: "Cancel", exact: true }).count()), `${label}: the save bar still has Cancel beside Close`);
       const box = await close.first().boundingBox();
       const bar = await $("[data-page-title]").first().boundingBox();
       check(box && bar && box.y >= bar.y && box.y + box.height <= bar.y + bar.height + 1 && box.x + box.width > 1366 - 120,
@@ -1127,7 +1128,7 @@ try {
       await page.waitForURL(at("/bills/new"), { timeout: WAIT });
       await landed();
       check(await close.count() === 1, `on a phone, ${await close.count()} Close buttons show on the form, not one`);
-      check(await $("[data-entry-bar] [data-entry-close]").count() === 1, "on a phone, Close is not in the save bar");
+      check(await $("div[data-entry-bar] [data-entry-close]").count() === 1, "on a phone, Close is not in the save bar");
       const box = await close.first().boundingBox();
       check(box && box.y + box.height > 844 - 160 && box.x < 100, `on a phone, Close is not at the foot on the left (${JSON.stringify(box)})`);
       await close.first().click();
