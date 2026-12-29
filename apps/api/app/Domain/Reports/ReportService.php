@@ -633,11 +633,11 @@ final class ReportService
      *
      * @return array{accounts: list<array<string, mixed>>, truncated: bool, totals: array<string, string>}
      */
-    public function generalLedger(string $companyId, string $base, string $from, string $to, ?string $accountId = null, array $dimensions = [], bool $withSubs = false, ?LedgerFilter $filter = null): array
+    public function generalLedger(string $companyId, string $base, string $from, string $to, ?string $accountId = null, array $dimensions = [], bool $withSubs = false, ?ReportFilter $filter = null): array
     {
         // One account, or (from a parent's total on a report) the account with its sub-accounts, each under its own heading;
-        // or whatever a report's amount asked for (LedgerFilter): its accounts, name, tag, kind of entry, and so on.
-        $filter ??= new LedgerFilter($accountId === null ? null : ($withSubs ? $this->withSubAccounts($companyId, $accountId) : [$accountId]), dimensions: $dimensions);
+        // or whatever a report's amount or the Filter asked for (ReportFilter): its accounts, number, name, kind of entry, and so on.
+        $filter ??= new ReportFilter($accountId === null ? null : ($withSubs ? $this->withSubAccounts($companyId, $accountId) : [$accountId]), dimensions: $dimensions);
         $scoped = fn ($q) => $filter->apply($q, $companyId);
         $opening = $scoped(DB::table('journal_lines as l'))->where('l.entry_date', '<', $from)->groupBy('l.account_id')
             ->select('l.account_id')->selectRaw('sum(l.debit - l.credit)::numeric(20,2)::text AS balance')->pluck('balance', 'account_id');
@@ -702,24 +702,19 @@ final class ReportService
      * The Journal report: every entry of a period with all its lines, entry by entry in date and
      * number order, each line with its account and the same fields as the general ledger (transaction type, number,
      * name, memo, due date, foreign amount, currency, rate, location, class, project, created and posted by). An open
-     * end ("All dates") has no bound; the source is a key of the one list of kinds (JournalSources).
+     * end ("All dates") has no bound. The Filter (ReportFilter) picks lines as the general ledger does: an entry's own
+     * number, type, currency, method or who entered it brings all its lines; an account, name, location, class,
+     * project, amount or words only the lines that have it (a filtered journal may not balance).
      *
      * @return array{lines: list<array<string, mixed>>, truncated: bool}
      */
-    public function journal(string $companyId, string $base, ?string $from, ?string $to, ?string $source = null, array $dims = []): array
+    public function journal(string $companyId, string $base, ?string $from, ?string $to, ?ReportFilter $filter = null): array
     {
         $lines = $this->withTransactions(DB::table('journal_lines as l')->where('l.company_id', $companyId), $base)
-            ->where(function ($q) use ($dims) {
-                foreach (DimensionFilter::COLUMNS as $column) {   // fixed column names; the ids are bound
-                    if (isset($dims[$column])) {
-                        $q->where("l.{$column}", $dims[$column]);
-                    }
-                }
-            })
+            ->when($filter !== null && $filter->any(), fn ($b) => $filter->apply($b, $companyId))
             ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'l.company_id')->on('a.id', '=', 'l.account_id'))
             ->when($from, fn ($b, $v) => $b->where('l.entry_date', '>=', $v))
             ->when($to, fn ($b, $v) => $b->where('l.entry_date', '<=', $v))
-            ->when($source, fn ($b, $v) => \App\Domain\Ledger\JournalSources::narrow($b, $v, 'e'))
             ->addSelect(['a.code as account_code', 'a.name as account_name'])
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(self::GL_MAX_LINES + 1)
             ->get();

@@ -78,8 +78,9 @@ describe("what the assistant can be asked for, held to the app", () => {
         expect(REPORTS.some((r) => r.href === l.by!.report) || isTxReport(l.by.report.split("/").pop()), l.by.report).toBe(true);
       }
     }
-    expect(readFileSync("src/components/TransactionReportView.tsx", "utf8")).toContain("q.contact_id");
-    expect(api("TransactionReportController")).toMatch(/'contact_id' => \['nullable', 'uuid'\]/);
+    // The list reads it through the Filter bar's registry, as the list's Name (step 11).
+    expect(readFileSync("src/lib/reportFilters.ts", "utf8")).toMatch(/values\(q, "contact_id"\)/);
+    expect(api("TransactionReportController")).toMatch(/'contact_id' => \['nullable', 'uuid'/);
   });
 
   it("asks for permissions the API has", () => {

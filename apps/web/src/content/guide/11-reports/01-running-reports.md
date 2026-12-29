@@ -64,13 +64,66 @@ other reports open without a comparison.
 
 ![The profit and loss with Compare with open, comparing the period with the same period last year](shot:reports-compare)
 
+## Filter a report
+
+The general ledger, the journal report, the transaction list by date, the invoice and bill lists, open invoices,
+unpaid bills, payments received and payments made have a **Filter** button in the period form.
+
+1. Click **Filter**. The filters that report takes open under the period.
+2. Fill in the ones you want. In **Account**, **Name** and **Transaction type**, hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on
+   a Mac) to choose several.
+3. Click **Run report**.
+
+Each filter in use shows as a chip above the report, such as **No. INV-0012** or **Amount 10,000.00 or more**, and
+**Filter** shows how many are in use. Click the **×** on a chip to take that filter away, or **Clear all** to take them
+all away. The filters are in the page's address, so a bookmark or a link you send opens the report filtered the same
+way. They are printed under the report's title and go with the CSV, the Excel file, the printout, **Customize** and
+**Save**.
+
+| Filter | What it finds |
+| --- | --- |
+| **Number** | The whole number, in capitals or not: **inv-0012** finds INV-0012 but not INV-00120. On the general ledger, journal report and transaction list it also finds a payment's reference, a journal's number (such as **JE-14**), a deposit (**DEP-3**) or a transfer (**TRF-2**), and the entries that reverse them. |
+| **Their reference** | The customer's or supplier's own number, anywhere in it: **R-10** finds R-100. On the payments lists, the payments applied to a document with that reference. |
+| **Account** | One or more accounts. Tick **With their sub-accounts** to add the accounts under them. On the invoice and bill lists: the documents with a line on the account. On the payments lists: the account the money went into or came out of. |
+| **Kind of account** | On the general ledger, journal report and transaction list: accounts of one kind, such as **Expense accounts**. |
+| **Name** | One or more customers and suppliers, or **No name**, as the **Name** column shows them: a line's own name, otherwise the name on its invoice, bill or payment. |
+| **Transaction type** | On the general ledger, journal report and transaction list: one or more kinds, such as **Invoices** and **Payments received**. |
+| **Words in the memo or description** | Words anywhere in a memo, a line's description or a document's notes. A **%** or **_** you type is looked for as itself. |
+| **Amount from** and **to** | Amounts in your company's currency, the two figures included. Leave one empty for "or more" or "up to". On the general ledger and journal report: a line's debit or credit. On the transaction list: the transaction's total. On the lists: the document's or payment's amount. |
+| **Currency** | Transactions in one currency. |
+| **Payment method** | **Cash**, **Bank transfer**, **Cheque**, **Card**, **Mobile money** or **Other**: a payment's method, or an expense's or cash sale's. |
+| **Location**, **Class**, **Project** | One of them, or **With no location** (class, project). Shown when your company uses them. |
+| **Tag** | Transactions with the tag, as the profit by tag counts them. |
+| **Entered by** | The person who made the document, or who posted the entry or payment. |
+
+Each report shows only the filters it takes. The invoice and bill lists have no **Payment method**, and the payments
+lists have no **Words**, **Location**, **Class**, **Project** or **Tag**: a payment has none of these.
+
+For example:
+
+- **The general ledger for INV-0012**: on **Reports › General ledger**, choose **All dates**, click **Filter**, type
+  **INV-0012** in **Number** and click **Run report**. Only the accounts the invoice posted to are listed, such as
+  Accounts receivable, the income account and the VAT account, each with the invoice's line. If it was voided, the
+  reversing lines are there too.
+- **Payments received from Abebe Trading over 10,000.00**: open **Payments received**, click **Filter**, choose
+  **Abebe Trading** in **Name**, type **10,000.00** in **Amount from** and click **Run report**. The chips read
+  **Name: Abebe Trading** and **Amount 10,000.00 or more**.
+- **Bills from two suppliers in dollars**: on the **Bill list**, choose both suppliers in **Name** and **USD** in
+  **Currency**.
+
+> [!NOTE]
+> On the general ledger and the journal report the filter picks lines, so a filtered journal may not balance. The
+> transaction list and the other lists pick whole transactions.
+
 ## Filter by location, class or project
 
 If your company uses locations or classes (see [Tracking](guide:settings/tracking)), the period form has **Class** and
-**Location** lists on the profit and loss, balance sheet, cash flow, trial balance, ageing and transaction reports.
-Choose one and click **Run report**. The filter is printed under the report's title.
+**Location** lists on the profit and loss, balance sheet, cash flow, trial balance and ageing reports. Choose one and
+click **Run report**. The filter is printed under the report's title.
 
-The general ledger also filters by **Project**, and the custom report by **Project**, **Location** and **Class**.
+On the general ledger, the journal report and the transaction lists, **Location**, **Class** and **Project** are under
+**Filter** (see [Filter a report](#filter-a-report)). The custom report filters by **Project**, **Location** and
+**Class**.
 
 > [!IMPORTANT]
 > A balance sheet, trial balance or cash flow filtered by class or location counts only the lines that carry it. The

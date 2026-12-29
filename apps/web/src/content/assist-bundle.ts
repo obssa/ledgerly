@@ -8083,6 +8083,30 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "compare with custom dates",
    "change columns against the first comparison"
   ],
+  "filter-a-report": [
+   "filter a report",
+   "general ledger for inv-0012",
+   "general ledger for one invoice number",
+   "payments received from abebe trading over 10,000.00",
+   "payments over 10000 from one customer",
+   "find a transaction by its number on a report",
+   "filter by supplier's bill number",
+   "show only amounts between two figures",
+   "report for several customers at once",
+   "lines with no name",
+   "filter by words in the memo",
+   "transactions in dollars only",
+   "payments by bank transfer only",
+   "who entered these transactions",
+   "remove a filter from a report",
+   "clear all filters",
+   "what are the chips above the report",
+   "does the filter go with the export",
+   "send a filtered report link",
+   "filter the journal by account",
+   "general ledger for two accounts",
+   "invoices over 50,000 for one customer"
+  ],
   "filter-by-location-class-or-project": [
    "report for one branch only",
    "show only one department on a report",
@@ -8479,7 +8503,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what is the split column",
    "ledger for one transaction type only",
    "add journal no. or created by columns",
-   "reclassify lines button"
+   "reclassify lines button",
+   "general ledger filtered by name",
+   "ledger lines over an amount"
   ],
   "journal-report": [
    "all journal entries listed with debits and credits",
@@ -8492,7 +8518,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "daybook of every entry",
    "journal report for one transaction type",
    "journal report shows only 5,000 lines",
-   "depreciation and year-end close entries"
+   "depreciation and year-end close entries",
+   "journal report for one account",
+   "journal of invoices and bills only"
   ],
   "transaction-list-by-date": [
    "every transaction in date order",
@@ -8504,7 +8532,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "list only one kind of transaction in a period",
    "where is the transaction list",
    "chronological list of entries",
-   "group transactions by type or month"
+   "group transactions by type or month",
+   "transaction list for one customer",
+   "transactions over 10,000"
   ],
   "changes-who-changed-what": [
    "who edited this invoice",
@@ -8582,7 +8612,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "invoices that are draft or awaiting approval",
    "paid invoices for a period",
    "purchase register of all bills",
-   "what does all but void mean"
+   "what does all but void mean",
+   "bills with supplier reference r-100",
+   "invoice list for one customer"
   ],
   "payments-received-and-payments-made": [
    "list of customer payments",
@@ -8595,7 +8627,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "collections report",
    "applied to (their nos.) column",
    "cash disbursements report",
-   "who paid me this week"
+   "who paid me this week",
+   "payments made by cheque",
+   "payments received over an amount"
   ],
   "inventory-valuation": [
    "how much is my stock worth",

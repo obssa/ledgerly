@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Domain\Reports\ReportFilter;
+use App\Domain\Tenancy\Support\CurrentCompany;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The choices of the reports' Filter bar (step 11): the company's customers and suppliers (Name), tags, the people who
+ * entered transactions (Entered by, former members too), the currencies it keeps and the payment methods. Accounts,
+ * locations, classes, projects and the kinds of entry come from where every form reads them. Names only: what a member
+ * who may see reports already sees on them.
+ */
+final class ReportFilterController extends Controller
+{
+    /** Customers and suppliers in one answer; a company with more types the name into the Filter. */
+    public const MAX_NAMES = 5000;
+
+    public function __construct(private readonly CurrentCompany $current)
+    {
+    }
+
+    public function choices(): JsonResponse
+    {
+        $this->authorizeCompany('reports.view');
+        $company = $this->current->get();
+        $id = (string) $company->getKey();
+
+        $names = DB::table('contacts')->where('company_id', $id)->orderBy('name')->orderBy('id')->limit(self::MAX_NAMES + 1)
+            ->get(['id', 'name', 'is_customer', 'is_vendor', 'is_active']);
+        $currencies = DB::table('company_currencies')->where(['company_id' => $id, 'is_enabled' => true])->orderBy('currency')->pluck('currency')
+            ->map(fn ($c) => (string) $c)->reject(fn (string $c) => $c === (string) $company->base_currency)->values()->all();
+
+        return response()->json([
+            'names' => $names->take(self::MAX_NAMES)->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'customer' => (bool) $c->is_customer,
+                'supplier' => (bool) $c->is_vendor, 'active' => (bool) $c->is_active])->values()->all(),
+            'names_truncated' => $names->count() > self::MAX_NAMES,
+            'tags' => DB::table('tags')->where('company_id', $id)->orderBy('name')->get(['id', 'name', 'is_active'])
+                ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'active' => (bool) $t->is_active])->all(),
+            // Everyone who is or was a member: an entry keeps who entered it after they leave.
+            'people' => DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.company_id', $id)
+                ->where('m.status', '<>', 'invited')->orderBy('u.name')->limit(500)->get(['u.id', 'u.name'])->all(),
+            'currencies' => [(string) $company->base_currency, ...$currencies],
+            'methods' => ReportFilter::PAYMENT_METHODS,
+        ]);
+    }
+}

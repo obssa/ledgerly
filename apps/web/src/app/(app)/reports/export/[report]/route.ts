@@ -1,4 +1,4 @@
-import { ledgerFilters } from "@/lib/drill";
+import { ALL_FILTER_FIELDS, exportFilters, isFilterReport } from "@/lib/reportFilters";
 import { pickSource } from "@/lib/journalSources";
 import { COMPARE_FIELDS } from "@/lib/compare";
 import { formatDate, formatDateTime, pickDateFormat } from "@/lib/dates";
@@ -64,10 +64,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       subs: q.get("subs") === "1" ? "1" : undefined, mode: tbPeriod ? "period" : undefined,
       from_period: /^(?:[1-9]|1[0-2])$/.test(q.get("from_period") ?? "") ? (q.get("from_period") as string) : undefined,
       to_period: /^(?:[1-9]|1[0-2])$/.test(q.get("to_period") ?? "") ? (q.get("to_period") as string) : undefined,
-      // The general ledger as an amount's drill-down narrowed it (lib/drill.ts checks each field): the file is the list as seen.
-      ...(report === "general-ledger" ? ledgerFilters(Object.fromEntries(q.entries())) : {}),
       // The comparisons as the page had them (lib/compare.ts reads them; dates as stored or typed the company's way).
       ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, /^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? (q.get(k) as string) : undefined])) };
+    // A report with the Filter bar (lib/reportFilters.ts): exactly the filters it takes, read as its page reads them, so the
+    // file is the list as seen; the export is recorded with them.
+    if (isFilterReport(report)) {
+      for (const k of ALL_FILTER_FIELDS) delete (options as Record<string, unknown>)[k];
+      Object.assign(options, exportFilters(report, q));
+    }
     const cq = Object.fromEntries([...COMPARE_FIELDS, "compare", "pct", "fx"].flatMap((k) => (/^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? [[k, q.get(k) as string]] : [])));
     const { rows, heading, period: periodText, currency: ownCurrency } = await exportRows(report as ExportableReport,
       { from: period.from, to: period.to, as_of: asOf, ...options, cq, periodCtx: period.ctx, calendar: period.ctx.calendar, dateFormat: period.ctx.dateFormat }, ctx);

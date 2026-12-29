@@ -58,7 +58,9 @@ You can compare a custom report with other periods (see
 ![The Saved and scheduled reports page with the form filled in from the profit and loss](shot:reports-save-from-report)
 
 Under the form, "With the options shown on the report: …" lists the settings that are kept with it, such as the
-grouping, columns or comparison.
+grouping, columns or comparison. On the general ledger and the transaction lists, the choices under **Filter** are
+kept too, such as the **Name** and **Amount from** of "payments received from Abebe Trading over 10,000.00". A filter
+with very many accounts or names may be too long to save; Evenbooks says so, and you choose fewer.
 
 You can also save a report from scratch: go to **Reports › Saved reports**, choose the **Report** in the form, and fill
 in the rest.
@@ -71,11 +73,11 @@ in the rest.
 
 ### What can be saved
 
-Profit and loss, balance sheet, trial balance, general ledger (for one account), cash flow statement, changes in
-equity, financial health, profit by location, class or project, the custom report, sales and purchases analysis, AR
-and AP ageing, inventory valuation, stock movement, stock ageing, and the transaction lists (transaction list by date,
-invoice list, open invoices, bill list, unpaid bills, payments received and payments made). Reports without a **Save**
-button cannot be saved.
+Profit and loss, balance sheet, trial balance, general ledger (for an account or with a filter), cash flow statement,
+changes in equity, financial health, profit by location, class or project, the custom report, sales and purchases
+analysis, AR and AP ageing, inventory valuation, stock movement, stock ageing, and the transaction lists (transaction
+list by date, invoice list, open invoices, bill list, unpaid bills, payments received and payments made). Reports
+without a **Save** button, such as the journal report, cannot be saved.
 
 ## Open a saved report
 
