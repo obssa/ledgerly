@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Reports\StockReports;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -22,8 +23,10 @@ final class StockReportController extends Controller
     public function movement(Request $request): JsonResponse
     {
         $this->authorizeCompany('reports.view');
-        $q = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'warehouse_id' => ['nullable', 'uuid']]);
-        $warehouse = $this->warehouse($q['warehouse_id'] ?? null);
+        $q = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']]);
+        // The Filter (step 12): one item, one warehouse, each loaded through the company (ReportFilter).
+        $filter = ReportFilter::of($request, 'stock-movement', $this->current->id());
+        $warehouse = $this->warehouse($filter->warehouseId);
         $to = $q['to'] ?? $this->current->today();
         $from = $q['from'] ?? (DB::table('fiscal_years')->where('company_id', $this->current->id())->where('starts_on', '<=', $to)->where('ends_on', '>=', $to)->value('starts_on')
             ?? (new \DateTimeImmutable($to))->modify('first day of this month')->format('Y-m-d'));
@@ -32,19 +35,20 @@ final class StockReportController extends Controller
             throw ValidationException::withMessages(['to' => ['A report ends on or after it starts.']]);
         }
 
-        return response()->json(['from' => (string) $from, 'to' => $to, 'warehouse' => $warehouse, 'currency' => $this->current->get()->base_currency,
-            ...$this->reports->movement($this->current->id(), (string) $from, $to, $warehouse['id'] ?? null)]);
+        return response()->json(['from' => (string) $from, 'to' => $to, 'warehouse' => $warehouse, 'currency' => $this->current->get()->base_currency, 'filtered' => $filter->any(),
+            ...$this->reports->movement($this->current->id(), (string) $from, $to, $warehouse['id'] ?? null, $filter->itemId)]);
     }
 
     public function ageing(Request $request): JsonResponse
     {
         $this->authorizeCompany('reports.view');
-        $q = $request->validate(['as_of' => ['nullable', 'date_format:Y-m-d'], 'warehouse_id' => ['nullable', 'uuid']]);
-        $warehouse = $this->warehouse($q['warehouse_id'] ?? null);
+        $q = $request->validate(['as_of' => ['nullable', 'date_format:Y-m-d']]);
+        $filter = ReportFilter::of($request, 'stock-ageing', $this->current->id());
+        $warehouse = $this->warehouse($filter->warehouseId);
         $asOf = $q['as_of'] ?? $this->current->today();
 
-        return response()->json(['as_of' => $asOf, 'warehouse' => $warehouse, 'currency' => $this->current->get()->base_currency,
-            ...$this->reports->ageing($this->current->id(), $asOf, $warehouse['id'] ?? null)]);
+        return response()->json(['as_of' => $asOf, 'warehouse' => $warehouse, 'currency' => $this->current->get()->base_currency, 'filtered' => $filter->any(),
+            ...$this->reports->ageing($this->current->id(), $asOf, $warehouse['id'] ?? null, $filter->itemId)]);
     }
 
     /** @return array{id: string, name: string}|null a warehouse of this company, loaded through its scoped model (CLAUDE.md rule 4) */

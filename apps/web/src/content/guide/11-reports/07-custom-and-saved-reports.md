@@ -20,9 +20,10 @@ The custom report adds up the ledger lines of a period the way you choose.
 | **Columns** | **The whole period**, **Each month** or **Each quarter** |
 | **Figure** | **Normal balance**, **Debits**, **Credits** or **Debits less credits** |
 | **Accounts** | **All**, or only **Assets**, **Liabilities**, **Equity**, **Income** or **Expenses** |
-| **Project**, **Location**, **Class** | **All**, or one. Shown when your company has them. |
 
-4. Click **Run report**.
+4. To narrow it further, click **Filter**: some **Accounts** (with their sub-accounts), a **Location**, **Class**,
+   **Project** (or **With no** one) or a **Tag**.
+5. Click **Run report**.
 
 ![A custom report of expenses by location, one column per month](shot:reports-custom)
 
@@ -57,10 +58,12 @@ You can compare a custom report with other periods (see
 
 ![The Saved and scheduled reports page with the form filled in from the profit and loss](shot:reports-save-from-report)
 
-Under the form, "With the options shown on the report: …" lists the settings that are kept with it, such as the
-grouping, columns or comparison. On the general ledger and the transaction lists, the choices under **Filter** are
-kept too, such as the **Name** and **Amount from** of "payments received from Abebe Trading over 10,000.00". A filter
-with very many accounts or names may be too long to save; Evenbooks says so, and you choose fewer.
+Under the form, "With the options shown on the report: …" lists in words what is kept with it, as the report says
+it: for example "By customer, Item: Roasted coffee 1 kg, Salesperson: Hana" or "Accounts 6000 to 6999, Accounts with a
+balance, Compared with another period". Every report that can be saved keeps the choices under **Filter**, such as the
+**Name** and **Amount from** of "payments received from Abebe Trading over 10,000.00". A filter with very many
+accounts or names may be too long to save: Evenbooks says "Too many choices to save with the report: choose fewer
+accounts or names."
 
 You can also save a report from scratch: go to **Reports › Saved reports**, choose the **Report** in the form, and fill
 in the rest.

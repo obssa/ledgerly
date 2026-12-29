@@ -7,11 +7,11 @@ import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref } from "@/lib/journal";
 import { parse, toString } from "@/lib/decimal";
 import { DrillAmount } from "@/components/DrillAmount";
-import { documentsAtRate, rateDrillable, type TaxSide } from "@/lib/taxDrill";
+import { TAX_DOC_LABEL, chosenSide, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, rateDrillable, taxDocuments, type TaxFilter, type TaxSide } from "@/lib/taxDrill";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
-const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal", deposit: "Bank deposit" };
+const DOC_LABEL = TAX_DOC_LABEL;
 
 /** Where a document of the return opens: a journal with a tax code (step 12) on its journal page; a bank deposit (171) on its own. */
 const docHref = (d: { type: string; id: string }) => (d.type === "journal" ? `/journal/${encodeURIComponent(d.id)}` : sourceHref({ type: d.type, id: d.id }));
@@ -40,9 +40,11 @@ function Rates({ rows, caption, href }: { rows: TaxRateRow[]; caption: string; h
  * invoice number input VAT is claimed on), name and TIN, due date, taxable, tax and gross; the currency and rate only
  * when a document is in another currency (amounts are in the company's currency at the document's own rate).
  */
-function Documents({ rows, caption, base, id, only }: { rows: TaxDocumentRow[]; caption: string; base: string; id?: string;
+function Documents({ rows, caption, base, id, only, total }: { rows: TaxDocumentRow[]; caption: string; base: string; id?: string;
   /** Narrowed to one rate (a rate's amount was clicked): its name, and the address that shows every document again. */
-  only?: { name: string; clear: string } }) {
+  only?: { name: string; clear: string };
+  /** Narrowed (a rate, the Filter): what the total line under the documents says. */
+  total?: string }) {
   const refs = rows.some((d) => d.reference);
   const due = rows.some((d) => d.due_date);
   const foreign = rows.some((d) => d.currency && d.currency !== base);
@@ -58,7 +60,7 @@ function Documents({ rows, caption, base, id, only }: { rows: TaxDocumentRow[]; 
         <th scope="col" className="!text-right">Taxable</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Gross</th>
       </tr></thead>
       <tbody>
-        {rows.length === 0 && <tr><td colSpan={span} className="text-muted">None in the period.</td></tr>}
+        {rows.length === 0 && <tr><td colSpan={span} className="text-muted">{total ? "None in the period matches." : "None in the period."}</td></tr>}
         {rows.map((d) => (
           <tr key={d.id}>
             <td className="num"><Dt v={d.date} /></td>
@@ -72,12 +74,13 @@ function Documents({ rows, caption, base, id, only }: { rows: TaxDocumentRow[]; 
           </tr>
         ))}
       </tbody>
-      {only && rows.length > 0 && (
-        <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={span - 3}>Total at {only.name}</td>
-          <td className="num text-right">{formatAmount(toString(rows.reduce((t, d) => t + parse(d.taxable), 0n)))}</td>
-          <td className="num text-right">{formatAmount(toString(rows.reduce((t, d) => t + parse(d.tax), 0n)))}</td>
-          <td className="num text-right">{formatAmount(toString(rows.reduce((t, d) => t + parse(d.taxable) + parse(d.tax), 0n)))}</td></tr></tfoot>
-      )}
+      {total && rows.length > 0 && (() => {
+        const t = documentsTotal(rows);
+        return (
+          <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={span - 3}>{total}</td>
+            <td className="num text-right">{formatAmount(t.taxable)}</td><td className="num text-right">{formatAmount(t.tax)}</td><td className="num text-right">{formatAmount(t.gross)}</td></tr></tfoot>
+        );
+      })()}
     </table>
   );
 }
@@ -169,11 +172,12 @@ function Cleared({ cleared, undo }: { cleared: TaxWithholdingCleared; undo: bool
 }
 
 /**
- * `drill`: the page's own address (with its period), and the rate chosen on it, if any. A rate's taxable amount or tax
- * then opens the documents behind it: the same page, its list of documents narrowed to that rate, each with its amount
- * at the rate, ending in the amount that was clicked.
+ * `drill`: the page's own address (with its period), and its Filter (step 12): a side, a rate, a name or TIN, a number.
+ * A rate's taxable amount or tax opens the documents behind it: the same page, its list of documents narrowed to that
+ * rate, each with its amount at the rate, ending in the amount that was clicked. The figures and the rates are the
+ * return's, whole: the Filter narrows the lists of documents and payments, each then ending in its own total.
  */
-export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { here: string; side?: string; rate?: string } }) {
+export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { here: string } & TaxFilter }) {
   const vat = sheet.kind === "vat";
   const tot = sheet.kind === "tot";
   const name = vat ? "VAT" : tot ? "turnover tax" : "withholding";
@@ -184,20 +188,30 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
   const due = sheet.due ?? (credit ? "0.00" : sheet.net);
   const carried = sheet.credit_carried_forward ?? (vat && credit ? sheet.net.slice(1) : "0.00");
   const join = drill?.here.includes("?") ? "&" : "?";
-  const rateHref = (side: TaxSide) => (drill && rateDrillable(sheet[side]) ? (code: string) => `${drill.here}${join}${new URLSearchParams({ side, rate: code })}#${side}-documents` : undefined);
-  // The documents of a side: every one, or those at the rate chosen (when it is a rate of that side).
-  const listed = (side: TaxSide) => {
-    const s = sheet[side];
-    const rate = drill && drill.side === side && s && rateDrillable(s) ? s.rates.find((r) => r.code === drill.rate) : undefined;
-    return rate && s && drill ? { rows: documentsAtRate(s.documents, rate.code), only: { name: rate.name, clear: `${drill.here}#${side}-documents` } } : { rows: s?.documents ?? [], only: undefined };
+  // The page with the Filter's name and number kept, and what else is given.
+  const at = (more: Record<string, string>) => drill ? `${drill.here}${join}${new URLSearchParams({ ...(drill.party ? { party: drill.party } : {}), ...(drill.number ? { number: drill.number } : {}), ...more })}` : "";
+  const rateHref = (side: TaxSide) => (drill && rateDrillable(sheet[side]) ? (code: string) => `${at({ side, rate: code })}#${side}-documents` : undefined);
+  const words = Boolean(drill?.party || drill?.number);
+  const chosen = chosenSide(drill ?? {});
+  // The documents of a side: every one, or those at the rate chosen (a rate of that side, or of both when no side is
+  // chosen), then those the name or number keeps. A side chosen shows its own documents only.
+  const listed = (side: TaxSide, all?: (d: TaxDocumentRow) => boolean) => {
+    const { rows, rate, shown } = taxDocuments(sheet, side, drill ?? {}, all);
+    const only = rate && drill ? { name: rate.name, clear: `${at(chosen ? { side: chosen } : {})}#${side}-documents` } : undefined;
+    return { rows, only, shown, total: rate ? `Total at ${rate.name}${words ? " of the documents shown" : ""}` : words ? "Total of the documents shown" : undefined };
   };
   const sold = listed("sales"), bought = listed("purchases");
-  // 172: the two withholding accounts, both sides: what moved them otherwise is listed with both columns.
+  const withheld = sheet.withheld && drill ? matchWithholding(sheet.withheld, drill) : sheet.withheld;
+  const byCustomers = sheet.withheld_by_customers && drill ? matchWithholding(sheet.withheld_by_customers, drill) : sheet.withheld_by_customers;
+  // 172: the two withholding accounts, both sides: what moved them otherwise is listed with both columns. The Filter's
+  // name and number keep their lines as they keep the payments.
   const withholding = sheet.kind === "withholding";
   const twoSided = vat || withholding;
-  const toAuthority = sheet.withheld?.paid_to_authority;
-  const inAdvance = sheet.withheld_by_customers?.paid_in_advance;
-  const cleared = sheet.withheld_by_customers?.cleared;
+  const paidToAuthority = sheet.withheld?.paid_to_authority, paidInAdvance = sheet.withheld_by_customers?.paid_in_advance;
+  const toAuthority = paidToAuthority && drill ? matchWithholdingLines(paidToAuthority, drill) : paidToAuthority;
+  const inAdvance = paidInAdvance && drill ? matchWithholdingLines(paidInAdvance, drill) : paidInAdvance;
+  const clearedAll = sheet.withheld_by_customers?.cleared;
+  const cleared = clearedAll && drill ? matchCleared(clearedAll, drill) : clearedAll;
   const canClear = withholding && Boolean(sheet.can?.clear) && sheet.clearing_accounts !== null && sheet.clearing_accounts !== undefined;
   return (
     <>
@@ -234,23 +248,26 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
           <Card className="mb-4 !p-2" label="By rate">
             <div className="grid gap-4 overflow-x-auto md:grid-cols-2"><Rates rows={sheet.sales.rates} caption="Sales" href={rateHref("sales")} /><Rates rows={sheet.purchases.rates} caption="Purchases" href={rateHref("purchases")} /></div>
           </Card>
-          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents id="sales-documents" base={sheet.currency} rows={sold.rows} only={sold.only} caption="Sales documents" /></div></Card>
-          <Card className="mb-4 !p-2" label="Purchase documents"><div className="overflow-x-auto"><Documents id="purchases-documents" base={sheet.currency} rows={bought.rows} only={bought.only} caption="Purchase documents" /></div></Card>
+          {sold.shown && <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents id="sales-documents" base={sheet.currency} rows={sold.rows} only={sold.only} total={sold.total} caption="Sales documents" /></div></Card>}
+          {bought.shown && <Card className="mb-4 !p-2" label="Purchase documents"><div className="overflow-x-auto"><Documents id="purchases-documents" base={sheet.currency} rows={bought.rows} only={bought.only} total={bought.total} caption="Purchase documents" /></div></Card>}
         </>
       )}
-      {tot && sheet.sales && (
+      {tot && sheet.sales && (() => {
+        const taxed = listed("sales", (d) => d.tax !== "0.00");
+        return (
         <>
           <Card className="mb-4 !p-2" label="By rate"><div className="overflow-x-auto"><Rates rows={sheet.sales.rates.filter((r) => r.kind === "tot" || r.tax !== "0.00")} caption="Sales at a turnover tax rate" href={rateHref("sales")} /></div></Card>
-          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents id="sales-documents" base={sheet.currency} rows={sold.only ? sold.rows : sheet.sales.documents.filter((d) => d.tax !== "0.00")} only={sold.only} caption="Sales documents with turnover tax" /></div></Card>
+          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents id="sales-documents" base={sheet.currency} rows={taxed.rows} only={taxed.only} total={taxed.total} caption="Sales documents with turnover tax" /></div></Card>
         </>
-      )}
-      {withholding && sheet.withheld && <Register register={sheet.withheld} caption="Payments and expenses with tax withheld from suppliers" path="payments-made" who="Supplier" />}
+        );
+      })()}
+      {withholding && withheld && <Register register={withheld} caption="Payments and expenses with tax withheld from suppliers" path="payments-made" who="Supplier" />}
       {withholding && toAuthority && toAuthority.lines.length > 0 && (
         <WithholdingLines lines={toAuthority} caption="Paid to the tax authority on a bill or an expense"
           note="A payment of tax already withheld, as settling a return is: left out of this period's figure. Settling a return afterwards pays only what is left of it: the oldest owed is paid first." />
       )}
-      {withholding && sheet.withheld_by_customers && sheet.withheld_by_customers.payments.length > 0 && (
-        <Register register={sheet.withheld_by_customers} caption="Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this return)" path="payments" who="Customer" />
+      {withholding && byCustomers && sheet.withheld_by_customers && sheet.withheld_by_customers.payments.length > 0 && (
+        <Register register={byCustomers} caption="Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this return)" path="payments" who="Customer" />
       )}
       {withholding && inAdvance && inAdvance.lines.length > 0 && (
         <WithholdingLines lines={inAdvance} caption="Tax paid in advance on a bill or an expense"

@@ -1,8 +1,12 @@
 /* A rate's amount on a tax worksheet opens the documents behind it: the worksheet's own documents, narrowed to the rate. */
 
-import type { TaxDocumentRow, TaxRateRow } from "./api";
+import type { TaxDocumentRow, TaxRateRow, TaxWithholdingCleared, TaxWithholdingLines, TaxWithholdingRegister, TaxWorksheet } from "./api";
+import { parse, toString } from "./decimal";
 
 export type TaxSide = "sales" | "purchases";
+
+/** What a document of a tax worksheet is called. */
+export const TAX_DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal", deposit: "Bank deposit" };
 
 /** The most documents a worksheet lists (the API's limit): at that many the list may be cut short, and no longer adds up to a rate. */
 export const MAX_TAX_DOCUMENTS = 2000;
@@ -21,4 +25,78 @@ export function documentsAtRate(documents: TaxDocumentRow[], code: string): TaxD
     const at = d.by_rate && !Array.isArray(d.by_rate) ? d.by_rate[code] : undefined;
     return at ? [{ ...d, taxable: at.taxable, tax: at.tax }] : [];
   });
+}
+
+/** The Filter of a tax worksheet (step 12), from its address: a side, a rate, a name or TIN, a number. In the web, as the worksheet is. */
+export interface TaxFilter { side?: string; rate?: string; party?: string; number?: string }
+
+const lower = (v: string | null | undefined) => (v ?? "").toLocaleLowerCase("en");
+
+/**
+ * A worksheet's documents the Filter keeps: the name or the TIN holds the words (any case); the number is the
+ * document's whole number in any case, or found anywhere in their reference. The rate and the side are not here: a
+ * rate narrows by documentsAtRate, a side shows its own documents only.
+ */
+export function matchTaxDocuments(rows: TaxDocumentRow[], f: TaxFilter): TaxDocumentRow[] {
+  const party = lower(f.party?.trim()), number = lower(f.number?.trim());
+  if (!party && !number) return rows;
+  return rows.filter((d) => (!party || lower(d.contact).includes(party) || lower(d.tax_id).includes(party))
+    && (!number || lower(d.number) === number || lower(d.reference).includes(number)));
+}
+
+/** The payments with tax withheld the Filter keeps (name or TIN; number is the certificate whole, or in the reference), with their totals. */
+export function matchWithholding(register: TaxWithholdingRegister, f: TaxFilter): TaxWithholdingRegister {
+  const party = lower(f.party?.trim()), number = lower(f.number?.trim());
+  if (!party && !number) return register;
+  const payments = register.payments.filter((p) => (!party || lower(p.contact).includes(party) || lower(p.tax_id).includes(party))
+    && (!number || lower(p.certificate) === number || lower(p.reference).includes(number)));
+  const sum = (k: "gross" | "withheld" | "base") => toString(payments.reduce((t, p) => t + parse(p[k] ?? p.gross), 0n));
+  return { payments, gross: sum("gross"), ...(register.base !== undefined ? { base: sum("base") } : {}), tax: sum("withheld") };
+}
+
+/**
+ * The bill and expense lines on a withholding account the Filter keeps (paid to the authority, paid in advance): the
+ * name holds the words (any case); the number is the document's whole, or found in their reference. With their total.
+ */
+export function matchWithholdingLines(lines: TaxWithholdingLines, f: TaxFilter): TaxWithholdingLines {
+  const party = lower(f.party?.trim()), number = lower(f.number?.trim());
+  if (!party && !number) return lines;
+  const kept = lines.lines.filter((l) => (!party || lower(l.contact).includes(party))
+    && (!number || lower(l.number) === number || lower(l.reference).includes(number)));
+  return { lines: kept, total: toString(kept.reduce((t, l) => t + parse(l.amount), 0n)) };
+}
+
+/**
+ * The clearings of tax customers withheld the Filter keeps. A clearing is a journal of no customer or supplier, so a
+ * name keeps none of them; a number keeps the journal of that whole number. With their total.
+ */
+export function matchCleared(cleared: TaxWithholdingCleared, f: TaxFilter): TaxWithholdingCleared {
+  const party = lower(f.party?.trim()), number = lower(f.number?.trim());
+  if (!party && !number) return cleared;
+  const rows = party ? [] : cleared.rows.filter((r) => lower(r.display_number ?? String(r.number)) === number || String(r.number) === number);
+  return { rows, total: toString(rows.reduce((t, r) => t + parse(r.amount), 0n)) };
+}
+
+/** The side the Filter chose, when it is one. */
+export const chosenSide = (f: TaxFilter): TaxSide | undefined => (f.side === "sales" || f.side === "purchases" ? f.side : undefined);
+
+/**
+ * A side's documents as the worksheet lists them under its Filter (the page and its export alike): none when the
+ * other side is chosen; those at the rate chosen (a rate of that side, or of both when no side is), each with its
+ * amount at the rate; else every one (`all` keeps some: turnover tax lists the documents with tax); then those the
+ * name or number keeps.
+ */
+export function taxDocuments(sheet: Pick<TaxWorksheet, "sales" | "purchases">, side: TaxSide, f: TaxFilter, all?: (d: TaxDocumentRow) => boolean): { rows: TaxDocumentRow[]; rate?: TaxRateRow; shown: boolean } {
+  const s = sheet[side];
+  const chosen = chosenSide(f);
+  const shown = !chosen || chosen === side;
+  const rate = f.rate && shown && s && rateDrillable(s) ? s.rates.find((r) => r.code === f.rate) : undefined;
+  if (!shown || !s) return { rows: [], rate, shown };
+  return { rows: matchTaxDocuments(rate ? documentsAtRate(s.documents, rate.code) : s.documents.filter((d) => !all || all(d)), f), rate, shown };
+}
+
+/** The total of the documents listed: taxable, tax and gross, as decimal strings. */
+export function documentsTotal(rows: TaxDocumentRow[]): { taxable: string; tax: string; gross: string } {
+  const taxable = rows.reduce((t, d) => t + parse(d.taxable), 0n), tax = rows.reduce((t, d) => t + parse(d.tax), 0n);
+  return { taxable: toString(taxable), tax: toString(tax), gross: toString(taxable + tax) };
 }

@@ -292,6 +292,28 @@ for (const p of unreached.splice(0)) {
   if (path) { resolved.push(path); await visit(owner.page, "owner", "laptop", path, { axe: true }); } else unreached.push(p);
 }
 for (const p of variants.filter(keep)) await visit(owner.page, "owner", "laptop", p, { axe: true });
+// Step 12: each report opened with a filter set, so the Filter's fields, its chips and the narrowed report are checked
+// as well as the report itself. Ids come from the links seen on the way (a product, a customer, an account, a bank);
+// numbers and words are typed, as a person would.
+const idIn = (prefix) => [...links].map((l) => new RegExp(`^${prefix}/([0-9a-f-]{36})$`).exec(l)?.[1]).find(Boolean);
+const [product, customer, supplier, account, bank] = ["/products", "/customers", "/suppliers", "/accounts", "/banking"].map(idIn);
+const filtered = [
+  "/reports/trial-balance?account_from=4000&account_to=6999", "/reports/trial-balance?mode=period&account_type=expense",
+  "/reports/balance-sheet?account_type=asset", "/reports?account_from=6000&source=bill,expense", "/reports/cash-flow?source=invoice",
+  "/reports/cash-flow?method=direct&account_type=income", "/reports/changes-in-equity?account_from=3000",
+  "/reports/ar-ageing?currency=ETB", "/reports/ap-ageing?ref=R", "/reports/ar-ageing?view=detail&number=INV-0001",
+  "/reports/sales?group=item&number=INV-0001", "/reports/purchases?group=contact&number=BILL-0001",
+  "/reports/exchange-gains?words=payment", "/reports/custom?rows=account&account_type=expense",
+  "/audit?words=invoice", "/reports/changes?words=INV", "/tax?side=sales&party=a", "/tax?rate=VAT15", "/tax?kind=withholding&party=a",
+  ...(customer ? [`/reports/ar-ageing?names=${customer}`, `/customers/${customer}/statement?source=invoice`] : []),
+  ...(supplier ? [`/suppliers/${supplier}/statement?amount_min=100`] : []),
+  ...(product ? [`/reports/stock-movement?item_id=${product}`, `/reports/stock-ageing?item_id=${product}`, `/reports/inventory-valuation?item_id=${product}`,
+    `/reports/sales?group=item&item_id=${product}`] : []),
+  ...(account ? [`/reports/by-tag?account_ids=${account}`, `/reports/profit-by-dimension?kind=location&account_ids=${account}`,
+    `/reports/budget-vs-actuals?account_ids=${account}`] : []),
+  ...(bank ? [`/banking/${bank}?words=payment`] : []),
+];
+for (const p of filtered.filter(keep)) await visit(owner.page, "owner", "laptop", p, { axe: true });
 if (!only) await menuCards(owner.page, "laptop");
 await owner.context.close();
 const all = [...patterns.filter((p) => !isDynamic(p) && keep(p)), ...variants.filter(keep), ...resolved];

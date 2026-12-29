@@ -1,6 +1,6 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
-import { getCashFlow, getDirectCashFlow, getReportPeriod, getReportDimensions } from "@/lib/data";
+import { getCashFlow, getDirectCashFlow, getReportPeriod } from "@/lib/data";
 import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CompareFilter } from "@/components/CompareFilter";
@@ -9,8 +9,8 @@ import { COMPARE_FIELDS, compareQuery, periodColumnLabel, pickDiff, pickRangeCom
 import { cashFlowLines, directCashFlowLines } from "@/lib/compareLines";
 import { periodQuery, exportPeriod } from "@/lib/periodParams";
 import { ExportLink, ReportsNav } from "../ReportsNav";
-import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
+import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
 import { cashFlowHref } from "@/lib/reportDrills";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainCashFlow } from "@/lib/assist/narrative/statements";
@@ -24,19 +24,20 @@ export const metadata = { title: "Cash flow statement" };
 export default async function CashFlowPage({ searchParams }: PageProps<"/reports/cash-flow">) {
   const params = await searchParams;
   const period = await getReportPeriod(params);
-  // The Filter by class or location (the indirect method only: the direct method reads whole entries).
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(params, choices);
+  // The Filter (step 12): the accounts shown, the lines counted (a type, location, class or project); either method.
+  const pf = await readFilter("cash-flow", params);
+  const dims = pf.api;
+  const drill = statementDrill(pf.filters);
   const direct = params.method === "direct";
   const cmp = pickRangeComparisons(params, period.picked, period.ctx);
   const diff = pickDiff(params, "none");
   const shown = compareQuery(cmp.slots, diff);
-  const link = (method: string) => `/reports/cash-flow?${new URLSearchParams({ ...periodQuery(period.picked), ...shown, ...(method === "direct" ? { method } : {}) })}`;
+  const link = (method: string) => `/reports/cash-flow?${new URLSearchParams({ ...periodQuery(period.picked), ...shown, ...dims, ...(method === "direct" ? { method } : {}) })}`;
   // The way back from a ledger: this statement as it stands, its filter too.
-  const here = `/reports/cash-flow?${new URLSearchParams({ ...periodQuery(period.picked), ...shown, ...(direct ? { method: "direct" } : dims) })}`;
+  const here = `/reports/cash-flow?${new URLSearchParams({ ...periodQuery(period.picked), ...shown, ...dims, ...(direct ? { method: "direct" } : {}) })}`;
   const ranges = [{ from: period.from, to: period.to }, ...cmp.periods];
   const results = direct
-    ? await Promise.all(ranges.map((r) => getDirectCashFlow({ from: r.from, to: r.to })))
+    ? await Promise.all(ranges.map((r) => getDirectCashFlow({ from: r.from, to: r.to, ...dims })))
     : await Promise.all(ranges.map((r) => getCashFlow({ from: r.from, to: r.to, ...dims })));
   const first = results[0];
   const all = results.every(Boolean);
@@ -49,11 +50,14 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
   return (
     <>
       <PageTitle title="Cash flow statement"
-        actions={<ExportLink report="cash-flow" params={{ ...exportPeriod(period.picked), ...shown, ...(direct ? { method: "direct" } : dims) }} />} />
-      <DateRangeFilter picked={period.picked} keep={params} fields={[...COMPARE_FIELDS, ...DIM_FIELDS]}>
-        {!direct && <DimensionFilter choices={choices} dims={dims} />}
+        actions={<ExportLink report="cash-flow" params={{ ...exportPeriod(period.picked), ...shown, ...dims, ...(direct ? { method: "direct" } : {}) }} />} />
+      <DateRangeFilter picked={period.picked} keep={params} fields={[...COMPARE_FIELDS, ...filterFields("cash-flow")]}>
         <CompareFilter slots={cmp.slots} diff={diff} />
+        <FilterFields report="cash-flow" filters={pf.filters} choices={pf.choices} />
       </DateRangeFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/cash-flow", { ...periodQuery(period.picked), ...shown, ...(direct ? { method: "direct" } : {}) }, f)}
+        clear={withFilters("/reports/cash-flow", { ...periodQuery(period.picked), ...shown, ...(direct ? { method: "direct" } : {}) }, {})} />
+      <FindNumber />
       <Segmented label="Method" size="sm" items={[
         { key: "indirect", href: link("indirect"), label: "Indirect (from the profit)", active: !direct },
         { key: "direct", href: link("direct"), label: "Direct (cash received and paid)", active: direct },
@@ -64,14 +68,14 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
           <Card className="min-w-0 flex-[4_1_560px]" label={direct ? "Cash flow statement, direct method" : "Cash flow statement"}>
             {/* The header across the whole card, the logo and names centred; the check under it. */}
             <ReportHeader title={direct ? "Cash flow statement (direct method)" : "Cash flow statement (indirect method)"} period={rangeLabel(period.picked, period.ctx)}
-              filters={[cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null, ...(direct ? [] : dimLabels)]} />
+              filters={[cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null, ...pf.labels]} />
             <div data-assist="cash-check" className="mb-3 flex flex-wrap items-center justify-center gap-3">
-              {!direct && <FilteredNote dims={dims} />}
+              <NarrowedNote filters={pf.filters} filtered={first.filtered} />
               {first.balanced ? <Pill tone="good">Agrees with the cash accounts</Pill> : <Pill tone="bad">Does not agree with the cash accounts</Pill>}
             </div>
             {!direct && <ExplainReport explanation={explainCashFlow({ flow: first as NonNullable<Awaited<ReturnType<typeof getCashFlow>>> })} />}
             <CompareTable lines={lines} headers={headers} diff={diff}
-              href={(l, i) => cashFlowHref(l, { direct, range: ranges[i], dims: direct ? {} : dims, back: here,
+              href={(l, i) => cashFlowHref(l, { direct, range: ranges[i], ...drill, back: here,
                 accounts: direct ? (results[i] as Awaited<ReturnType<typeof getDirectCashFlow>>)?.lines.find((x) => x.key === l.key)?.accounts.map((a) => a.code) : undefined })} />
             <p className="mt-3 text-[13px] text-muted">
               {direct

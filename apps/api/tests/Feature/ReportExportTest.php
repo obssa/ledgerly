@@ -9,7 +9,7 @@ use Tests\CompanyFixtures;
 use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
-/** Module 10: every exported report is recorded in the audit log, with who exported it, when, and what. */
+/** Module 10: every exported report is recorded in the audit log, with who exported it, when, and what (step 12: with its Filter). */
 final class ReportExportTest extends TestCase
 {
     use CompanyFixtures;
@@ -52,6 +52,27 @@ final class ReportExportTest extends TestCase
             'options' => ['cols' => 'date,number,name,due_date,amount,open_balance,foreign_amount,foreign_open_balance,currency', 'sort' => 'date', 'dir' => 'asc', 'group' => 'name']], $h)->assertCreated();
         $this->postJson('/api/v1/reports/exports', ['report' => 'ar-ageing', 'format' => 'xlsx', 'as_of' => '2026-11-17', 'rows' => 5,
             'options' => ['view' => 'detail', 'interval' => '15', 'periods' => '6', 'group' => 'age']], $h)->assertCreated();
+
+        // Step 12: the reports that had neither export nor print are recorded too, and every report's Filter is recorded
+        // with it as the page had it (lib/reportFilters.ts sends exactly the filters the report takes).
+        foreach (['by-tag', 'changes', 'financial-health', 'tax-worksheet'] as $report) {
+            $this->postJson('/api/v1/reports/exports', ['report' => $report, 'format' => 'csv', 'from' => '2026-11-01', 'to' => '2026-11-30', 'rows' => 3], $h)->assertCreated();
+        }
+        $this->postJson('/api/v1/reports/exports', ['report' => 'payables-receivables-check', 'format' => 'pdf', 'as_of' => '2026-11-30', 'rows' => 2], $h)->assertCreated();
+        $latest = fn () => json_decode((string) $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'action' => 'report_exported'])->orderByDesc('id')->value('after'), true);
+        foreach ([
+            ['trial-balance', ['account_from' => '6000', 'account_to' => '6999', 'account_type' => 'expense', 'location_id' => $c['dimension'], 'source' => 'bill,expense']],
+            ['ap-ageing', ['names' => $c['supplier'], 'number' => 'BILL-0001', 'ref' => 'R-100', 'currency' => 'ETB']],
+            ['customer-statement', ['contact_id' => $c['contact'], 'number' => 'INV-0001', 'source' => 'invoice', 'words' => 'coffee', 'amount_min' => '100.00', 'amount_max' => '1050.00']],
+            ['sales', ['group' => 'item', 'item_id' => $c['stock_item'], 'salesperson_id' => $c['user'], 'names' => $c['contact']]],
+            ['stock-ageing', ['item_id' => $c['stock_item'], 'warehouse_id' => $c['store']]],
+            ['custom', ['rows' => 'account', 'account_ids' => $c['rent'], 'subs' => '1', 'account_type' => 'expense', 'tag_id' => $c['tag']]],
+            ['changes', ['words' => 'One bag returned']],
+            ['tax-worksheet', ['kind' => 'vat', 'side' => 'sales', 'rate' => 'LOCAL5', 'party' => 'Abyssinia', 'number' => 'INV-0001']],
+        ] as [$report, $options]) {
+            $this->postJson('/api/v1/reports/exports', ['report' => $report, 'format' => 'xlsx', 'from' => '2026-11-01', 'to' => '2026-11-30', 'rows' => 1, 'options' => $options], $h)->assertCreated();
+            $this->assertEquals($options, $latest()['options'], "{$report}: its Filter is recorded with the export");
+        }
 
         // A role without reports cannot record one either.
         $sales = $this->createUser('Sales', 'sales@example.test');

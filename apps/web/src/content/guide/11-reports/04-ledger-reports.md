@@ -202,12 +202,19 @@ The newest changes come first. Click **Earlier changes** at the foot to see olde
 The Changes report reads the audit log, which nobody can change or delete. It is shown to owners, admins and
 accountants; others see "Shown to owners, admins and accountants."
 
+### Filter the changes
+
+Click **Filter** and type words in **Words in the record**: the changes whose reason, old or new values or document
+number hold them. **INV-0012** shows every edit, void and credit of that invoice; **price** shows the changes whose
+reason or values mention a price. **Changes** also has **Download CSV**, **Download Excel** and **Print or save as
+PDF**.
+
 ## Export and save
 
 The trial balance, general ledger, journal report and transaction list each have **Download CSV**, **Download Excel**
 and **Print or save as PDF**. The trial balance, general ledger and transaction list can also be saved, with their
-filters (a saved general ledger is for an account or has a filter). The Changes report has no export; for a full export of the history, use the
-[audit log](guide:settings/audit-log).
+filters (a saved general ledger is for an account or has a filter). The Changes report has the same three buttons; for
+every kind of record, not only documents, use the [audit log](guide:settings/audit-log).
 
 ## Related
 

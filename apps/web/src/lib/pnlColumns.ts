@@ -1,6 +1,5 @@
 import { addDays, splitRange, type Calendar, type SplitUnit } from "./periods";
 import { NONE, type LedgerDrill } from "./drill";
-import type { Dims } from "./dims";
 import type { PnlColumnsBy } from "./api";
 import { parse } from "./decimal";
 
@@ -45,7 +44,7 @@ export function percentOf(part: string, whole: string): string {
  * project (the lines with none for the "Not specified" column), within the report's period and filter. "total" is the
  * whole period.
  */
-export function columnDrill(o: { by: PnlColumnsBy; keys: string[]; starts: string[]; from: string; to: string; dims: Dims }, column: number | "total"):
+export function columnDrill(o: { by: PnlColumnsBy; keys: string[]; starts: string[]; from: string; to: string; dims: NonNullable<LedgerDrill["dims"]> }, column: number | "total"):
   Pick<LedgerDrill, "from" | "to" | "dims" | "contact"> {
   const whole = { from: o.from, to: o.to, dims: o.dims };
   if (column === "total") return whole;

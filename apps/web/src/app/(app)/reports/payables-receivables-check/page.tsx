@@ -11,7 +11,7 @@ import { moveHref } from "@/lib/moveToControl";
 import { DrillAmount } from "@/components/DrillAmount";
 import { ledgerHref, NONE } from "@/lib/drill";
 import { asOfQuery } from "@/lib/periodParams";
-import { ReportsNav } from "../ReportsNav";
+import { ExportLink, ReportsNav } from "../ReportsNav";
 import { sourceHref } from "@/lib/journal";
 import { PostDifference } from "./PostDifference";
 
@@ -32,6 +32,7 @@ const rate = (v: string) => v.replace(/^(-?\d+\.\d\d\d*?)0+$/, "$1");
  * differ, the lines on the account with no customer or supplier, and sub-accounts under it that hold a balance (each
  * with the way to move it onto a name's account). A revaluation on the date is named apart, not as a difference; a
  * credit applied across two rates before 169 is listed with "Post the difference", the only thing here that posts.
+ * Exported and printed (step 12).
  */
 export default async function PayablesReceivablesCheckPage({ searchParams }: PageProps<"/reports/payables-receivables-check">) {
   const q = await searchParams;
@@ -43,7 +44,8 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
 
   return (
     <>
-      <PageTitle title="Payables and receivables check" />
+      <PageTitle title="Payables and receivables check"
+        actions={r ? <ExportLink report="payables-receivables-check" params={{ as_of: r.as_of, range: at.picked.preset }} /> : undefined} />
       <AsOfFilter picked={at.picked} keep={q} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/payables-receivables-check" />

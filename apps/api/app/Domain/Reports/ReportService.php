@@ -34,7 +34,7 @@ final class ReportService
      *
      * @return list<array{account_id: string, code: string, name: string, type: string, parent_id: ?string, debit: string, credit: string, has_activity: bool, currency: ?string, foreign_balance: ?string}>
      */
-    public function trialBalance(string $companyId, string $asOf, array $dims = [], string $rows = 'non_zero'): array
+    public function trialBalance(string $companyId, string $asOf, array $dims = [], string $rows = 'non_zero', ?ReportFilter $accounts = null): array
     {
         if (! in_array($rows, self::TB_ROWS, true)) {
             throw new \InvalidArgumentException('rows');
@@ -44,7 +44,7 @@ final class ReportService
             // The filter by class or location: only the lines that carry it, so the totals may not balance.
             [$and, $bind] = DimensionFilter::sql($dims);
             $found = DB::select(<<<SQL
-                SELECT a.id AS account_id, a.code, a.name, a.type, a.parent_id, a.is_active,
+                SELECT a.id AS account_id, a.code, a.name, a.type, a.subtype, a.parent_id, a.is_active,
                        greatest(coalesce(t.debit, 0) - coalesce(t.credit, 0), 0)::numeric(20,2)::text AS debit,
                        greatest(coalesce(t.credit, 0) - coalesce(t.debit, 0), 0)::numeric(20,2)::text AS credit,
                        (t.account_id IS NOT NULL) AS has_activity,
@@ -61,7 +61,7 @@ final class ReportService
                 SQL, [$base, $base, $companyId, $asOf, ...$bind, $companyId]);
         } else {
             $found = DB::select(<<<'SQL'
-                SELECT a.id AS account_id, a.code, a.name, a.type, a.parent_id, a.is_active,
+                SELECT a.id AS account_id, a.code, a.name, a.type, a.subtype, a.parent_id, a.is_active,
                        greatest(coalesce(t.debit, 0) - coalesce(t.credit, 0), 0)::numeric(20,2)::text AS debit,
                        greatest(coalesce(t.credit, 0) - coalesce(t.debit, 0), 0)::numeric(20,2)::text AS credit,
                        (t.account_id IS NOT NULL) AS has_activity,
@@ -76,7 +76,19 @@ final class ReportService
                 SQL, [$base, $base, $asOf, $companyId, $asOf, $companyId]);
         }
 
-        return $this->tbRows($found, $rows);
+        return $this->tbRows(self::shown($found, $accounts), $rows);
+    }
+
+    /**
+     * Step 12: the accounts a statement shows when its Filter narrows them (a kind, a range of codes, some accounts);
+     * each account's figures are its own, whichever others are shown.
+     *
+     * @param  list<object>  $found
+     * @return list<object>
+     */
+    private static function shown(array $found, ?ReportFilter $accounts): array
+    {
+        return $accounts === null || ! $accounts->narrowsAccounts() ? $found : array_values(array_filter($found, fn (object $r) => $accounts->accountMatches($r)));
     }
 
     /**
@@ -94,7 +106,7 @@ final class ReportService
      * @param  array{class_id?: string, location_id?: string}  $dims
      * @return list<array<string, mixed>>
      */
-    public function trialBalancePeriod(string $companyId, string $from, string $to, array $dims = [], string $rows = 'non_zero'): array
+    public function trialBalancePeriod(string $companyId, string $from, string $to, array $dims = [], string $rows = 'non_zero', ?ReportFilter $accounts = null): array
     {
         if (! in_array($rows, self::TB_ROWS, true)) {
             throw new \InvalidArgumentException('rows');
@@ -102,7 +114,7 @@ final class ReportService
         $base = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
         [$and, $bind] = DimensionFilter::sql($dims);
         $found = DB::select(<<<SQL
-            SELECT a.id AS account_id, a.code, a.name, a.type, a.parent_id, a.is_active,
+            SELECT a.id AS account_id, a.code, a.name, a.type, a.subtype, a.parent_id, a.is_active,
                    greatest(coalesce(t.debit, 0) - coalesce(t.credit, 0), 0)::numeric(20,2)::text AS debit,
                    greatest(coalesce(t.credit, 0) - coalesce(t.debit, 0), 0)::numeric(20,2)::text AS credit,
                    greatest(coalesce(t.opening_debit, 0) - coalesce(t.opening_credit, 0), 0)::numeric(20,2)::text AS opening_debit,
@@ -128,7 +140,7 @@ final class ReportService
              ORDER BY a.code
             SQL, [$base, $base, $from, $from, $from, $from, $companyId, $to, ...$bind, $companyId]);
 
-        return $this->tbRows($found, $rows);
+        return $this->tbRows(self::shown($found, $accounts), $rows);
     }
 
     /**
@@ -218,10 +230,12 @@ final class ReportService
      *
      * @return array{sections: array<string, list<array{code: string, name: string, current: string, previous: ?string}>>, totals: array<string, array{current: string, previous: ?string}>}
      */
-    public function profitAndLoss(string $companyId, string $currency, string $from, string $to, ?string $compareFrom = null, ?string $compareTo = null, string $basis = 'accrual', array $dims = []): array
+    public function profitAndLoss(string $companyId, string $currency, string $from, string $to, ?string $compareFrom = null, ?string $compareTo = null, string $basis = 'accrual', array $dims = [], ?ReportFilter $accounts = null): array
     {
-        $rows = fn (string $f, string $t) => $basis === 'cash' ? $this->cashBasisRows($companyId, $f, $t, $dims)
-            : ($dims === [] ? $this->incomeStatementRows($companyId, $f, $t) : $this->filteredIncomeRows($companyId, $f, $t, $dims));
+        // The accounts the Filter shows (step 12): each with its own figure, the totals of those shown.
+        $keep = fn (array $keyed) => $accounts === null || ! $accounts->narrowsAccounts() ? $keyed : array_filter($keyed, fn (object $r) => $accounts->accountMatches($r));
+        $rows = fn (string $f, string $t) => $keep($basis === 'cash' ? $this->cashBasisRows($companyId, $f, $t, $dims)
+            : ($dims === [] ? $this->incomeStatementRows($companyId, $f, $t) : $this->filteredIncomeRows($companyId, $f, $t, $dims)));
         $current = $rows($from, $to);
         $previous = $compareFrom ? $rows($compareFrom, $compareTo) : [];
 
@@ -255,12 +269,14 @@ final class ReportService
         ];
 
         // 092: other comprehensive income, what revaluations put in (or took from) the surplus; none on the cash basis.
-        $surplus = fn (?string $f, ?string $t) => Money::of($basis === 'cash' || $f === null || $dims !== [] ? '0'
+        $surplus = fn (?string $f, ?string $t) => Money::of($basis === 'cash' || $f === null || $dims !== [] || ($accounts?->narrowsAccounts() ?? false) ? '0'
             : (string) DB::table('asset_revaluations')->where('company_id', $companyId)->whereBetween('revalued_on', [$f, $t])->sum('to_surplus'), $currency);
         $oci = ['current' => $surplus($from, $to), 'previous' => $surplus($compareFrom, $compareTo)];
 
         return [
             'basis' => $basis,
+            // Narrowed by the Filter (step 12): only some lines or some accounts are counted.
+            'filtered' => $dims !== [] || ($accounts?->narrowsAccounts() ?? false),
             'sections' => $sections,
             'totals' => [
                 'income' => $out($totals['income']),
@@ -283,7 +299,7 @@ final class ReportService
      *
      * @return array{sections: array<string, list<array<string, mixed>>>, accounts: list<array<string, mixed>>, layout: list<array<string, mixed>>, equation: array<string, mixed>, filtered: bool}
      */
-    public function balanceSheet(string $companyId, string $currency, string $asOf, array $dims = [], string $rows = 'non_zero'): array
+    public function balanceSheet(string $companyId, string $currency, string $asOf, array $dims = [], string $rows = 'non_zero', ?ReportFilter $accounts = null): array
     {
         if (! in_array($rows, self::TB_ROWS, true)) {
             throw new \InvalidArgumentException('rows');
@@ -319,6 +335,7 @@ final class ReportService
              WHERE a.company_id = ?::uuid
              ORDER BY a.code
             SQL, [$currency, $currency, $asOf, $companyId, $asOf, $companyId]);
+        $found = self::shown($found, $accounts);
 
         $sections = ['assets' => [], 'liabilities' => [], 'equity' => []];
         $sum = ['asset' => Money::zero($currency), 'liability' => Money::zero($currency), 'equity' => Money::zero($currency), 'income' => Money::zero($currency), 'expense' => Money::zero($currency)];
@@ -344,7 +361,7 @@ final class ReportService
         $layout = (array) config('balance_sheet.layout');
 
         return ['sections' => $sections, 'accounts' => $this->sheetAccounts($sheet, $rows, $layout), 'layout' => self::layoutOut($layout),
-            'equation' => $equation->toArray(), 'filtered' => $dims !== []];
+            'equation' => $equation->toArray(), 'filtered' => $dims !== [] || ($accounts?->narrowsAccounts() ?? false)];
     }
 
     /**

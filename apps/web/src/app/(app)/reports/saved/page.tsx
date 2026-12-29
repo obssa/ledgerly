@@ -1,10 +1,11 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getSavedReports, getDateFormatter } from "@/lib/data";
+import { getFilterChoices, getSavedReports, getDateFormatter } from "@/lib/data";
 import { isDate } from "@/lib/reports";
 import { SAVEABLE, SCHEDULES, savedReportUrl, savedReportInitial, OPTION_KEYS } from "@/lib/saved-reports";
-import { ALL_FILTER_FIELDS, isFilterReport, savedFilters } from "@/lib/reportFilters";
+import { ALL_FILTER_FIELDS, filterNames, isFilterReport, savedFilters } from "@/lib/reportFilters";
+import { optionWords } from "@/lib/savedReportWords";
 import { ReportsNav } from "../ReportsNav";
 import { RemoveSavedReport, SavedReportForm } from "./SavedReportForms";
 
@@ -39,6 +40,9 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
   const schedule = Object.fromEntries(SCHEDULES);
   // ?edit=<id>: one of your saved reports, changed in the form at the top (name, period, schedule).
   const editing = saved?.find((r) => r.id === one("edit"));
+  // What it is saved with, in words: the names behind the ids only when there are options to say.
+  const shown = editing ? savedReportInitial(editing) : initial;
+  const words = Object.keys(shown.options).length ? optionWords(shown.report, shown.options, filterNames(await getFilterChoices())) : [];
 
   return (
     <>
@@ -48,7 +52,7 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
         {saved === null ? <p className="text-[14px] text-muted">Not available in the demo, or for your role.</p> : (
           <div className="min-w-0 flex-[4_1_560px]">
             <Card className="mb-4" label={editing ? `Change ${editing.name}` : initial.report ? "Save this report" : "Save a report"}>
-              {editing ? <SavedReportForm key={editing.id} initial={savedReportInitial(editing)} editing={editing} /> : <SavedReportForm initial={initial} />}
+              {editing ? <SavedReportForm key={editing.id} initial={shown} editing={editing} words={words} /> : <SavedReportForm initial={initial} words={words} />}
             </Card>
             <Card className="!p-2" label="Your saved reports">
               <div className="overflow-x-auto">

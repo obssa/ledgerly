@@ -38,7 +38,14 @@ final class AuditLogController extends Controller
             'group' => ['nullable', 'in:document_changes'],   // the Changes report: edits, voids and credits of documents
         ]);
         $companyId = $this->current->id();
+        // The Filter (step 12): words anywhere in a record: its reason, what it was before and after, its document's number.
+        $filter = \App\Domain\Reports\ReportFilter::of($request, ($q['group'] ?? null) === 'document_changes' ? 'changes' : 'audit-log', $companyId);
+        $like = $filter->words === null ? null : \App\Domain\Reports\ReportFilter::contains($filter->words);
         $rows = DB::table('audit_log as a')->leftJoin('users as u', 'u.id', '=', 'a.user_id')->where('a.company_id', $companyId)
+            // Fixed expressions; the words are bound with their LIKE wildcards escaped.
+            ->when($like, fn ($b, $v) => $b->where(fn ($w) => $w->where('a.reason', 'ilike', $v)->orWhereRaw('a.before::text ilike ?', [$v])
+                ->orWhereRaw('a.after::text ilike ?', [$v])
+                ->orWhereIn('a.subject_id', DB::table('documents as wd')->where('wd.company_id', $companyId)->where('wd.number', 'ilike', $v)->select('wd.id'))))
             ->when($q['from'] ?? null, fn ($b, $v) => $b->where('a.created_at', '>=', $v))
             ->when($q['to'] ?? null, fn ($b, $v) => $b->where('a.created_at', '<', (new \DateTimeImmutable($v))->modify('+1 day')->format('Y-m-d')))
             ->when($q['user_id'] ?? null, fn ($b, $v) => $b->where('a.user_id', $v))
@@ -63,6 +70,7 @@ final class AuditLogController extends Controller
                 'document' => $documents[$r->subject_id] ?? null,
             ])->values(),
             'more' => $rows->count() > 100,
+            'filtered' => $filter->any(),
             'next_before_id' => $rows->count() > 100 ? (int) $rows->take(100)->last()->id : null,
             // What the filters offer: the actions and kinds of record this company's log holds, and who appears in it.
             'actions' => DB::table('audit_log')->where('company_id', $companyId)->distinct()->orderBy('action')->limit(300)->pluck('action'),
