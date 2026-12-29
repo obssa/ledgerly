@@ -13430,6 +13430,91 @@ RESET ROLE;
 DELETE FROM demo_accounts;
 SET ROLE ledgerly_web;
 
+-- T233: a line's tax rate is its company's own or one of its company's country (176). A document's line, which had no
+-- rule of its own, takes neither another company's rate nor another country's, when written or changed; a journal's
+-- line takes no other country's (159 took a rate of no company from any country); a requisition's and a deposit's lines
+-- carry the same rule. One transaction, rolled back. Company A is in Ethiopia, company B in Kenya.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from) VALUES
+  ('00000000-0000-0000-0000-000000233a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T233VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000233a02', NULL, 'ET', 'T233ET', 'Country VAT 15%', 'vat', 0.15, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000233a03', NULL, 'KE', 'T233KE', 'Kenya VAT 16%', 'vat', 0.16, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000233a04', '00000000-0000-0000-0000-00000000000b', 'KE', 'T233B', 'B VAT 16%', 'vat', 0.16, '2020-01-01');
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  own  constant uuid := '00000000-0000-0000-0000-000000233a01';
+  cty  constant uuid := '00000000-0000-0000-0000-000000233a02';
+  ken  constant uuid := '00000000-0000-0000-0000-000000233a03';
+  oth  constant uuid := '00000000-0000-0000-0000-000000233a04';
+  inv  constant uuid := '00000000-0000-0000-0000-000000233d01';
+  l1   constant uuid := '00000000-0000-0000-0000-000000233d02';
+  l2   constant uuid := '00000000-0000-0000-0000-000000233d03';
+  x    constant uuid := '00000000-0000-0000-0000-000000233e0f';
+  tbl  text;
+BEGIN
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (inv, a, 'invoice', c1, '2027-08-01', 'ETB');
+
+  -- a: a document's line takes neither another company's rate nor another country's.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id)
+      VALUES (a, inv, 1, 'Consulting', 1, 1000, sal, 1000, oth);
+    RAISE EXCEPTION 'FAIL T233a: a document''s line named another company''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id)
+      VALUES (a, inv, 1, 'Consulting', 1, 1000, sal, 1000, ken);
+    RAISE EXCEPTION 'FAIL T233a: a document''s line named another country''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- b: its company's own rate and its country's are taken; a line changed to another country's rate is refused.
+  INSERT INTO document_lines (id, company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id) VALUES
+    (l1, a, inv, 1, 'Consulting', 1, 1000, sal, 1000, own),
+    (l2, a, inv, 2, 'Training', 1, 500, sal, 500, cty);
+  BEGIN
+    UPDATE document_lines SET tax_rate_id = ken WHERE id = l1;
+    RAISE EXCEPTION 'FAIL T233b: a document''s line was changed to another country''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  IF (SELECT tax_rate_id FROM document_lines WHERE id = l1) IS DISTINCT FROM own
+     OR (SELECT tax_rate_id FROM document_lines WHERE id = l2) IS DISTINCT FROM cty THEN
+    RAISE EXCEPTION 'FAIL T233b: the document''s lines did not keep their rates';
+  END IF;
+
+  -- c: a journal's line takes no other country's rate.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 92331, '2027-08-10', 'ETB', 'manual');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id) VALUES
+      (a, x, 1, bank, 116, 0, 116, NULL), (a, x, 2, sal, 0, 116, -116, ken);
+    RAISE EXCEPTION 'FAIL T233c: a journal line named another country''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- d: the requisition's and the deposit's lines carry the same rule (their own rules took any country's rate).
+  FOREACH tbl IN ARRAY ARRAY['document_lines', 'purchase_requisition_lines', 'journal_lines', 'bank_deposit_lines'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger t
+                    WHERE t.tgrelid = tbl::regclass AND t.tgfoid = 'line_tax_rate_of_company'::regproc AND NOT t.tgisinternal) THEN
+      RAISE EXCEPTION 'FAIL T233d: % has no rule for its tax rate', tbl;
+    END IF;
+  END LOOP;
+END $$;
+-- e: another company sees neither the lines nor company A's rate.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM document_lines WHERE document_id = '00000000-0000-0000-0000-000000233d01')
+     OR EXISTS (SELECT 1 FROM tax_rates WHERE id = '00000000-0000-0000-0000-000000233a01') THEN
+    RAISE EXCEPTION 'FAIL T233e: another company saw company A''s lines or its rate';
+  END IF;
+  RAISE NOTICE 'PASS T233 a line names its company''s own tax rate or one of its country''s, never another company''s or another country''s';
+END $$;
+ROLLBACK;
+
 -- T34: the application role cannot create objects, read partitions, or become another role
 DO $$ BEGIN
   BEGIN

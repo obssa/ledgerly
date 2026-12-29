@@ -65,7 +65,7 @@ final class SaveInvoiceRequest extends FormRequest
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'income')],
             // 172: a withholding code is not a sale's tax: what a customer withholds is entered when they pay.
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id'), self::notWithholding()],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', self::rateOfCompany(), self::notWithholding()],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch coming in (a bill) or back (a credit note)
@@ -77,6 +77,15 @@ final class SaveInvoiceRequest extends FormRequest
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // for stock lines
             'salesperson_id' => ['nullable', 'uuid'],   // an active member of the company: checked in SaveInvoiceDraft (044)
         ];
+    }
+
+    /**
+     * 176: a rate the company's lines may name: its own, or one of its country's (a rate with no company), as the
+     * database allows. Chain whereIn('kind', ...) for the kinds a line takes.
+     */
+    public static function rateOfCompany(): \Illuminate\Validation\Rules\Exists
+    {
+        return Rule::exists('tax_rates', 'id')->where(\App\Domain\Ledger\LineTax::ofCompany(app(CurrentCompany::class)->get()));
     }
 
     /**

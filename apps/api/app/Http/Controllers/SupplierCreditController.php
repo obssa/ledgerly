@@ -108,7 +108,7 @@ final class SupplierCreditController extends Controller
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')],   // the company's own (row-level security)
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch going back, chosen by hand (the first to expire otherwise)
             'restock' => ['sometimes', 'boolean'],   // the goods went back to the supplier (059)
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', \App\Http\Requests\SaveInvoiceRequest::rateOfCompany()->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
         ];

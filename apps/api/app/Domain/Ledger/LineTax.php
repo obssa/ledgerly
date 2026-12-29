@@ -39,9 +39,19 @@ final class LineTax
     {
         $ids = array_values(array_unique(array_filter(array_map(fn ($l) => is_array($l) && is_string($l['tax_rate_id'] ?? null) && Str::isUuid($l['tax_rate_id']) ? $l['tax_rate_id'] : null, $lines))));
 
-        return $ids === [] ? collect() : DB::table('tax_rates')->whereIn('id', $ids)
-            ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $company->getKey()))
+        return $ids === [] ? collect() : DB::table('tax_rates')->whereIn('id', $ids)->where(self::ofCompany($company))
             ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to', 'reverse_charge'])->keyBy('id');
+    }
+
+    /**
+     * 176: the rates a company's lines may name, as a query condition: its own, or one of its country's (a rate with no
+     * company). Row-level security already hides another company's; this also leaves out another country's, as the
+     * database does. Values are bound, never SQL.
+     */
+    public static function ofCompany(Company $company): \Closure
+    {
+        return fn ($q) => $q->where('company_id', $company->getKey())
+            ->orWhere(fn ($q) => $q->whereNull('company_id')->where('country_code', $company->country_code));
     }
 
     /**

@@ -67,7 +67,7 @@ final class SaveBillRequest extends FormRequest
             // Kept in the company's currency (137), and allowed for a bill or for an order (LineAccounts), each refusal saying why.
             'lines.*.account_id' => ['required', 'uuid', LineAccounts::rule($this->purchaseOrder() ? LineAccounts::COST : LineAccounts::BILL,
                 app(CurrentCompany::class)->get()->base_currency)],
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', SaveInvoiceRequest::rateOfCompany()->whereIn('kind', ['vat', 'tot'])],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch coming in (a bill) or back (a credit note)

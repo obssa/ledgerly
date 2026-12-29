@@ -198,7 +198,7 @@ final class PurchaseRequisitionController extends Controller
                 ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
                 // 137: kept in the company's currency, never a foreign account
                 ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency)))],
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', \App\Http\Requests\SaveInvoiceRequest::rateOfCompany()->whereIn('kind', ['vat', 'tot'])],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.project_id' => $dimension('project'),
             'lines.*.class_id' => $dimension('class'),
