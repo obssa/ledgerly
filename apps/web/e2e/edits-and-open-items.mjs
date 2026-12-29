@@ -34,6 +34,10 @@
 //      deposit's other-money line: the note under it says what they owe, Receive against them opens a small payment
 //      with the line's amount filled oldest first, and the payment recorded into undeposited funds is ticked on the
 //      deposit in the line's place. The deposit is not saved. Run before C, whose closed books would refuse the payment.
+//   K. Import lines on a journal (30 Dec 2026). A CSV file chosen in the pop-up from the title bar: its lines go on the
+//      form with their accounts (by code, and by code and name), amounts, a supplier on Accounts payable and the memo;
+//      an account not in the chart is left blank and said, with its line and row; then rows pasted from a spreadsheet
+//      (tabs) are added after the lines kept. On a phone the button is there too. Nothing is saved.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1217,6 +1221,70 @@ try {
     check(saved[0] === typed[0] && saved[1] === typed[1], `the saved invoice shows ${money(saved[0])} and ${money(saved[1])}, the form showed ${money(typed[0])} and ${money(typed[1])}`);
     check((await textOf($("main table").first())).includes("−200.00"), "the saved invoice does not list the line of −200.00");
     return `subtotal and total ${money(saved[1])} on the form and on the saved invoice`;
+  });
+
+  // ----- K. Import lines on a journal -----
+
+  await step("K1", "a journal's lines imported from a CSV file and from pasted rows: on the form to check, what could not be placed said", async () => {
+    await open("/journal/new");
+    await discardKept("The journal form");
+    const opener = $("[data-page-title] button[aria-haspopup=dialog]");
+    check((await opener.count()) === 1 && /Import lines/.test(await textOf(opener.first())), "the journal's title bar has no Import lines button");
+    const dialog = page.getByRole("dialog", { name: "Import lines" });
+    const memo = `E2E K1 ${stamp}: imported lines`;
+    const csv = [
+      "Account,Debit,Credit,Description,Name,Memo",
+      `6200 Utilities,"1,250.00",,E2E K1 ${stamp} electricity,,${memo}`,
+      `6400,300,,E2E K1 ${stamp} fuel,,`,
+      `2000,,"1,550.00",E2E K1 ${stamp} owed,${OPEN_ITEM_SUPPLIER},`,
+      `9999,10,,E2E K1 ${stamp} not in the chart,,`,
+    ].join("\n");
+    await opener.first().click();
+    await dialog.waitFor();
+    await dialog.locator("input[type=file]").setInputFiles({ name: "lines.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await dialog.getByRole("button", { name: "Import lines" }).click();
+    const notice = $("[data-import-notice]");
+    await notice.waitFor();
+    await dialog.waitFor({ state: "hidden" });
+    const told = await textOf(notice.first());
+    check(told.includes("4 lines imported from lines.csv."), `the note above the lines does not say "4 lines imported from lines.csv.": "${told}"`);
+    check(told.includes('Line 4 (row 5 of the file): no account "9999" in the chart'), `the note does not say line 4's account is not in the chart: "${told}"`);
+
+    const chosen = (sel) => $(sel).evaluate((el) => (el.selectedOptions[0]?.text ?? "").replace(/\s+/g, " ").trim());
+    const accounts = [await chosen("#account-0"), await chosen("#account-1"), await chosen("#account-2"), await $("#account-3").inputValue()];
+    check(UTILITIES.test(accounts[0]) && FUEL.test(accounts[1]) && PAYABLE.test(accounts[2]) && accounts[3] === "", `the lines' accounts are ${JSON.stringify(accounts)}, not 6200, 6400, 2000 and none`);
+    const amounts = [await $("#debit-0").inputValue(), await $("#debit-1").inputValue(), await $("#credit-2").inputValue(), await $("#debit-3").inputValue()];
+    check(JSON.stringify(amounts) === JSON.stringify(["1,250.00", "300.00", "1,550.00", "10.00"]), `the lines' amounts are ${JSON.stringify(amounts)}`);
+    check((await chosen("#name-2")) === OPEN_ITEM_SUPPLIER, `the line on Accounts payable names "${await chosen("#name-2")}", not ${OPEN_ITEM_SUPPLIER}`);
+    check((await $("#memo").inputValue()) === memo, `the memo is "${await $("#memo").inputValue()}", not the file's`);
+    const foot = () => textOf($("table.line-cards tfoot").first());
+    check(/Out by 10\.00/.test(await foot()), `the foot of the lines reads "${await foot()}", not Out by 10.00`);
+    await page.getByRole("button", { name: "Remove line 4" }).click();
+    check(/Balanced/.test(await foot()), `with line 4 removed the lines do not balance: "${await foot()}"`);
+
+    // Rows copied from a spreadsheet (tabs), kept after the lines on the form.
+    await opener.first().click();
+    await dialog.waitFor();
+    await dialog.getByLabel("Keep them, and add the imported lines after them").check();
+    await dialog.getByLabel("Or paste the rows").fill("Account\tDebit\tCredit\n6500\t5\t\n1100\t\t5\n");
+    await dialog.getByRole("button", { name: "Import lines" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    check((await textOf(notice.first())).startsWith("2 lines imported."), `after the pasted rows the note reads "${await textOf(notice.first())}"`);
+    const added = [await chosen("#account-0"), await chosen("#account-3"), await chosen("#account-4")];
+    check(UTILITIES.test(added[0]) && MARKETING.test(added[1]) && BANK.test(added[2]), `after adding the pasted rows the accounts are ${JSON.stringify(added)}`);
+    check(/Balanced/.test(await foot()), `with the pasted rows added the lines do not balance: "${await foot()}"`);
+
+    // On a phone: the button is there, under the title, within the screen.
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await page.waitForTimeout(400);
+      check(await opener.first().isVisible(), "on a phone the journal has no Import lines button");
+      const box = await opener.first().boundingBox();
+      check(box !== null && box.x >= 0 && box.x + box.width <= 390, `on a phone the Import lines button is off the screen: ${JSON.stringify(box)}`);
+    } finally {
+      await page.setViewportSize({ width: 1366, height: 860 });
+    }
+    return "4 lines from a CSV file (one account left to choose), 2 pasted rows added after them, balanced; not saved";
   });
 
 } catch (error) {

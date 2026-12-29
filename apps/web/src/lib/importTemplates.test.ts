@@ -5,7 +5,7 @@ const { templateCsv, templateFileName, templateGuide, templateRows, templateXlsx
 const { readXlsx, rowsToCsv } = await import("./xlsxRead");
 const { IMPORT_KINDS, columnLabel, isTemplateKind, sampleCsv, sampleOf } = await import("./imports");
 
-const KINDS = [...Object.keys(IMPORT_KINDS), "statement"] as (keyof typeof IMPORT_KINDS | "statement")[];
+const KINDS = [...Object.keys(IMPORT_KINDS), "statement", "journal-lines"] as (keyof typeof IMPORT_KINDS | "statement" | "journal-lines")[];
 
 describe("import templates", () => {
   it("has a sample for every import and for a bank statement", () => {

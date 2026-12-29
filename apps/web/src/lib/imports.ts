@@ -45,15 +45,40 @@ export const IMPORT_KINDS = {
 export interface SampleColumn { heading: string; required: boolean; type: "text" | "amount" | "date" | "number"; note: string }
 export interface Sample { columns: SampleColumn[]; rows: string[][] }
 
-/** The kinds that have a sample file: every import, and a bank statement. */
-export type TemplateKind = keyof typeof IMPORT_KINDS | "statement";
+/** The kinds that have a sample file: every import, a bank statement, and one journal's lines (Import lines on the journal form). */
+export type TemplateKind = keyof typeof IMPORT_KINDS | "statement" | "journal-lines";
 
 export function isTemplateKind(v: unknown): v is TemplateKind {
-  return typeof v === "string" && (v === "statement" || v in IMPORT_KINDS);
+  return typeof v === "string" && (v === "statement" || v === "journal-lines" || v in IMPORT_KINDS);
 }
+
+/**
+ * Import lines (30 Dec 2026): one journal's lines, for the journal form (lib/journalImport.ts). The same headings as
+ * the Journals import, less what belongs to the journal itself (the form has its date, number, memo and currency),
+ * and Due date for a line on Accounts receivable or payable.
+ */
+const JOURNAL_LINES_SAMPLE: Sample = {
+  columns: [
+    { heading: "Account", required: true, type: "text", note: "The account's code or its name" },
+    { heading: "Debit", required: false, type: "amount", note: "A debit or a credit on each row; the journal balances, its tax included" },
+    { heading: "Credit", required: false, type: "amount", note: "" },
+    { heading: "Description", required: false, type: "text", note: "The line's own words" },
+    { heading: "Name", required: false, type: "text", note: "A customer or supplier; needed on Accounts receivable or payable" },
+    { heading: "Tax code", required: false, type: "text", note: "The amount is before tax; the tax is added on its own line" },
+    { heading: "Class", required: false, type: "text", note: "By name or code" },
+    { heading: "Location", required: false, type: "text", note: "By name or code" },
+    { heading: "Project", required: false, type: "text", note: "By name or code" },
+    { heading: "Due date", required: false, type: "date", note: "On Accounts receivable or payable: when it falls due; empty: aged from the journal's date" },
+  ],
+  rows: [
+    ["6900", "15000", "", "Audit of the year", "", "VAT15", "", "", "", ""],
+    ["Accounts payable", "", "17250", "Invoice 2026-88", "Addis Packaging PLC", "", "", "", "", "2026-12-31"],
+  ],
+};
 
 /** The sample file of a kind: its columns and a few rows to replace with your own. */
 export function sampleOf(kind: TemplateKind): Sample {
+  if (kind === "journal-lines") return JOURNAL_LINES_SAMPLE;
   return (SAMPLES as unknown as Record<TemplateKind, Sample>)[kind];
 }
 
@@ -103,6 +128,15 @@ export const IMPORT_WORDS = {
 
 /** Why a file chosen for an import will not be read, said before it is sent; null when it may go. */
 export const importFileProblem = (file: { name: string; type: string; size: number }) => textFileProblem(file, IMPORT_WORDS);
+
+/** The same for Import lines on the journal form (one journal's lines, lib/journalImport.ts). */
+export const JOURNAL_FILE_WORDS = {
+  missing: "Choose an Excel workbook (.xlsx) or a CSV file, or paste the rows with their heading line.",
+  fileTooLarge: "The CSV file is larger than 900 KB: save it as an Excel workbook (up to 5 MB).",
+  workbookTooLarge: "The workbook is larger than 5 MB: keep only this journal's rows in it.",
+  pastedTooLarge: "The pasted rows are larger than 900 KB: paste one journal's rows.",
+};
+export const journalFileProblem = (file: { name: string; type: string; size: number }) => textFileProblem(file, JOURNAL_FILE_WORDS);
 
 export interface ImportResult {
   kind: ImportKind;
