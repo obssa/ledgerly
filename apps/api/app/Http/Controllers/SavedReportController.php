@@ -8,6 +8,8 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
+use App\Domain\Reports\ReportFilter;
+use App\Domain\Reports\ReportService;
 use App\Domain\Reports\SavedReports;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -109,7 +111,8 @@ final class SavedReportController extends Controller
 
     /**
      * Only the options the report takes, each one of its allowed values; an account or warehouse is loaded through
-     * its company-scoped model (CLAUDE.md rule 4).
+     * its company-scoped model (CLAUDE.md rule 4). A report with the Filter bar (SavedReports::FILTERS) keeps every
+     * filter it takes, checked by the rules the report itself applies (ReportFilter): an id of another company is refused.
      *
      * @param array<string, mixed> $given @return array<string, string>
      */
@@ -143,11 +146,40 @@ final class SavedReportController extends Controller
             }
             $out[$key] = $value;
         }
-        if ($report === 'general-ledger' && ! isset($out['account_id'])) {
-            throw ValidationException::withMessages(['options.account_id' => ['A general ledger is saved for one account.']]);
+        if (isset(SavedReports::FILTERS[$report])) {
+            $out += $this->filters(SavedReports::FILTERS[$report], $given);
+        }
+        // A general ledger of every account is too long to send: it is saved for an account, or with a filter.
+        if ($report === 'general-ledger' && array_intersect_key($out, array_flip(ReportFilter::TAKES['general-ledger'])) === []) {
+            throw ValidationException::withMessages(['options.account_id' => ['A general ledger is saved for an account, or with a filter.']]);
+        }
+        // The database keeps a report's options short (045): a long list of accounts or names is refused here, plainly.
+        if (strlen(json_encode($out, JSON_THROW_ON_ERROR)) + 2 * count($out) > 1000) {
+            throw ValidationException::withMessages(['options' => ['Too many choices to save with the report: choose fewer accounts or names.']]);
         }
 
         return $out;
+    }
+
+    /**
+     * The Filter bar's choices a report takes (ReportFilter::TAKES), as the report checks them: their form, and every
+     * id one of this company's. Kept as given, so the saved report opens with the same address.
+     *
+     * @param  array<string, mixed>  $given  @return array<string, string>
+     */
+    private function filters(string $report, array $given): array
+    {
+        $given = array_filter(array_intersect_key($given, array_flip(ReportFilter::TAKES[$report])), fn ($v) => $v !== null && $v !== '');
+        $prefixed = fn (ValidationException $e) => ValidationException::withMessages(
+            collect($e->errors())->mapWithKeys(fn ($messages, $key) => ["options.{$key}" => $messages])->all());
+        try {
+            $valid = validator($given, ReportFilter::rulesFor($report))->validate();
+            ReportFilter::from($valid, $this->current->id(), app(ReportService::class));
+        } catch (ValidationException $e) {
+            throw $prefixed($e);
+        }
+
+        return array_map(fn ($v) => (string) $v, array_filter($valid, fn ($v) => $v !== null && $v !== ''));
     }
 
     private function find(string $id): object

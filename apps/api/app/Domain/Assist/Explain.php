@@ -6,7 +6,7 @@ namespace App\Domain\Assist;
 
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Models\Account;
-use App\Domain\Reports\LedgerFilter;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Sales\Models\Contact;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * "Why did this change?" on a profit and loss row (step 7 of the assistant): what one income or expense account's
  * amount for a period is made of, by customer or supplier, against the period it is compared with, and the largest
- * entries in it. The lines are the general ledger's own (LedgerFilter, with the year-end closing left out as the
+ * entries in it. The lines are the general ledger's own (ReportFilter, with the year-end closing left out as the
  * statement leaves it), so every figure here adds up to the report's figure and opens the same lines.
  *
  * Read only. The SQL is the query builder over the ledger; its sum is one of two fixed texts, picked by the account's
@@ -34,7 +34,7 @@ final class Explain
      *     others: ?array{count: int, current: string, previous: ?string, change: ?string},
      *     entries: list<array{entry_id: string, label: string, date: string, memo: ?string, contact: ?string, amount: string, source: ?array}>}
      */
-    public function change(string $companyId, Account $account, LedgerFilter $filter, string $from, string $to, ?string $compareFrom, ?string $compareTo): array
+    public function change(string $companyId, Account $account, ReportFilter $filter, string $from, string $to, ?string $compareFrom, ?string $compareTo): array
     {
         // Income is shown as credit less debit, an expense as debit less credit: both positive in normal use, as the
         // profit and loss shows them.

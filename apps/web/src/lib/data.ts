@@ -16,7 +16,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { ListAgreement, MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
+import type { FilterChoices, ListAgreement, MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
@@ -2077,7 +2077,7 @@ export async function getInvoices(q: ListQuery = {}): Promise<Paged<Invoice>> {
 
 /** The general ledger for a period (one account, or all; optionally one location, class or project). null in the demo. */
 /** The Journal report for a period (open ends for All dates); null in the demo or for a period that ends before it starts. */
-export async function getJournalReport(q: { from?: string; to?: string; source?: string } & Dims): Promise<JournalReport | null> {
+export async function getJournalReport(q: { from?: string; to?: string } & Record<string, string | undefined>): Promise<JournalReport | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2224,7 +2224,7 @@ export async function getReportPeriod(q: Query, fallback: RangePreset = "this_fi
 
 /** The date a report "as of" shows: the preset or date in its URL, else `fallback` (today). */
 /** A transaction report (TransactionReport in the API); null in the demo, or when the role may not see it. */
-export async function getTransactionReport(q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string; source?: string } & Dims): Promise<TransactionReportData | null> {
+export async function getTransactionReport(q: { report: string; from?: string; to?: string; status?: string } & Record<string, string | undefined>): Promise<TransactionReportData | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2263,6 +2263,38 @@ export const getBalanceSheet = (asOf: string, dims: Dims = {}, rows?: "all" | "a
 export const getCashFlow = (q: { from: string; to: string } & Dims): Promise<CashFlowStatement | null> => statement((ctx) => ledgerly.cashFlow(q, ctx));
 
 /** The active classes and locations a report may be filtered by (Filter); none in the demo. */
+/**
+ * Step 11: what the reports' Filter bar offers: the accounts, customers and suppliers, kinds of entry come from their own
+ * lists; locations, classes and projects in use; tags, the people who enter transactions, currencies and methods. Empty in
+ * the demo, and for whatever the role may not read.
+ */
+export async function getFilterChoices(): Promise<ReportFilterChoices> {
+  await connection();
+  const none: ReportFilterChoices = { accounts: [], names: [], namesTruncated: false, tags: [], people: [], currencies: [], methods: [], dimensions: [] };
+  if (isDemoMode()) return none;
+  return withApi(async (ctx) => {
+    const [accounts, choices, dimensions] = await Promise.all([
+      shared.accounts(ctx).then((r) => r.data).catch(() => [] as Account[]),
+      ledgerly.filterChoices(ctx).catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; }),
+      shared.dimensions(ctx).then((r) => r.data).catch(() => [] as Dimension[])]);
+    return { ...none, accounts: accounts.map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null })),
+      names: choices?.names ?? [], namesTruncated: choices?.names_truncated ?? false, tags: choices?.tags ?? [], people: choices?.people ?? [],
+      currencies: choices?.currencies ?? [], methods: choices?.methods ?? [],
+      dimensions: dimensions.map((d) => ({ id: d.id, kind: d.kind, code: d.code, name: d.name, active: d.is_active })) };
+  });
+}
+
+export type ReportFilterChoices = {
+  accounts: { id: string; code: string; name: string; parent_id: string | null }[];
+  names: FilterChoices["names"];
+  namesTruncated: boolean;
+  tags: FilterChoices["tags"];
+  people: FilterChoices["people"];
+  currencies: string[];
+  methods: string[];
+  dimensions: { id: string; kind: Dimension["kind"]; code: string; name: string; active: boolean }[];
+};
+
 export async function getReportDimensions(): Promise<{ classes: DimChoice[]; locations: DimChoice[] }> {
   const all = await getDimensions().catch((error: unknown) => { if (error instanceof ApiError) return [] as Dimension[]; throw error; });
   const of = (kind: Dimension["kind"]) => all.filter((d) => d.kind === kind && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name }));

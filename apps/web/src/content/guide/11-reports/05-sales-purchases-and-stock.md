@@ -40,7 +40,11 @@ The same for what you bought: open **All reports** and click **Purchases analysi
 | **Unpaid bills** | Bills not yet fully paid, by supplier. | All dates |
 
 On the invoice and bill lists, **Status** narrows the list: **All but void** (the default), **Open**, **Overdue**,
-**Paid**, **Draft or awaiting approval** or **Void**. Open invoices and unpaid bills are described in
+**Paid**, **Draft or awaiting approval** or **Void**. **Filter** narrows any of the four further: a **Number**, the
+customer's or supplier's own number in **Their reference** (a supplier's bill number such as R-100), one or more
+customers or suppliers in **Name**, an **Account** on the lines, words in the notes or lines, **Amount from** and
+**to** (the total in your currency), a **Currency**, a location, class, project or tag, or who entered it. See
+[Filter a report](guide:reports/running-reports#filter-a-report). Open invoices and unpaid bills are described in
 [Receivables and payables reports](guide:reports/receivables-and-payables).
 
 ## Payments received and payments made
@@ -48,6 +52,11 @@ On the invoice and bill lists, **Status** narrows the list: **All but void** (th
 Every payment in the period (it opens on **This month**), with the **Method**, the **Account** the money went into or
 came out of, the **Amount** and what it was **Applied to**. Payments made also show **Applied to (their nos.)**: the
 suppliers' own bill numbers. Open **All reports** and click **Payments received** or **Payments made**.
+
+To narrow the list, click **Filter**: the payment's reference in **Number**, the bill or invoice it paid in **Their
+reference**, one or more customers or suppliers in **Name**, the bank or cash **Account**, **Amount from** and **to**,
+a **Currency**, a **Payment method** or who entered it. For example, for the payments received from Abebe Trading over
+10,000.00, choose **Abebe Trading** in **Name**, type **10,000.00** in **Amount from** and click **Run report**.
 
 > [!TIP]
 > All these lists share **Customize: columns, sort and grouping**. Add **TIN**, **Amount before tax** and **Tax** to the

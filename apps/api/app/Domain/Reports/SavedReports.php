@@ -35,8 +35,8 @@ final class SavedReports
         'cash-flow' => ['method' => ['indirect', 'direct']] + self::COMPARE_RANGE,
         'balance-sheet' => ['pct' => ['1'], 'fx' => ['1'], 'rows' => ReportService::TB_ROWS, 'codes' => ['hide']] + self::COMPARE_AS_OF,
         'trial-balance' => ['fx' => ['1'], 'rows' => ReportService::TB_ROWS, 'codes' => ['hide']] + self::COMPARE_AS_OF,
-        'general-ledger' => ['account_id' => 'uuid', 'location_id' => 'uuid', 'class_id' => 'uuid', 'project_id' => 'uuid',
-            'cols' => ['columns' => ReportService::LEDGER_COLUMNS]],
+        // The general ledger keeps its columns; its account and the rest of its Filter are FILTERS'.
+        'general-ledger' => ['cols' => ['columns' => ReportService::LEDGER_COLUMNS]],
         // The ageing: summary or detail, the periods (days per period, how many), the detail's columns and grouping.
         'ar-ageing' => self::AGEING_OPTIONS + self::COMPARE_AS_OF, 'ap-ageing' => self::AGEING_OPTIONS + self::COMPARE_AS_OF,
         'profit-by-dimension' => ['kind' => ['location', 'class', 'project']] + self::COMPARE_RANGE,
@@ -54,6 +54,14 @@ final class SavedReports
         'invoice-list' => self::TX_OPTIONS + ['status' => ['open', 'overdue', 'paid', 'draft', 'void']],
         'bill-list' => self::TX_OPTIONS + ['status' => ['open', 'overdue', 'paid', 'draft', 'void']],
     ];
+
+    /**
+     * The reports whose Filter bar (ReportFilter, step 11) is saved with them, by the name ReportFilter::TAKES knows each by:
+     * every filter the report takes is kept, checked as the report itself checks it.
+     */
+    public const FILTERS = ['general-ledger' => 'general-ledger', 'transaction-list' => 'transactions', 'invoice-list' => 'invoices',
+        'open-invoices' => 'open_invoices', 'bill-list' => 'bills', 'unpaid-bills' => 'unpaid_bills',
+        'payments-received' => 'payments_received', 'payments-made' => 'payments_made'];
 
     private const RANGE_KINDS = ['none', 'previous_period', 'previous_year', 'two_years_ago', 'custom', ...ReportPeriods::PRESETS];
 
