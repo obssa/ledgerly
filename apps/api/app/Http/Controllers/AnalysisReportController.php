@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Reports\AnalysisReports;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,9 +25,11 @@ final class AnalysisReportController extends Controller
         $this->authorizeCompany('reports.view');
         $kind = $request->validate(['kind' => ['nullable', Rule::in(array_keys(AnalysisReports::DIMENSIONS))]])['kind'] ?? 'location';
         [$from, $to] = $this->period($request);
+        // Step 12, the Filter: accounts, the location, class or project (each one, or none), a tag.
+        $filter = ReportFilter::of($request, 'profit-by-dimension', $this->current->id());
 
-        return response()->json(['kind' => $kind, 'from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency,
-            ...$this->reports->profitByDimension($this->current->id(), $kind, $from, $to)]);
+        return response()->json(['kind' => $kind, 'from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency, 'filtered' => $filter->any(),
+            ...$this->reports->profitByDimension($this->current->id(), $kind, $from, $to, $filter)]);
     }
 
     /** The report put together by the reader (CustomReport): rows, columns, figure and filters from fixed lists. */
@@ -37,27 +40,19 @@ final class AnalysisReportController extends Controller
             'rows' => ['nullable', Rule::in(\App\Domain\Reports\CustomReport::ROWS)],
             'columns' => ['nullable', Rule::in(\App\Domain\Reports\CustomReport::COLUMNS)],
             'measure' => ['nullable', Rule::in(\App\Domain\Reports\CustomReport::MEASURES)],
-            'account_type' => ['nullable', Rule::in(\App\Domain\Reports\CustomReport::ACCOUNT_TYPES)],
-            'project_id' => ['nullable', 'uuid'],
-            'location_id' => ['nullable', 'uuid'],
-            'class_id' => ['nullable', 'uuid'],
         ]);
+        // Its filters are the Filter bar's (step 12, ReportFilter::TAKES): accounts, a kind of account, the location,
+        // class or project (each one of this company's, or none), a tag. Every id is loaded through the company.
+        $filter = ReportFilter::of($request, 'custom', $this->current->id());
         // Month or quarter columns over all dates would be hundreds of columns: those stay within five years.
         $byPeriod = in_array($o['columns'] ?? 'total', ['month', 'quarter'], true);
         [$from, $to] = $this->period($request, $byPeriod ? 1830 : null);
         $options = ['rows' => $o['rows'] ?? 'account', 'columns' => $o['columns'] ?? 'total', 'measure' => $o['measure'] ?? 'natural',
-            'account_type' => $o['account_type'] ?? null];
-        // A dimension is the company's own, or the filter finds nothing: a request cannot read another company's.
-        foreach (['project' => 'project', 'location' => 'location', 'class' => 'class'] as $name => $kind) {
-            $id = $o["{$name}_id"] ?? null;
-            if ($id !== null && ! DB::table('dimensions')->where(['company_id' => $this->current->id(), 'id' => $id, 'kind' => $kind])->exists()) {
-                throw ValidationException::withMessages(["{$name}_id" => ["No such {$kind} in this company."]]);
-            }
-            $options["{$name}_id"] = $id;
-        }
+            'account_type' => $filter->accountType, 'project_id' => $filter->dimensions['project_id'] ?? null,
+            'location_id' => $filter->dimensions['location_id'] ?? null, 'class_id' => $filter->dimensions['class_id'] ?? null];
 
-        return response()->json(['from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency, 'options' => $options,
-            ...$report->run($this->current->id(), $from, $to, $options, (string) $this->current->get()->calendar)]);
+        return response()->json(['from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency, 'options' => $options, 'filtered' => $filter->any(),
+            ...$report->run($this->current->id(), $from, $to, $options, (string) $this->current->get()->calendar, $filter)]);
     }
 
     public function sales(Request $request): JsonResponse
@@ -76,14 +71,17 @@ final class AnalysisReportController extends Controller
         $groups = $side === 'sales' ? AnalysisReports::GROUPS : array_values(array_diff(AnalysisReports::GROUPS, ['salesperson']));
         $group = $request->validate(['group' => ['nullable', Rule::in($groups)]])['group'] ?? 'contact';
         [$from, $to] = $this->period($request);
-        $dims = \App\Domain\Reports\DimensionFilter::from($request);
+        // The Filter (step 12, ReportFilter::TAKES): the customers or suppliers, an item, a salesperson (sales only), a
+        // document by its number, a class or location. Every id is loaded through the company before anything is read.
+        $filter = ReportFilter::of($request, $side, $this->current->id());
+        $dims = $filter->statementDims();
         // The documents behind one row, when a row is asked for (its amount was clicked): checked before anything is read.
         $detail = $request->filled('row')
-            ? ['detail' => ['row' => (string) $request->query('row'), ...$this->reports->rowDocuments($this->current->id(), $side, $group, $from, $to, $dims, $this->row($request, $group))]]
+            ? ['detail' => ['row' => (string) $request->query('row'), ...$this->reports->rowDocuments($this->current->id(), $side, $group, $from, $to, $dims, $this->row($request, $group), $filter)]]
             : [];
 
-        return response()->json(['side' => $side, 'group' => $group, 'from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency,
-            ...$this->reports->documents($this->current->id(), $side, $group, $from, $to, $dims), ...$detail]);
+        return response()->json(['side' => $side, 'group' => $group, 'from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency, 'filtered' => $filter->any(),
+            ...$this->reports->documents($this->current->id(), $side, $group, $from, $to, $dims, $filter), ...$detail]);
     }
 
     /**

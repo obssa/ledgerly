@@ -15,7 +15,7 @@ import {
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
-import { getApAgeing, getArAgeing, getCollections, getReportAsOf, getReportDimensions, getStartSettings } from "@/lib/data";
+import { getApAgeing, getArAgeing, getCollections, getReportAsOf, getStartSettings } from "@/lib/data";
 import { WhoToChase } from "./WhoToChase";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainAgeing } from "@/lib/assist/narrative/operations";
@@ -24,8 +24,8 @@ import { asOfLabel } from "@/lib/periods";
 import { sourceHref } from "@/lib/journal";
 import { typeLabel } from "@/lib/transactionColumns";
 import { ExportLink } from "./ReportsNav";
-import { DimensionFilter } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, filterQuery, type Filters } from "@/lib/reportFilters";
 import { BackToReport, DrillAmount } from "@/components/DrillAmount";
 import { safeBack } from "@/lib/drill";
 import { ageingDetailHref } from "@/lib/reportDrills";
@@ -74,9 +74,10 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const prefs = { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" } as const;
   const headers = [formatDate(asOf, prefs), ...cmp.dates.map((d) => d.label)];
   const comparedWith = cmp.dates.length ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null;
-  // The Filter: the open invoices (or bills) of one class or location.
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
+  // The Filter (lib/reportFilters.ts): whose, the document's number, their reference, currency, one class or location; in the
+  // API, so the export is the list on the screen.
+  const pf = await readFilter(k.report, q);
+  const dims = pf.api;
   const [whole, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => (kind === "bill" ? getApAgeing : getArAgeing)(d, periods, dims)));
   // An amount of the summary opens the detail of its customer or supplier, and of its column: the detail narrowed to them.
   const only = detail && whole ? pickAgeOnly(q, whole.buckets) : {};
@@ -103,6 +104,8 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const drill = (contactId: string, column: string, date: string = asOf) => ageingDetailHref(k.path, { asOf: date, ...periods, dims }, contactId, column, summaryHere);
   const href = (extra: Record<string, string | undefined>) =>
     `${k.path}?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
+  // A chip's cross: the same page without that filter (the detail keeps its one customer or supplier and column).
+  const filterHref = (f: Filters) => href({ ...Object.fromEntries(Object.keys(pf.query).map((x) => [x, undefined])), ...filterQuery(f) });
   const title = `${k.title} ${detail ? "detail" : "summary"}`;
   const periodsNote = periods.interval !== 30 || periods.periods !== 4 ? `${periods.periods} periods of ${periods.interval} days` : null;
 
@@ -120,14 +123,15 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
             { key: "detail", href: href({ view: "detail" }), label: "Detail", active: detail },
             ...(chaseOffered ? [{ key: "chase", href: `${k.path}?view=chase`, label: "Who to chase first", active: false }] : []),
           ]} />
-          <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...DIM_FIELDS]} label="Days late counted at">
-            <DimensionFilter choices={choices} dims={dims} />
+          <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...filterFields(k.report)]} label="Days late counted at">
             <div><label className="field-label" htmlFor="interval">Days per ageing period</label>
               <input className="field w-[110px]" id="interval" name="interval" type="number" min={1} max={365} defaultValue={periods.interval} /></div>
             <div><label className="field-label" htmlFor="periods">Number of periods</label>
               <input className="field w-[110px]" id="periods" name="periods" type="number" min={2} max={12} defaultValue={periods.periods} /></div>
             {!detail && <CompareFilter slots={cmp.slots} diff={diff} asOf />}
+            <FilterFields report={k.report} filters={pf.filters} choices={pf.choices} />
           </AsOfFilter>
+          <FilterChips chips={pf.chips} href={filterHref} clear={filterHref({})} />
           {detail && (
             <ColumnCustomizer defs={AGE_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })}
               resetHref={href({ cols: undefined, group: undefined })} summary="Customize: columns and grouping">
@@ -144,7 +148,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
             </ul>
           )}
           <ReportHeader title={title} period={asOfLabel(at.asOf, at.ctx)}
-            filters={[only.contactId ? `${k.partyWord}: ${onlyName}` : null, only.age ? `Only: ${columnWord(only.age)}` : null, periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith, ...dimLabels]} />
+            filters={[only.contactId ? `${k.partyWord}: ${onlyName}` : null, only.age ? `Only: ${columnWord(only.age)}` : null, periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith, ...pf.labels]} />
           {!detail && <ExplainReport explanation={explainAgeing({ ageing, kind, drill: (contactId) => drill(contactId, "total") })} />}
           {detail ? <Detail kind={kind} rows={rows} cols={cols} group={group} ageing={ageing} />
             : lines ? <Card className="!p-2" label={`${k.short} ageing compared`}><CompareTable first={k.partyWord} lines={lines} headers={headers} diff={diff}

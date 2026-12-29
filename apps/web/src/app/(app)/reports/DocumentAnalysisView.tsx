@@ -8,14 +8,14 @@ import { exportPeriod } from "@/lib/periodParams";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { rangeLabel } from "@/lib/periods";
 import { Card, PageTitle } from "@/components/ui";
-import { getDocumentAnalysis, getReportPeriod, getReportDimensions } from "@/lib/data";
+import { getDocumentAnalysis, getReportPeriod } from "@/lib/data";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainAnalysis } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
 import { perUnit } from "@/lib/decimal";
 import { ExportLink, ReportsNav } from "./ReportsNav";
-import { DimensionFilter } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { apiQuery, filterFields, pickFilters, withFilters } from "@/lib/reportFilters";
 import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
 import { DrillAmount } from "@/components/DrillAmount";
@@ -23,7 +23,10 @@ import { analysisRow, analysisRowHref } from "@/lib/reportDrills";
 import { sourceHref } from "@/lib/journal";
 import { typeLabel } from "@/lib/transactionColumns";
 
-/** Sales or purchases in a period by customer or supplier, item or month (credits taken off, base currency). */
+/**
+ * Sales or purchases in a period by customer or supplier, item or month (credits taken off, base currency). Filter (step
+ * 12): whose, which item, whose sale, a document by its number, a location or class.
+ */
 export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purchases"; q: Record<string, string | string[] | undefined> }) {
   const party = side === "sales" ? "Customer" : "Supplier";
   const groups: [string, string][] = [["contact", party], ["item", "Product/service"], ["month", "Month"], ...(side === "sales" ? [["salesperson", "Salesperson"] as [string, string]] : [])];
@@ -34,9 +37,9 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
-  // The Filter: the lines of one class or location (a line's own, else its document's).
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
+  // The Filter (lib/reportFilters.ts): the lines of one class or location (a line's own, else its document's), an item, whose.
+  const pf = await readFilter(side, q);
+  const dims = pf.api;
   // An amount that was clicked: its row, whose documents the report then lists under the table (this period's only).
   const row = analysisRow(q.row);
   const [r, ...others] = await Promise.all([{ from: period.from, to: period.to, row }, ...cmp.periods.map((p) => ({ ...p, row: undefined }))].map((x) => getDocumentAnalysis(side, { group, from: x.from, to: x.to, row: x.row, ...dims })));
@@ -45,8 +48,10 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
     : null;
   const label = groups.find(([g]) => g === group)?.[1] ?? party;
   // The drill-down: a customer's (or supplier's) row opens their invoices (or bills) of the period.
-  const href = (key: string | null) => (group === "contact" && key
-    ? `/reports/${side === "sales" ? "invoice-list" : "bill-list"}?${new URLSearchParams({ ...periodQuery(period.picked), contact_id: key, ...dims })}` : null);
+  // The list takes the number, location and class; narrowed by an item or a salesperson, the row's documents are listed here instead.
+  const list = side === "sales" ? "invoice-list" : "bill-list";
+  const href = (key: string | null) => (group === "contact" && key && !pf.filters.item_id && !pf.filters.salesperson_id
+    ? `/reports/${list}?${new URLSearchParams({ ...periodQuery(period.picked), ...apiQuery(list, pickFilters(list, { ...pf.query, names: key })) })}` : null);
 
   const here = { ...periodQuery(period.picked), ...dims };
   const drill = (key: string | null) => analysisRowHref(side, group, here, key);
@@ -56,25 +61,27 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   return (
     <>
       <PageTitle title={side === "sales" ? "Sales analysis" : "Purchases analysis"} actions={<ExportLink report={side} params={{ group, ...exportPeriod(period.picked), ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}), ...dims }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["group", "row", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
-        <DimensionFilter choices={choices} dims={dims} />
+      <DateRangeFilter picked={period.picked} keep={q} fields={["group", "row", ...COMPARE_FIELDS, ...filterFields(side)]}>
         <div><label className="field-label" htmlFor="group">By</label>
           <select className="field" id="group" name="group" defaultValue={group}>{groups.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         {group !== "month" && <CompareFilter slots={cmp.slots} diff={diff} />}
+        <FilterFields report={side} filters={pf.filters} choices={pf.choices} />
       </DateRangeFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters(`/reports/${side}`, { ...periodQuery(period.picked), group, ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}) }, f)}
+        clear={withFilters(`/reports/${side}`, { ...periodQuery(period.picked), group, ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}) }, {})} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current={`/reports/${side}`} />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label={side === "sales" ? "Sales" : "Purchases"}>
             <div className="px-3 pt-3"><ReportHeader title={`${side === "sales" ? "Sales" : "Purchases"} by ${label.toLowerCase()}`} period={rangeLabel(period.picked, period.ctx)}
-              filters={[`Before tax, ${side === "sales" ? "credit notes" : "supplier credits"} taken off`, comparedWith, ...dimLabels]} />
+              filters={[`Before tax, ${side === "sales" ? "credit notes" : "supplier credits"} taken off`, comparedWith, ...pf.labels]} />
               <ExplainReport explanation={explainAnalysis({ analysis: r })} /></div>
             {lines ? <CompareTable first={label} lines={lines} headers={headers} diff={diff} /> : (<div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">{label}</th>{group === "item" && <><th scope="col" className="!text-right">Quantity</th><th scope="col" className="!text-right">Average price</th></>}<th scope="col" className="!text-right">Documents</th>
                   <th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Share</th></tr></thead>
                 <tbody>
-                  {r.rows.length === 0 && <tr><td colSpan={group === "item" ? 7 : 5} className="text-muted">Nothing posted in the period.</td></tr>}
+                  {r.rows.length === 0 && <tr><td colSpan={group === "item" ? 7 : 5} className="text-muted">{pf.chips.length ? "Nothing in the period matches the filter." : "Nothing posted in the period."}</td></tr>}
                   {r.rows.map((row) => {
                     const link = href(row.key);
                     return (

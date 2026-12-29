@@ -44,10 +44,8 @@ final class SavedReports
         'inventory-valuation' => self::COMPARE_AS_OF,
         'sales' => ['group' => ['contact', 'item', 'month', 'salesperson']] + self::COMPARE_RANGE,
         'purchases' => ['group' => ['contact', 'item', 'month']] + self::COMPARE_RANGE,
-        'stock-movement' => ['warehouse_id' => 'uuid'],
-        'stock-ageing' => ['warehouse_id' => 'uuid'],
-        'custom' => ['rows' => CustomReport::ROWS, 'columns' => CustomReport::COLUMNS, 'measure' => CustomReport::MEASURES,
-            'account_type' => CustomReport::ACCOUNT_TYPES, 'project_id' => 'uuid', 'location_id' => 'uuid', 'class_id' => 'uuid'] + self::COMPARE_RANGE,
+        // The stock reports' item and warehouse, and the custom report's accounts, kind, dimensions and tag, are FILTERS'.
+        'custom' => ['rows' => CustomReport::ROWS, 'columns' => CustomReport::COLUMNS, 'measure' => CustomReport::MEASURES] + self::COMPARE_RANGE,
         // The transaction reports keep their Customize choices: columns (in order), sort, direction, grouping, status.
         'transaction-list' => self::TX_OPTIONS, 'open-invoices' => self::TX_OPTIONS, 'unpaid-bills' => self::TX_OPTIONS,
         'payments-received' => self::TX_OPTIONS, 'payments-made' => self::TX_OPTIONS,
@@ -61,7 +59,12 @@ final class SavedReports
      */
     public const FILTERS = ['general-ledger' => 'general-ledger', 'transaction-list' => 'transactions', 'invoice-list' => 'invoices',
         'open-invoices' => 'open_invoices', 'bill-list' => 'bills', 'unpaid-bills' => 'unpaid_bills',
-        'payments-received' => 'payments_received', 'payments-made' => 'payments_made'];
+        'payments-received' => 'payments_received', 'payments-made' => 'payments_made',
+        // Step 12: every other report that can be saved keeps its Filter too.
+        'trial-balance' => 'trial-balance', 'balance-sheet' => 'balance-sheet', 'profit-and-loss' => 'profit-and-loss', 'cash-flow' => 'cash-flow',
+        'changes-in-equity' => 'changes-in-equity', 'ar-ageing' => 'ar-ageing', 'ap-ageing' => 'ap-ageing', 'sales' => 'sales', 'purchases' => 'purchases',
+        'stock-movement' => 'stock-movement', 'stock-ageing' => 'stock-ageing', 'inventory-valuation' => 'inventory-valuation',
+        'profit-by-dimension' => 'profit-by-dimension', 'custom' => 'custom'];
 
     private const RANGE_KINDS = ['none', 'previous_period', 'previous_year', 'two_years_ago', 'custom', ...ReportPeriods::PRESETS];
 

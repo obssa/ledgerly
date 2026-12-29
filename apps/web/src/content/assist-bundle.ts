@@ -1769,7 +1769,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what did one employee do this week",
    "narrow the log to one action",
    "everything that happened to a customer record",
-   "changes report instead of the audit log"
+   "changes report instead of the audit log",
+   "search the audit log for words",
+   "find an invoice number in the audit log",
+   "audit log entries that mention a reason"
   ],
   "check-that-nothing-was-altered": [
    "prove records were not tampered with",
@@ -3466,7 +3469,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "add columns to a customer's statement",
    "customer ledger with running balance",
    "customer account history for the last 90 days",
-   "where is the statement button for a customer"
+   "where is the statement button for a customer",
+   "filter a customer statement",
+   "statement showing payments only",
+   "statement lines over an amount"
   ],
   "statements-for-many-customers": [
    "email statements to all customers with a balance",
@@ -4649,7 +4655,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "rate and birr amount columns on a dollar account",
    "wallet transaction history",
    "why is there no cheques tab on my wallet or cash account",
-   "bank book for one account"
+   "bank book for one account",
+   "filter the bank register",
+   "register lines over 1,000.00",
+   "find a payment by words in the memo",
+   "bank register payments only"
   ],
   "change-an-account-s-details": [
    "bank changed my account number",
@@ -7463,6 +7473,16 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "reversed journal on the worksheet",
    "can i check each document behind the tax amount"
   ],
+  "filter-the-worksheet": [
+   "filter the tax worksheet",
+   "vat worksheet for one customer",
+   "find one invoice on the vat worksheet",
+   "tax documents at one rate only",
+   "worksheet for one tin",
+   "show only the sales side of the worksheet",
+   "download the tax worksheet",
+   "print the vat worksheet"
+  ],
   "the-returns-filed": [
    "list of returns i already filed",
    "return shows not yet paid",
@@ -8105,7 +8125,19 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "send a filtered report link",
    "filter the journal by account",
    "general ledger for two accounts",
-   "invoices over 50,000 for one customer"
+   "invoices over 50,000 for one customer",
+   "which reports can be filtered",
+   "what can i filter each report by",
+   "trial balance for account codes 6000 to 6999",
+   "filter a report by a range of account codes",
+   "sales analysis for one item",
+   "sales for one salesperson only",
+   "inventory valuation for one warehouse",
+   "bank register payments over 1,000.00",
+   "ap ageing for one supplier reference",
+   "does a saved report keep its filters",
+   "does customize keep my filters",
+   "filters written on the printed report"
   ],
   "filter-by-location-class-or-project": [
    "report for one branch only",
@@ -8118,7 +8150,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which reports can be filtered by class",
    "trial balance for one location",
    "narrow a report to one cost centre",
-   "is the filter printed on the report"
+   "is the filter printed on the report",
+   "profit and loss for expenses only",
+   "balance sheet for one account type",
+   "find a number from the balance sheet",
+   "filter the profit and loss to one invoice",
+   "cash flow statement for one project",
+   "changes in equity for one location",
+   "filtered statement may not balance"
   ],
   "accrual-or-cash-basis": [
    "profit on cash basis",
@@ -8269,6 +8308,16 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what to add before the statements are signed",
    "statements pack for last fiscal year"
   ],
+  "filter-a-statement": [
+   "filter a financial statement",
+   "profit and loss showing expenses only",
+   "balance sheet for accounts 1000 to 1999",
+   "financial statements for one project",
+   "cash flow statement for one branch",
+   "find one invoice behind the profit and loss",
+   "why my filtered statement does not balance",
+   "statement for one account class"
+  ],
   "export-and-save": [
    "download the balance sheet to excel",
    "can i export the statements pack to csv",
@@ -8277,7 +8326,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which statements can be downloaded",
    "statements pack only prints",
    "changes in equity to a spreadsheet",
-   "p&l in csv"
+   "p&l in csv",
+   "download the income statement"
   ]
  },
  "reports/receivables-and-payables": {
@@ -8306,6 +8356,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "who has not paid me",
    "other ledger movement column",
    "is a customer's overdue amount growing",
+   "filter the ageing by customer",
+   "ageing for one invoice number",
+   "ageing in dollars only",
+   "ageing for several customers at once",
    "does the aged receivables report agree with the trial balance",
    "ar ageing total is different from accounts receivable in the trial balance",
    "ap ageing does not match accounts payable on the trial balance",
@@ -8345,7 +8399,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "supplier balances by how overdue they are",
    "advance paid to a supplier shows as not applied",
    "does the ap ageing agree with the trial balance",
-   "every open bill grouped by how late it is"
+   "every open bill grouped by how late it is",
+   "ap ageing for one supplier",
+   "ap ageing by the supplier's bill reference"
   ],
   "open-invoices": [
    "list of unpaid invoices",
@@ -8383,6 +8439,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "move to accounts payable button",
    "does the check change anything in my books",
    "subledger does not agree with the control account",
+   "download the payables and receivables check",
+   "print the payables and receivables check",
    "post the difference button on the payables and receivables check",
    "credit note applied at a different exchange rate left a difference",
    "old usd credit applied with no exchange gain or loss",
@@ -8549,7 +8607,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "earlier changes button",
    "who approved and posted this invoice",
    "can anyone alter the changes report",
-   "track edits and voids"
+   "track edits and voids",
+   "filter the changes report by words",
+   "changes to one document number",
+   "download the changes report",
+   "print the changes report"
   ],
   "export-and-save": [
    "download the general ledger to excel",
@@ -8587,7 +8649,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "are credit notes taken off the sales figure",
    "compare sales with the same period last year",
    "sales dropped this month and i want to see why",
-   "see the invoices behind a customer's sales"
+   "see the invoices behind a customer's sales",
+   "sales of one item",
+   "sales by one salesperson",
+   "sales for one invoice number"
   ],
   "purchases-analysis": [
    "purchases by supplier",
@@ -8599,7 +8664,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what did i buy this year",
    "total purchases in a period",
    "purchase report by item",
-   "supplier spend analysis"
+   "supplier spend analysis",
+   "purchases from one supplier only",
+   "purchases of one item"
   ],
   "invoice-and-bill-lists": [
    "list of all invoices this year",
@@ -8642,7 +8709,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "stock on hand with quantity and cost",
    "closing stock for the year end accounts",
    "a journal entry was posted to inventory directly",
-   "open the bin card from a stock value"
+   "open the bin card from a stock value",
+   "stock value in one warehouse",
+   "inventory valuation for one item"
   ],
   "stock-movement": [
    "what came in and went out of stock",
@@ -8654,7 +8723,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "inventory movement by product",
    "units received and issued in the month",
    "are transfers between warehouses counted",
-   "closing value column"
+   "closing value column",
+   "stock movement for one warehouse",
+   "stock movement for one item"
   ],
   "stock-ageing": [
    "slow moving stock",
@@ -8667,7 +8738,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "never sold items",
    "where is the stock ageing report",
    "value of stock over 180 days",
-   "last sold and last received dates"
+   "last sold and last received dates",
+   "stock ageing for one item",
+   "stock ageing in one store"
   ],
   "profit-by-location-class-or-project": [
    "profit for each branch",
@@ -8680,7 +8753,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "not tagged row",
    "income and expenses per location",
    "where is the profit by location report",
-   "job profitability"
+   "job profitability",
+   "profit by project for some accounts"
   ],
   "profit-by-tag": [
    "report by tags",
@@ -8691,7 +8765,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "manage tags link on the report",
    "what did i earn and spend under each tag",
    "tag report shows nothing",
-   "accounts a tag touched"
+   "accounts a tag touched",
+   "profit by tag for one account",
+   "download the profit by tag report"
   ],
   "foreign-exchange-gains-and-losses": [
    "exchange rate gain or loss report",
@@ -8704,7 +8780,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "where are the foreign currency reports",
    "does the unrealized report book anything",
    "revalue foreign balances button",
-   "exchange loss shows as a negative"
+   "exchange loss shows as a negative",
+   "exchange gains for one document"
   ],
   "export-and-save": [
    "download the sales analysis to excel",
@@ -8755,7 +8832,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "cash runway in months",
    "how is the quick ratio worked out",
    "how long do i take to pay suppliers",
-   "days sales outstanding"
+   "days sales outstanding",
+   "download the financial health report",
+   "print the financial health measures"
   ],
   "budget-vs-actuals": [
    "did i spend more than planned",
@@ -8769,7 +8848,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "where is the budget report",
    "what does % of budget mean",
    "choose the budget periods from and to",
-   "did sales reach the plan"
+   "did sales reach the plan",
+   "budget vs actuals for one account",
+   "budget vs actuals for one tag"
   ],
   "who-can-see-these-reports": [
    "who can see the forecast and budget reports",
@@ -8802,7 +8883,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is there no total on my custom report",
    "which figure should i choose",
    "what each project spent and earned",
-   "totals by account type per quarter"
+   "totals by account type per quarter",
+   "filter a custom report by account"
   ],
   "save-a-report": [
    "keep a report with its settings",
@@ -8815,7 +8897,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "save a report from scratch",
    "does a saved report keep my columns and comparison",
    "email it to me choices",
-   "save button at the top right of a report"
+   "save button at the top right of a report",
+   "save a report with its filters",
+   "too many choices to save with the report"
   ],
   "open-a-saved-report": [
    "where are my saved reports",
@@ -8825,7 +8909,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "run a saved report again",
    "saved reports tab",
    "what dates does my saved report cover today",
-   "emailed column says no"
+   "emailed column says no",
+   "what options does my saved report keep"
   ],
   "scheduled-emails": [
    "get a report by email every monday",

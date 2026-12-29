@@ -67,6 +67,23 @@ figures, so look at it before you file.
 
 Documents marked **Out of scope of tax** never appear on a return.
 
+## Filter the worksheet
+
+Click **Filter** under the period to narrow the lists of documents (the figures and the rates stay the whole return's):
+
+- **Documents**: **Sales only** or **Purchases only** hides the other list.
+- **Rate**: the documents at one rate, each with its amount at that rate. With **Documents** on both, the rate on both
+  sides. Clicking a rate's amount does the same.
+- **Name or TIN**: the documents whose customer's or supplier's name or TIN holds what you type.
+- **Number**: one document by its whole number, or by the supplier's reference.
+
+For example, with **Sales only** and **Abebe** in **Name or TIN**, the sales list shows Abebe Trading's invoice INV-0012
+(taxable 1,000.00, VAT 150.00) and ends with **Total of the documents shown**: 1,000.00, 150.00 and 1,150.00. On the
+withholding worksheet, **Name or TIN** and **Number** (the certificate) narrow the payments with tax withheld.
+
+The filters are in the page's address. **Download CSV**, **Download Excel** and **Print or save as PDF** at the top
+give the worksheet as shown: the figures, the rates, and the documents the filter keeps, each list with its total.
+
 ## The returns filed
 
 The **Returns filed** table lists every return you have recorded: **Return**, **Period**, **Filed**, **Reference**,

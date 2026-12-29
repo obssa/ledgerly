@@ -3,7 +3,8 @@
  * Without LEDGERLY_API_URL the app runs in demo mode on sample data (src/lib/demo.ts).
  */
 import type { OnHand } from "./onHand";
-import type { Dims } from "./dims";
+/** A report's Filter, as the API takes it (lib/reportFilters.ts apiQuery). */
+type ReportQuery = Record<string, string | undefined>;
 import type { EntrySource, OpenItem } from "./journal";
 import type { Application, PartyOpenItems } from "./applications";
 import type { AckKind, EditWarning } from "./editWarnings";
@@ -657,6 +658,8 @@ export interface CashCount {
 }
 
 export interface BankRegister {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   account: BankAccount;
   currency: string;
   from: string;
@@ -1374,6 +1377,8 @@ export interface Warehouse { id: string; name: string; is_active: boolean; is_de
 
 /** Module 4/10: per stock item, on hand at the start, in, out and on hand at the end of a period. */
 export interface StockMovement {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string;
   to: string;
   warehouse: { id: string; name: string } | null;
@@ -1390,6 +1395,8 @@ export type StockBand = "0-30" | "31-90" | "91-180" | "over-180" | "never";
 
 /** Module 4/10: what is on hand at a date, by days since it last sold. */
 export interface StockAgeing {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   as_of: string;
   warehouse: { id: string; name: string } | null;
   currency: string;
@@ -1993,6 +2000,8 @@ const ageingQuery = (p: { interval?: number; periods?: number }) =>
   ({ ...(p.interval && p.interval !== 30 ? { interval: String(p.interval) } : {}), ...(p.periods && p.periods !== 4 ? { periods: String(p.periods) } : {}) });
 
 export interface ArAgeing {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   as_of: string;
   /** The company's currency, which every amount is in. */
   currency?: string;
@@ -2065,6 +2074,8 @@ export type PartyStatementLine = { date: string; entry_id?: string; entry: numbe
   foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null; created_by?: string | null; posted_by?: string | null };
 
 export interface CustomerStatement {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   customer: { id: string; name: string; tax_id: string | null; address?: Address };
   currency: string;
   from: string;
@@ -2106,6 +2117,9 @@ export interface FilterChoices {
   people: { id: string; name: string }[];
   currencies: string[];
   methods: string[];
+  /** Step 12: the Item and Warehouse of the stock reports and the sales and purchases (older answers have none). */
+  items?: { id: string; name: string; sku: string | null; active: boolean }[];
+  warehouses?: { id: string; name: string; active: boolean }[];
 }
 
 export interface GeneralLedger {
@@ -2219,6 +2233,8 @@ export interface ProfitAndLossRow {
 /** GET /reports/profit-and-loss/columns: the profit and loss with the "Display columns by". */
 export type PnlColumnsBy = "period" | "contact" | "location" | "class" | "project";
 export interface ProfitAndLossColumns {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string; to: string; by: PnlColumnsBy; currency: string;
   /** In order; a period column's key is its position ("1", "2" ...) and its label its first day (the page names it). */
   columns: { key: string; label: string }[];
@@ -2227,6 +2243,8 @@ export interface ProfitAndLossColumns {
 }
 
 export interface ProfitAndLoss {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   /** Accrual (when invoiced or billed) or cash (when the money moved). */
   basis?: "accrual" | "cash";
   sections: { income: ProfitAndLossRow[]; cost_of_sales: ProfitAndLossRow[]; expenses: ProfitAndLossRow[] };
@@ -2237,6 +2255,8 @@ export interface ProfitAndLoss {
 
 /** Module 10: the balance sheet at a date, with the accounting equation checked. */
 export interface BalanceSheet {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   sections: Record<"assets" | "liabilities" | "equity", { code: string; name: string; amount: string; currency?: string; foreign_balance?: string }[]>;
   /** The accounts asked for (`rows`), each in its group and under its parent. */
   accounts?: BalanceSheetAccount[];
@@ -2255,6 +2275,8 @@ export interface BalanceSheetAccount {
 export interface BalanceSheetGroup { key: string; label: string; children: BalanceSheetGroup[] }
 
 export interface CashFlowStatement {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string;
   to: string;
   currency: string;
@@ -2270,6 +2292,8 @@ export interface CashFlowStatement {
 
 /** GET /reports/cash-flow?method=direct: the cash received and paid by what it was for (Module 10). */
 export interface DirectCashFlow {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string; to: string; currency: string; method: "direct";
   lines: { key: string; label: string; amount: string; accounts: { code: string; name: string; amount: string }[] }[];
   totals: Record<"operating" | "investing" | "financing", string>;
@@ -2288,6 +2312,8 @@ export interface FinancialNotes {
 }
 
 export interface ChangesInEquity {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string;
   to: string;
   currency: string;
@@ -2310,6 +2336,8 @@ export interface FinancialHealth {
 
 /** Module 10: profit by location, class or project. */
 export interface ProfitByDimension {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   kind: "location" | "class" | "project";
   from: string;
   to: string;
@@ -2320,6 +2348,8 @@ export interface ProfitByDimension {
 
 /** Module 10: sales or purchases by customer or supplier, item, or month. */
 export interface DocumentAnalysis {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   side: "sales" | "purchases";
   group: "contact" | "item" | "month";
   from: string;
@@ -2350,6 +2380,8 @@ export interface AuditEntry {
 }
 
 export interface AuditLog {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   data: AuditEntry[];
   more: boolean;
   next_before_id: number | null;
@@ -2440,6 +2472,8 @@ export type AuthenticatorPolicy = "owners_admins" | "everyone" | "optional";
 
 /** Module 10: the custom report (rows by one grouping, columns by period). */
 export interface CustomReport {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string; to: string; currency: string;
   columns: string[];
   rows: { key: string | null; code: string | null; label: string; values: string[]; total: string }[];
@@ -2671,6 +2705,8 @@ export type TagKind = "invoice" | "bill" | "expense" | "journal";
 export const tagPath = (kind: TagKind) => ({ invoice: "invoices", bill: "bills", expense: "expenses", journal: "journal-entries" })[kind];
 export interface TransactionTags { data: { id: string; name: string }[]; tags: { id: string; name: string }[]; can: { tag: boolean } }
 export interface TagReport {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string; to: string;
   data: { id: string; name: string; is_active: boolean; transactions: number; income: string; expenses: string; profit: string;
     accounts: { account_id: string; code: string; name: string; type: "income" | "expense"; amount: string }[] }[];
@@ -3070,9 +3106,9 @@ export const ledgerly = {
   /** 172: the same for an expense (whoever records expenses may ask), and for what a customer withholds from the company. */
   expenseWithholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`expenses/withholding/${encodeURIComponent(supplierId)}`, ctx),
   receivedWithholdingAdvice: (ctx: RequestOptions) => api<WithholdingAdvice>("payments-received/withholding", ctx),
-  apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
+  apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: ReportQuery = {}) =>
     api<ArAgeing>("reports/ap-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
-  supplierStatement: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) =>
+  supplierStatement: (id: string, q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) =>
     api<Omit<CustomerStatement, "customer"> & { supplier: CustomerStatement["customer"] }>(`suppliers/${encodeURIComponent(id)}/statement`, { ...ctx, query: q }),
   allocatePayment: (id: string, body: { allocations: { invoice_id: string; amount: string }[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/allocate`, { ...ctx, method: "POST", body }),
@@ -3107,14 +3143,14 @@ export const ledgerly = {
   /** A transaction report, narrowed by the Filter bar (lib/reportFilters.ts: every field the report takes). */
   transactionReport: (q: { report: string; from?: string; to?: string; status?: string } & Record<string, string | undefined>, ctx: RequestOptions) =>
     api<TransactionReportData>("reports/transactions", { ...ctx, query: q }),
-  arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
+  arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: ReportQuery = {}) =>
     api<ArAgeing>("reports/ar-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
   /** Create statements: customers' or suppliers' statements for a period. */
   contactStatements: (side: "customer" | "supplier", q: StatementsQuery, ctx: RequestOptions) =>
     api<ContactStatements>(`${side}-statements`, { ...ctx, query: { ...q } as Record<string, string | undefined> }),
   emailStatements: (body: StatementsQuery & { contact_ids: string[]; note?: string }, ctx: RequestOptions) =>
     api<{ sent: { id: string; name: string; sent_to: string }[]; skipped: { id: string; name: string; reason: "no_email" | "just_sent" }[] }>("customer-statements/email", { ...ctx, method: "POST", body }),
-  customerStatement: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) =>
+  customerStatement: (id: string, q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) =>
     api<CustomerStatement>(`customers/${encodeURIComponent(id)}/statement`, { ...ctx, query: q }),
   suppliers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
     api<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean }; agreement?: ListAgreement | null }>("suppliers", { ...ctx, query: q }),
@@ -3249,11 +3285,13 @@ export const ledgerly = {
       supplier: { id: string; name: string | null } | null; on_hand: string; on_order: string; reserved: string; position: string; suggested: string }[] }>("stock/reorder", ctx),
   orderLowStock: (body: { warehouse_id: string; lines: { item_id: string; quantity: string }[] }, ctx: RequestOptions) =>
     api<{ data: { id: string; contact_id: string; lines: number; total: string }[] }>("stock/reorder/purchase-orders", { ...ctx, method: "POST", body }),
-  stockMovement: (q: { from?: string; to?: string; warehouse_id?: string }, ctx: RequestOptions) => api<StockMovement>("reports/stock-movement", { ...ctx, query: q }),
-  stockAgeing: (q: { as_of?: string; warehouse_id?: string }, ctx: RequestOptions) => api<StockAgeing>("reports/stock-ageing", { ...ctx, query: q }),
-  inventoryValuation: (asOf: string | undefined, ctx: RequestOptions) =>
-    api<{ as_of: string; rows: { item_id: string; name: string; sku: string | null; unit: string; warehouse_id?: string; warehouse: string; quantity: string; value: string }[]; stock_value: string; inventory_account: string; difference: string }>(
-      "reports/inventory-valuation", { ...ctx, query: { as_of: asOf } }),
+  stockMovement: (q: { from?: string; to?: string; warehouse_id?: string } & ReportQuery, ctx: RequestOptions) => api<StockMovement>("reports/stock-movement", { ...ctx, query: q }),
+  stockAgeing: (q: { as_of?: string; warehouse_id?: string } & ReportQuery, ctx: RequestOptions) => api<StockAgeing>("reports/stock-ageing", { ...ctx, query: q }),
+  inventoryValuation: (asOf: string | undefined, ctx: RequestOptions, filters: ReportQuery = {}) =>
+    api<{ as_of: string; rows: { item_id: string; name: string; sku: string | null; unit: string; warehouse_id?: string; warehouse: string; quantity: string; value: string }[]; stock_value: string; inventory_account: string;
+      /** None when the Filter narrows the stock (an item or a warehouse is not the inventory account's whole). */
+      difference: string | null; filtered?: boolean }>(
+      "reports/inventory-valuation", { ...ctx, query: { as_of: asOf, ...filters } }),
   bankPaymentFile: (q: { date?: string; account_id?: string; method: string; download?: boolean }, ctx: RequestOptions) =>
     api<BankPaymentFile>("payments-made/bank-file", { ...ctx, query: { method: q.method, ...(q.date ? { date: q.date } : {}), ...(q.account_id ? { account_id: q.account_id } : {}),
       ...(q.download ? { download: "1" } : {}) } }),
@@ -3264,7 +3302,7 @@ export const ledgerly = {
   bankAccount: (id: string, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, ctx),
   createBankAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>("bank-accounts", { ...ctx, method: "POST", body }),
   updateBankAccount: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
-  bankRegister: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) => api<BankRegister>(`bank-accounts/${encodeURIComponent(id)}/register`, { ...ctx, query: q }),
+  bankRegister: (id: string, q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) => api<BankRegister>(`bank-accounts/${encodeURIComponent(id)}/register`, { ...ctx, query: q }),
   transferMoney: (body: Record<string, unknown>, ctx: RequestOptions) => api<TransferDetail>("banking/transfers", { ...ctx, method: "POST", body }),
   /** 148: transfers as records: the list (50 a page), one with its versions, an edit in place and a void. */
   transfers: (query: { from?: string; to?: string; account_id?: string; status?: string; search?: string; page?: string }, ctx: RequestOptions) =>
@@ -3348,7 +3386,7 @@ export const ledgerly = {
   transactionTags: (kind: TagKind, id: string, ctx: RequestOptions) => api<TransactionTags>(`${tagPath(kind)}/${encodeURIComponent(id)}/tags`, ctx),
   setTransactionTags: (kind: TagKind, id: string, tagIds: string[], ctx: RequestOptions) =>
     api<TransactionTags>(`${tagPath(kind)}/${encodeURIComponent(id)}/tags`, { ...ctx, method: "PUT", body: { tag_ids: tagIds } }),
-  tagReport: (from: string, to: string, ctx: RequestOptions) => api<TagReport>("reports/by-tag", { ...ctx, query: { from, to } }),
+  tagReport: (from: string, to: string, ctx: RequestOptions, filters: ReportQuery = {}) => api<TagReport>("reports/by-tag", { ...ctx, query: { from, to, ...filters } }),
   attachments: (kind: AttachmentKind, id: string, ctx: RequestOptions) =>
     api<{ data: Attachment[]; can: { add: boolean } }>(`${attachmentPath(kind)}/${encodeURIComponent(id)}/attachments`, ctx),
   removeLogo: (ctx: RequestOptions) => api<{ logo: boolean }>("company/logo/remove", { ...ctx, method: "POST", body: {} }),
@@ -3460,7 +3498,7 @@ export const ledgerly = {
   createTaxRate: (body: { code: string; name: string; kind: TaxRate["kind"]; rate: string; effective_from: string; reverse_charge?: boolean }, ctx: RequestOptions) =>
     api<TaxRate>("tax-rates", { ...ctx, method: "POST", body }),
   revaluations: (ctx: RequestOptions) => api<{ data: RevaluationRun[]; can: { revalue: boolean } }>("revaluations", ctx),
-  realizedGains: (q: { from: string; to: string }, ctx: RequestOptions) => api<RealizedGains>("reports/exchange-gains/realized", { ...ctx, query: q }),
+  realizedGains: (q: { from: string; to: string } & ReportQuery, ctx: RequestOptions) => api<RealizedGains>("reports/exchange-gains/realized", { ...ctx, query: q }),
   unrealizedGains: (asOf: string, ctx: RequestOptions) => api<UnrealizedGains>("reports/exchange-gains/unrealized", { ...ctx, query: { as_of: asOf } }),
   revaluationPreview: (asOf: string, rates: Record<string, string>, ctx: RequestOptions) =>
     api<RevaluationPreview>("revaluations/preview", { ...ctx, query: { as_of: asOf, ...Object.fromEntries(Object.entries(rates).map(([k, v]) => [`rates[${k}]`, v])) } }),
@@ -3485,19 +3523,19 @@ export const ledgerly = {
   journalReport: (q: { from?: string; to?: string } & Record<string, string | undefined>, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
   /** Step 11: the Filter bar's names, tags, people, currencies and methods. */
   filterChoices: (ctx: RequestOptions) => api<FilterChoices>("reports/filter-choices", ctx),
-  trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
+  trialBalance: (asOf: string, ctx: RequestOptions, dims: ReportQuery = {}, rows?: "all" | "active" | "non_zero") =>
     api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
   /** For a period: each account with its balance brought forward, its debits and credits in the period, and its balance at the end. */
-  trialBalancePeriod: (period: { from: string; to: string }, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
+  trialBalancePeriod: (period: { from: string; to: string }, ctx: RequestOptions, dims: ReportQuery = {}, rows?: "all" | "active" | "non_zero") =>
     api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { from: period.from, to: period.to, ...dims, ...(rows ? { rows } : {}) } }),
-  balanceSheet: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
+  balanceSheet: (asOf: string, ctx: RequestOptions, dims: ReportQuery = {}, rows?: "all" | "active" | "non_zero") =>
     api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
-  cashFlow: (q: { from?: string; to?: string } & Dims, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
+  cashFlow: (q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
   notes: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<FinancialNotes>("reports/notes", { ...ctx, query: q }),
-  directCashFlow: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<DirectCashFlow>("reports/cash-flow", { ...ctx, query: { ...q, method: "direct" } }),
+  directCashFlow: (q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) => api<DirectCashFlow>("reports/cash-flow", { ...ctx, query: { ...q, method: "direct" } }),
   kpis: (ctx: RequestOptions) => api<Kpis>("reports/kpis", ctx),
   cashForecast: (weeks: number, ctx: RequestOptions) => api<CashForecast>("reports/cash-forecast", { ...ctx, query: { weeks: String(weeks) } }),
-  changesInEquity: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<ChangesInEquity>("reports/changes-in-equity", { ...ctx, query: q }),
+  changesInEquity: (q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) => api<ChangesInEquity>("reports/changes-in-equity", { ...ctx, query: q }),
   financialHealth: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<FinancialHealth>("reports/financial-health", { ...ctx, query: q }),
   auditLog: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<AuditLog>("audit-log", { ...ctx, query: q }),
   verifyAuditLog: (ctx: RequestOptions) => api<{ intact: boolean; broken_at: number | null; rows: number; checked_at: string }>("audit-log/verify", ctx),
@@ -3507,7 +3545,7 @@ export const ledgerly = {
     api<SavedReport>(id ? `saved-reports/${encodeURIComponent(id)}` : "saved-reports", { ...ctx, method: id ? "PUT" : "POST", body }),
   deleteSavedReport: (id: string, ctx: RequestOptions) => api<{ removed: boolean }>(`saved-reports/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
   recordExport: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ recorded: boolean; at: string }>("reports/exports", { ...ctx, method: "POST", body }),
-  profitByDimension: (q: { kind: string; from?: string; to?: string }, ctx: RequestOptions) => api<ProfitByDimension>("reports/profit-by-dimension", { ...ctx, query: q }),
+  profitByDimension: (q: { kind: string; from?: string; to?: string } & ReportQuery, ctx: RequestOptions) => api<ProfitByDimension>("reports/profit-by-dimension", { ...ctx, query: q }),
   /** Budgeting (119): the budgets, the fiscal years one may be made for, and whether this person keeps them. */
   budgets: (ctx: RequestOptions) => api<{ data: BudgetSummary[]; years: FiscalYearOption[]; can: { manage: boolean } }>("budgets", ctx),
   budget: (id: string, ctx: RequestOptions) => api<Budget>(`budgets/${encodeURIComponent(id)}`, ctx),
@@ -3518,20 +3556,22 @@ export const ledgerly = {
   updateBudget: (id: string, body: { name?: string; dimension_id?: string | null; lines?: { account_id: string; amounts: (string | null)[] }[] }, ctx: RequestOptions) =>
     api<Budget>(`budgets/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   deleteBudget: (id: string, ctx: RequestOptions) => api<{ deleted: boolean }>(`budgets/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
-  budgetVsActuals: (q: { budget_id?: string; from_period?: string; to_period?: string; dimension_id?: string; months?: string }, ctx: RequestOptions) =>
+  budgetVsActuals: (q: { budget_id?: string; from_period?: string; to_period?: string; dimension_id?: string; months?: string } & ReportQuery, ctx: RequestOptions) =>
     api<BudgetVsActuals>("reports/budget-vs-actuals", { ...ctx, query: q }),
   customReport: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<CustomReport>("reports/custom", { ...ctx, query: q }),
   subscription: (ctx: RequestOptions) => api<Subscription>("subscription", ctx),
-  documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string; row?: string } & Dims, ctx: RequestOptions) =>
+  documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string; row?: string } & ReportQuery, ctx: RequestOptions) =>
     api<DocumentAnalysis>(`reports/${side}`, { ...ctx, query: q }),
-  profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string; source?: string } & Dims, ctx: RequestOptions) =>
+  profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string; source?: string } & ReportQuery, ctx: RequestOptions) =>
     api<ProfitAndLossColumns>("reports/profit-and-loss/columns", { ...ctx, query: q }),
-  profitAndLoss: (q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash"; source?: string } & Dims, ctx: RequestOptions) =>
+  profitAndLoss: (q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash"; source?: string } & ReportQuery, ctx: RequestOptions) =>
     api<ProfitAndLoss>("reports/profit-and-loss", { ...ctx, query: q }),
 };
 
 /** GET /reports/exchange-gains/realized: exchange differences booked when foreign money moved (revaluations left out). */
 export interface RealizedGains {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   from: string; to: string; currency: string; total: string;
   lines: { date: string; entry_id: string; entry: number; source?: EntrySource | null; source_type: string; memo: string | null; description: string | null; name: string | null;
     payment_id: string | null; direction: "in" | "out" | null; reference: string | null; document_id: string | null; document_type: string | null; document_number: string | null;
@@ -3565,6 +3605,8 @@ export type Budget = {
 export type BudgetCell = { actual: string; budget: string; over: string; pct: string | null };
 export type BudgetRow = { cells: BudgetCell[]; total: BudgetCell };
 export type BudgetVsActuals = {
+  /** Step 12: whether the Filter narrowed it (lib/reportFilters.ts); a statement then may not balance. */
+  filtered?: boolean;
   budget: { id: string; name: string; year: string; subdivide: BudgetSubdivide } | null;
   budgets: { id: string; name: string; year: string; subdivide: BudgetSubdivide }[];
   currency: string;

@@ -64,21 +64,32 @@ final class ReceivablesReport
      *
      * @return array<string, mixed>
      */
-    public function ageing(string $companyId, string $receivableAccountId, string $currency, string $asOf, string $documentType = 'invoice', int $interval = 30, int $periods = 4, array $dims = []): array
+    public function ageing(string $companyId, string $receivableAccountId, string $currency, string $asOf, string $documentType = 'invoice', int $interval = 30, int $periods = 4, array $dims = [], ?ReportFilter $filter = null): array
     {
         $payable = $documentType === 'bill';
         $buckets = self::buckets($interval, $periods);
         // The filter by class or location: the open documents that have it (or a line with it), nothing else.
         $open = $this->openItems->at($companyId, $receivableAccountId, $currency, $asOf, $dims, $interval, $periods);
+        // Step 12, the Filter: the customers (or suppliers) chosen, and an open item's number, their reference, currency.
+        // Only those items are listed; narrowed to some of a party's items, its total is what they owe, as with a class.
+        if ($filter !== null) {
+            $open['owed'] = array_values(array_filter($open['owed'], fn (array $o) => $filter->itemMatches($o)));
+            $open['credits'] = array_values(array_filter($open['credits'], fn (array $c) => $filter->itemMatches($c)));
+        }
+        $byItem = $dims !== [] || ($filter?->narrowsItems() ?? false);
+        $names = $filter?->names;
 
         // Filtered, a customer's total is what its open documents of that class owe (the receivable line carries no class).
-        $ledger = $dims !== [] ? collect() : collect(DB::select(<<<'SQL'
+        $ledger = $byItem ? collect() : collect(DB::select(<<<'SQL'
             SELECT l.contact_id, sum(l.debit - l.credit)::text AS balance
               FROM journal_lines l
              WHERE l.company_id = ?::uuid AND l.account_id = ?::uuid AND l.contact_id IS NOT NULL AND l.entry_date <= ?::date
              GROUP BY l.contact_id
-            SQL, [$companyId, $receivableAccountId, $asOf]))->pluck('balance', 'contact_id');
-        $unrealised = $dims !== [] ? [] : Unrealised::byContact($companyId, $receivableAccountId, $asOf);
+            SQL, [$companyId, $receivableAccountId, $asOf]))->pluck('balance', 'contact_id')
+            ->filter(fn ($balance, $contactId) => $names === null || in_array(strtolower((string) $contactId), $names, true));
+        // A revaluation on the date (169), by party. Narrowed to some items (a class, a location or the Filter), a party's
+        // total is what those items come to, so there is none: it would show as a difference that is not there.
+        $unrealised = $byItem ? [] : Unrealised::byContact($companyId, $receivableAccountId, $asOf);
 
         $zero = fn () => Money::zero($currency);
         $blank = fn () => ['buckets' => array_fill_keys($buckets, $zero()), 'not_applied' => $zero()];
@@ -125,6 +136,8 @@ final class ReceivablesReport
             }
             if ($dims !== []) {
                 $total = $owed;
+            } elseif ($byItem) {
+                $total = $owed->plus($r['not_applied']);   // some of the party's items: what they come to
             }
             // A revaluation on the date, then anything else on the control account for the party: shown, never hidden.
             $u = Money::of((string) ($unrealised[$contactId] ?? '0'), $currency);
@@ -157,7 +170,7 @@ final class ReceivablesReport
         return ['as_of' => $asOf, 'currency' => $currency, 'interval' => $interval, 'periods' => $periods, 'buckets' => $buckets, 'rows' => $out,
             'totals' => array_map(fn (Money $m) => $m->toDecimalString(), $totals), 'documents' => $documents, 'not_applied' => $credits,
             // 169: the control account in the trial balance at the date, every line counted (null filtered by class or location).
-            'ledger' => $dims !== [] ? null : ControlAgreement::ledger($companyId, $receivableAccountId, $currency, $asOf, $payable)];
+            'ledger' => ($dims !== [] || ($filter?->any() ?? false)) ? null : ControlAgreement::ledger($companyId, $receivableAccountId, $currency, $asOf, $payable)];
     }
 
     /**
@@ -180,7 +193,7 @@ final class ReceivablesReport
      *
      * @return array{from: string, to: string, opening: string, lines: list<array<string, mixed>>, closing: string}
      */
-    public function statement(string $companyId, string $receivableAccountId, string $contactId, string $currency, string $from, string $to, bool $payable = false): array
+    public function statement(string $companyId, string $receivableAccountId, string $contactId, string $currency, string $from, string $to, bool $payable = false, ?ReportFilter $filter = null): array
     {
         $opening = (string) (DB::selectOne(<<<'SQL'
             SELECT coalesce(sum(debit - credit), 0)::text AS balance FROM journal_lines
@@ -188,7 +201,7 @@ final class ReceivablesReport
             SQL, [$companyId, $receivableAccountId, $contactId, $from])->balance);
 
         $rows = DB::select(<<<'SQL'
-            SELECT l.entry_date::text AS date, e.id AS entry_id, e.number AS entry, e.source_type, coalesce(d.message_on_statement, e.memo) AS memo,
+            SELECT l.id AS line_id, l.entry_date::text AS date, e.id AS entry_id, e.number AS entry, e.source_type, coalesce(d.message_on_statement, e.memo) AS memo,
                    coalesce(d.number, p.reference) AS reference, d.id AS document_id,
                    -- Their own number: the supplier's invoice no. on a bill (the customer's on an invoice); on a payment, theirs of
                    -- what it settled. What a supplier's statement lists, so the two are ticked off line by line.
@@ -227,6 +240,32 @@ final class ReceivablesReport
                 'source' => EntryNumbers::sourceOf($numbers, (string) $r->entry_id), 'balance' => $balance->toDecimalString()];
         }
 
-        return ['from' => $from, 'to' => $to, 'opening' => $openingBalance->toDecimalString(), 'lines' => $lines, 'closing' => $balance->toDecimalString()];
+        // Step 12, the Filter: the lines of a number, a type, words or an amount. Each keeps the running balance it has among
+        // all the lines, and the balances before and after are the customer's (or supplier's) own.
+        $lines = self::onlyMatching($lines, $filter, $companyId, fn () => DB::table('journal_lines as l')
+            ->where(['l.company_id' => $companyId, 'l.account_id' => $receivableAccountId, 'l.contact_id' => $contactId])->whereBetween('l.entry_date', [$from, $to]));
+
+        return ['from' => $from, 'to' => $to, 'opening' => $openingBalance->toDecimalString(), 'lines' => $lines, 'closing' => $balance->toDecimalString(),
+            'filtered' => $filter?->any() ?? false];
+    }
+
+    /**
+     * A register's lines that match the Filter (ReportFilter::REGISTER): by their entry's number, type and words (a query
+     * over the register's own lines, `$lines`, under the alias `l`), and by the amount shown (debit or credit).
+     *
+     * @param  list<array<string, mixed>>  $rows  each with its `line_id`, `debit` and `credit`
+     * @param  \Closure(): \Illuminate\Database\Query\Builder  $lines
+     * @return list<array<string, mixed>>
+     */
+    public static function onlyMatching(array $rows, ?ReportFilter $filter, string $companyId, \Closure $lines): array
+    {
+        if ($filter === null || ! $filter->any()) {
+            return $rows;
+        }
+        $ids = $filter->lineIds($lines(), $companyId);
+        $keep = $ids === null ? null : array_flip(array_map('strval', $ids->pluck('id')->all()));
+
+        return array_values(array_filter($rows, fn (array $r) => ($keep === null || isset($keep[(string) $r['line_id']]))
+            && (! $filter->narrowsAmount() || $filter->amountMatches(bccomp((string) $r['debit'], '0', 2) > 0 ? (string) $r['debit'] : (string) $r['credit']))));
     }
 }

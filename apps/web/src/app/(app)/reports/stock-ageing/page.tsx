@@ -11,31 +11,32 @@ import { DrillAmount } from "@/components/DrillAmount";
 import { binCardHref, oneWarehouse } from "@/lib/reportDrills";
 import { asOfQuery } from "@/lib/periodParams";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, withFilters } from "@/lib/reportFilters";
 
 export const metadata = { title: "Stock ageing" };
-
-const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
 
 /** Module 4/10: what is on hand at a date, by days since it last sold: slow-moving (91 to 180 days) and dead stock (over 180, or never sold). */
 export default async function StockAgeingPage({ searchParams }: PageProps<"/reports/stock-ageing">) {
   const q = await searchParams;
   const at = await getReportAsOf(q);
   const asOf = at.asOf;
-  const warehouseId = uuid(q.warehouse_id);
-  const [r, warehouses] = await Promise.all([getStockAgeing({ as_of: asOf, warehouse_id: warehouseId }), getWarehouses()]);
+  // The Filter (step 12): one item, one warehouse.
+  const pf = await readFilter("stock-ageing", q);
+  const warehouseId = pf.filters.warehouse_id;
+  const [r, warehouses] = await Promise.all([getStockAgeing({ as_of: asOf, ...pf.api }), getWarehouses()]);
 
   // A value opens the item's bin card when the report is of one warehouse (the one chosen, or the only one).
   const drillWarehouse = oneWarehouse(warehouseId, warehouses);
-  const back = `/reports/stock-ageing?${new URLSearchParams({ ...asOfQuery(at.picked), ...(warehouseId ? { warehouse_id: warehouseId } : {}) })}`;
+  const back = `/reports/stock-ageing?${new URLSearchParams({ ...asOfQuery(at.picked), ...pf.query })}`;
 
   return (
     <>
-      <PageTitle title="Stock ageing" actions={<ExportLink report="stock-ageing" params={{ as_of: asOf, range: at.picked.preset, warehouse_id: warehouseId }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["warehouse_id"]}>
-        <div className="min-w-[180px]"><label className="field-label" htmlFor="warehouse_id">Warehouse</label>
-          <select className="field" id="warehouse_id" name="warehouse_id" defaultValue={warehouseId ?? ""}><option value="">All warehouses</option>
-            {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+      <PageTitle title="Stock ageing" actions={<ExportLink report="stock-ageing" params={{ as_of: asOf, range: at.picked.preset, ...pf.query }} />} />
+      <AsOfFilter picked={at.picked} keep={q} fields={filterFields("stock-ageing")}>
+        <FilterFields report="stock-ageing" filters={pf.filters} choices={pf.choices} />
       </AsOfFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/stock-ageing", asOfQuery(at.picked), f)} clear={withFilters("/reports/stock-ageing", asOfQuery(at.picked), {})} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/stock-ageing" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, or for that date.</p> : (
@@ -50,7 +51,7 @@ export default async function StockAgeingPage({ searchParams }: PageProps<"/repo
               ))}
             </div>
             <Card className="!p-2" label="Stock on hand by days since it last sold">
-              <div className="px-3 pt-3"><ReportHeader title="Stock ageing" period={asOfLabel(r.as_of, at.ctx)} filters={[r.warehouse?.name ?? "All warehouses", "Values at cost"]} /></div>
+              <div className="px-3 pt-3"><ReportHeader title="Stock ageing" period={asOfLabel(r.as_of, at.ctx)} filters={[r.warehouse ? null : "All warehouses", "Values at cost", ...pf.labels]} /></div>
               <div className="overflow-x-auto">
                 <table className="tbl">
                   <thead><tr><th scope="col">Product</th><th scope="col" className="!text-right">On hand</th><th scope="col" className="!text-right">Value</th>

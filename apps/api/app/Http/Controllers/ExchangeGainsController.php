@@ -38,7 +38,7 @@ final class ExchangeGainsController extends Controller
 
         // Fixed SQL: the company, the account and the dates are bindings (CLAUDE.md rule 1).
         $rows = DB::select(<<<'SQL'
-            SELECT l.entry_date AS date, e.id AS entry_id, e.number AS entry, e.source_type, e.memo, l.description,
+            SELECT l.id AS line_id, l.entry_date AS date, e.id AS entry_id, e.number AS entry, e.source_type, e.memo, l.description,
                    coalesce(c.name, pc.name) AS name, p.id AS payment_id, p.direction, p.reference, d.id AS document_id, d.type AS document_type, d.number AS document_number,
                    CASE WHEN e.currency <> co.base_currency THEN e.currency END AS currency,
                    CASE WHEN p.id IS NOT NULL THEN p.amount::text END AS foreign_amount,
@@ -57,6 +57,16 @@ final class ExchangeGainsController extends Controller
                AND NOT (e.source_type = 'reversal' AND EXISTS (SELECT 1 FROM journal_entries o WHERE o.company_id = e.company_id AND o.id = e.source_id AND o.source_type = 'revaluation'))
              ORDER BY l.entry_date, e.number, l.line_no
             SQL, [$company->getKey(), $fx, $q['from'], $q['to']]);
+        // Step 12, the Filter: the lines of a number, a type, words, or a gain or loss of a size (ReportFilter); the total
+        // is of the lines shown.
+        $filter = \App\Domain\Reports\ReportFilter::of($request, 'realized-gains', (string) $company->getKey());
+        if ($filter->any()) {
+            $ids = $filter->lineIds(DB::table('journal_lines as l')->where(['l.company_id' => $company->getKey(), 'l.account_id' => $fx])
+                ->whereBetween('l.entry_date', [$q['from'], $q['to']]), (string) $company->getKey());
+            $keep = $ids === null ? null : array_flip(array_map('strval', $ids->pluck('id')->all()));
+            $rows = array_values(array_filter($rows, fn (object $r) => ($keep === null || isset($keep[(string) $r->line_id]))
+                && (! $filter->narrowsAmount() || $filter->amountMatches((string) $r->gain))));
+        }
 
         // What each line opens (`source`): the record that made its entry, looked up once for the page, within the company.
         $numbers = EntryNumbers::for($company->getKey(), array_map(fn ($r) => $r->entry_id, $rows));
@@ -67,7 +77,7 @@ final class ExchangeGainsController extends Controller
         }
 
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'currency' => $company->base_currency, 'lines' => $rows,
-            'total' => (string) $total->toScale(2)]);
+            'total' => (string) $total->toScale(2), 'filtered' => $filter->any()]);
     }
 
     public function unrealized(Request $request): JsonResponse

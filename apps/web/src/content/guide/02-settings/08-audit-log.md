@@ -54,6 +54,13 @@ beside it in the **Record** column.
 > To see only the edits, voids and credit notes of documents, use the **Changes** report under **Reports** instead. It
 > lists just the corrections, with links to each document.
 
+### Find words in the records
+
+Click **Filter** and type in **Words in the record (reason, before, after, document number)**: the entries whose
+reason, old or new values or document number hold the words, in capitals or not. For example, **INV-0012** finds every
+entry about that invoice, and **rent** the entries whose reason or values mention rent. The words show as a chip above
+the log; click its **×** to take them away.
+
 ## Check that nothing was altered
 
 Each entry carries a fingerprint of the one before it, so the entries form a chain. Changing or removing any entry would

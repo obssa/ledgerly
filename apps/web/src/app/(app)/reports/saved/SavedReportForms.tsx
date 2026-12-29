@@ -13,8 +13,9 @@ type Initial = SavedReportInitial;
 /**
  * Save a report: its name, period (rolling or custom dates) and whether it is emailed to you weekly or monthly. With
  * `editing`, change one saved before: its name, period and schedule; the report and the options it was saved with stay.
+ * `words`: those options in words, as the report's page says them (lib/savedReportWords.ts).
  */
-export function SavedReportForm({ initial, editing }: { initial: Initial; editing?: SavedReport }) {
+export function SavedReportForm({ initial, editing, words = [] }: { initial: Initial; editing?: SavedReport; words?: string[] }) {
   const [state, action, pending] = useActionState(saveReport, undefined);
   const [report, setReport] = useState(initial.report && SAVEABLE[initial.report] ? initial.report : "profit-and-loss");
   // Saved from a report page: its preset ("Last fiscal year"), or its own dates; otherwise last month.
@@ -67,9 +68,7 @@ export function SavedReportForm({ initial, editing }: { initial: Initial; editin
           <select className="field" id="schedule" name="schedule" defaultValue={editing?.schedule ?? "none"}>{SCHEDULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </div>
       </div>
-      {Object.keys(initial.options).length > 0 && (
-        <p className="text-[13px] text-muted">With the options shown on the report: {Object.entries(initial.options).map(([k, v]) => `${k.replace(/_id$/, "").replace(/_/g, " ")} ${v.length > 20 ? "chosen" : v}`).join(", ")}.</p>
-      )}
+      {words.length > 0 && <p className="text-[13px] text-muted">With the options shown on the report: {words.join(", ")}.</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : "Save report"}</button>
         {editing && <Link href="/reports/saved" className="btn">Done</Link>}

@@ -7,6 +7,8 @@ import { ReportFooter } from "@/components/ReportHeader";
 import { actionLabel, changesOf, type AuditValue } from "@/lib/audit";
 import { getAuditLog, verifyAuditLog, getReportPeriod } from "@/lib/data";
 import { ExportLink } from "../reports/ReportsNav";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, withFilters } from "@/lib/reportFilters";
 
 export const metadata = { title: "Audit log" };
 
@@ -18,32 +20,41 @@ function Val({ v }: { v: AuditValue }) {
   return <span className={v.kind === "amount" ? "num" : undefined}>{v.text}</span>;
 }
 
+/** The address without the page's place in the list, which a new filter starts again from. */
+const keepOf = (q: Record<string, string | string[] | undefined>) => Object.fromEntries(Object.entries(q).filter(([k, v]) => k !== "before_id" && typeof v === "string")) as Record<string, string>;
+
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
 
-/** Module 10/11: every change, post, void, approval and export, who did it, when, what it was before and after, and why. */
+/**
+ * Module 10/11: every change, post, void, approval and export, who did it, when, what it was before and after, and why.
+ * The Filter (step 12): words in the reason, the before and after, or the document's number.
+ */
 export default async function AuditLogPage({ searchParams }: PageProps<"/audit">) {
   const q = await searchParams;
   const period = await getReportPeriod(q, "all");
   const filters = { from: (period.picked.from ?? undefined), to: (period.picked.to ?? undefined), action: word(q.action), user_id: uuid(q.user_id),
     subject_id: uuid(q.subject_id), before_id: typeof q.before_id === "string" && /^\d{1,18}$/.test(q.before_id) ? q.before_id : undefined };
-  const [log, check] = await Promise.all([getAuditLog(filters), q.verify === "1" ? verifyAuditLog() : Promise.resolve(null)]);
+  const pf = await readFilter("audit-log", q);
+  const [log, check] = await Promise.all([getAuditLog({ ...filters, ...pf.api }), q.verify === "1" ? verifyAuditLog() : Promise.resolve(null)]);
   const reasons = Boolean(log?.data.some((e) => e.reason));   // "Why" only when an entry gives one
-  const more = log?.next_before_id ? `/audit?${new URLSearchParams(Object.entries({ ...filters, before_id: String(log.next_before_id) }).filter(([, v]) => v) as [string, string][]).toString()}` : null;
+  const more = log?.next_before_id ? `/audit?${new URLSearchParams(Object.entries({ ...filters, ...pf.query, before_id: String(log.next_before_id) }).filter(([, v]) => v) as [string, string][]).toString()}` : null;
 
   return (
     <>
       <PageTitle title="Audit log"
-        actions={log ? <ExportLink report="audit-log" params={{ ...exportPeriod(period.picked), action: filters.action, user_id: filters.user_id }} /> : undefined} />
+        actions={log ? <ExportLink report="audit-log" params={{ ...exportPeriod(period.picked), action: filters.action, user_id: filters.user_id, ...pf.query }} /> : undefined} />
       {!log ? <p className="text-[14px] text-muted">The audit log is not available in the demo.</p> : (
         <>
-          <DateRangeFilter picked={period.picked} keep={q} fields={["action", "user_id"]}>
+          <DateRangeFilter picked={period.picked} keep={q} fields={["action", "user_id", "before_id", ...filterFields("audit-log")]}>
             <div className="min-w-[180px]"><label className="field-label" htmlFor="user_id">Who</label>
               <select className="field" id="user_id" name="user_id" defaultValue={filters.user_id ?? ""}><option value="">Everyone</option>
                 {log.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             <div className="min-w-[200px]"><label className="field-label" htmlFor="action">What</label>
               <select className="field" id="action" name="action" defaultValue={filters.action ?? ""}><option value="">Everything</option>
                 {log.actions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}</select></div>
+            <FilterFields report="audit-log" filters={pf.filters} choices={pf.choices} />
       </DateRangeFilter>
+          <FilterChips chips={pf.chips} href={(f) => withFilters("/audit", keepOf(q), f)} clear={withFilters("/audit", keepOf(q), {})} />
           <Card className="mb-4" label="Integrity">
             <div className="flex flex-wrap items-center gap-3">
               {check ? (check.intact

@@ -9,15 +9,15 @@ import { CompareFilter } from "@/components/CompareFilter";
 import { asOfLabel, resolveRange } from "@/lib/periods";
 import { COMPARE_FIELDS, compareQuery, pickAsOfComparisons } from "@/lib/compare";
 import { formatDate } from "@/lib/dates";
-import { getCompanySettings, getTrialBalance, getReportAsOf, getReportDimensions } from "@/lib/data";
+import { getCompanySettings, getTrialBalance, getReportAsOf } from "@/lib/data";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainTrialBalance } from "@/lib/assist/narrative/statements";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
 import { trialForeign } from "@/lib/moneyPair";
 import { ExportLink } from "../ReportsNav";
-import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
+import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
 import { trialTotals } from "@/lib/ledger";
 import { TB_ROWS, collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbMode, pickTbRows, trialBalanceTree } from "@/lib/trialTree";
 import { ModeSwitch } from "./ModeSwitch";
@@ -30,7 +30,8 @@ export const metadata = { title: "Trial balance" };
 /**
  * Module 6: every account's balance at a date, debits against credits. By default every account is listed, nil ones
  * too; Customise lists only those with activity or with a balance, hides the account codes, compares with up to three
- * other dates, shows foreign-currency balances and filters by class or location. Sub-accounts sit under their parent with
+ * other dates and shows foreign-currency balances. Filter (step 12): a kind or range of accounts, and the lines of a type,
+ * location, class or project (lib/reportFilters.ts); Find a number opens the general ledger. Sub-accounts sit under their parent with
  * a total, and a parent folds into one line (kept in the address, so it prints and exports as seen). Each amount opens
  * the general ledger behind it; a parent's total opens the parent with its sub-accounts.
  *
@@ -44,8 +45,8 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const asOf = at.asOf;
   const cmp = pickAsOfComparisons(q, asOf, at.ctx);
   const dates = [asOf, ...cmp.dates.map((d) => d.asOf)];
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const pf = await readFilter("trial-balance", q);
+  const dims = pf.api;
   const show = pickTbRows(q.rows);
   const codes = pickShowCodes(q.codes);
   const collapse = pickCollapse(q.collapse);
@@ -80,7 +81,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
         title={<>Trial balance {rows && (totals[0]?.balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
         actions={<ExportLink report="trial-balance" params={{ ...params, collapse: collapseParam(collapse) }} />} />
       <ModeSwitch mode="date" keep={{ ...(fx ? { fx: "1" } : {}), ...dims, ...options, ...(foldNow ? { collapse: foldNow } : {}) }} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("trial-balance")]}>
         <FoldInput initial={foldNow} />
         <div>
           <label className="field-label" htmlFor="rows">Rows</label>
@@ -95,15 +96,17 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
             <option value="hide">Hide</option>
           </select>
         </div>
-        <DimensionFilter choices={choices} dims={dims} />
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
         <CompareFilter slots={cmp.slots} diff="none" asOf />
+        <FilterFields report="trial-balance" filters={pf.filters} choices={pf.choices} />
       </AsOfFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/trial-balance", { ...params, collapse: foldNow }, f)} clear={withFilters("/reports/trial-balance", { ...params, collapse: foldNow }, {})} />
+      <FindNumber />
       {!rows || !all ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card className="!p-2" label="Trial balance">
           <div className="px-3 pt-3"><ReportHeader title="Trial balance" period={asOfLabel(asOf, at.ctx)}
             filters={[show === "active" ? "Accounts with activity" : show === "non_zero" ? "Accounts with a balance" : null,
-              compared ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null, ...dimLabels]} /><FilteredNote dims={dims} /></div>
+              compared ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null, ...pf.labels]} /><NarrowedNote filters={pf.filters} filtered={pf.chips.length > 0} /></div>
           {rows && <div className="px-3"><ExplainReport explanation={explainTrialBalance({ rows, asOf })} /></div>}
           {parents.length > 0 && <FoldAll className="px-3 pb-2" />}
           <div className="overflow-x-auto">
@@ -133,7 +136,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
                       </td>
                       {fx && <td className="text-right">{f && base ? <MoneyPair amount={f.amount} currency={f.currency} base={base} /> : ""}</td>}
                       {l.values.map((v, i) => (
-                        <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{v !== null && money(v) && <DrillAmount value={v} fold href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], dims, back, subs: !own })} />}</td>
+                        <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{v !== null && money(v) && <DrillAmount value={v} fold href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], ...statementDrill(pf.filters), back, subs: !own })} />}</td>
                       ))}
                     </FoldRow>
                   );

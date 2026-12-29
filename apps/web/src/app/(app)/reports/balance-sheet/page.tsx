@@ -11,13 +11,13 @@ import { TB_ROWS, collapseParam, pickCollapse, pickShowCodes, pickTbRows } from 
 import { foldUnion } from "@/lib/fold";
 import { FoldAll, FoldInput } from "@/components/Fold";
 import { formatDate } from "@/lib/dates";
-import { getBalanceSheet, getCompanySettings, getReportAsOf, getReportDimensions } from "@/lib/data";
+import { getBalanceSheet, getCompanySettings, getReportAsOf } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
 import { sheetForeign } from "@/lib/moneyPair";
 import { ExportLink, ReportsNav } from "../ReportsNav";
-import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
+import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainBalanceSheet } from "@/lib/assist/narrative/statements";
 
@@ -38,9 +38,9 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   const cmp = pickAsOfComparisons(q, asOf, at.ctx);
   // Older links: pct=1 asked for % change.
   const diff = pickDiff(q, q.pct === "1" ? "pct" : "none");
-  // The Filter by class or location, read before the statements it filters.
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
+  // The Filter (step 12): a kind or range of accounts, the lines of a type, location, class or project; read before the statements it filters.
+  const pf = await readFilter("balance-sheet", q);
+  const dims = pf.api;
   const show = pickTbRows(q.rows);
   const codes = pickShowCodes(q.codes);
   const collapse = pickCollapse(q.collapse);
@@ -66,7 +66,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   return (
     <>
       <PageTitle title="Balance sheet" actions={<ExportLink report="balance-sheet" params={{ ...params, collapse: collapseParam(collapse) }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("balance-sheet")]}>
         <FoldInput initial={collapseParam(collapse)} />
         <div>
           <label className="field-label" htmlFor="rows">Rows</label>
@@ -81,10 +81,13 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
             <option value="hide">Hide</option>
           </select>
         </div>
-        <DimensionFilter choices={choices} dims={dims} />
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
         <CompareFilter slots={cmp.slots} diff={diff} asOf />
+        <FilterFields report="balance-sheet" filters={pf.filters} choices={pf.choices} />
       </AsOfFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/balance-sheet", { ...params, collapse: collapseParam(collapse) }, f)}
+        clear={withFilters("/reports/balance-sheet", { ...params, collapse: collapseParam(collapse) }, {})} />
+      <FindNumber />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/balance-sheet" />
         {!bs || !shown ? <p className="text-[14px] text-muted">Not available in the demo, or for your role.</p> : (
@@ -92,17 +95,17 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
             {/* The header across the whole card, the logo and names centred; the check and the folding under it. */}
             <ReportHeader title="Balance sheet" period={asOfLabel(asOf, at.ctx)}
               filters={[show === "active" ? "Accounts with activity" : show === "non_zero" ? "Accounts with a balance" : null,
-                cmp.dates.length ? `Compared with ${cmp.dates.map((d) => asOfLabel(d.asOf, at.ctx).replace(/^As of /, "")).join(", ")}` : null, ...dimLabels]} />
+                cmp.dates.length ? `Compared with ${cmp.dates.map((d) => asOfLabel(d.asOf, at.ctx).replace(/^As of /, "")).join(", ")}` : null, ...pf.labels]} />
             <div data-assist="balance-check" className="mb-3 flex flex-wrap items-center justify-center gap-3">
-              <FilteredNote dims={dims} />
+              <NarrowedNote filters={pf.filters} filtered={bs.filtered} />
               {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
               {folds.length > 0 && <FoldAll />}
             </div>
             <ExplainReport explanation={explainBalanceSheet({ sheet: bs, asOf, previous: shown[1] ?? null,
               previousLabel: cmp.dates[0] ? asOfLabel(cmp.dates[0].asOf, at.ctx).replace(/^As of /, "") : null,
-              href: (code) => ledgerHref({ code, to: asOf, dims, back: here }) })} />
+              href: (code) => ledgerHref({ code, to: asOf, ...statementDrill(pf.filters), back: here }) })} />
             <CompareTable lines={lines} headers={headers} diff={diff} codes={codes} folding={{ lines: folding, collapse }}
-              href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, dims, back: here, subs: l.subs }) : null}
+              href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, ...statementDrill(pf.filters), back: here, subs: l.subs }) : null}
               extra={fx ? { header: "Foreign balance", value: (l) => { const f = sheetForeign(foreign, l); return f ? <MoneyPair amount={f.amount} currency={f.currency} base={cur} /> : ""; } } : undefined} />
             <ReportFooter currency={cur} />
           </Card>

@@ -1,5 +1,5 @@
 import { TaxPreCheck } from "@/components/assist/TaxPreCheck";
-import { periodQuery } from "@/lib/periodParams";
+import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CLOSED_RANGE_PRESETS } from "@/lib/periods";
@@ -12,6 +12,9 @@ import { FileReturn } from "./TaxForms";
 import { Worksheet } from "./Worksheet";
 import type { FilingStatus } from "@/lib/api";
 import { RETURN_LABEL } from "@/lib/tax";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, withFilters, type AnyFilterKey } from "@/lib/reportFilters";
+import { ExportLink } from "../reports/ReportsNav";
 
 export const metadata = { title: "Tax centre" };
 
@@ -20,7 +23,11 @@ const STATUS: Record<FilingStatus, [string, "good" | "warn" | "bad" | "neutral"]
   paid: ["Filed and paid", "good"], filed: ["Filed, not paid", "warn"], overdue: ["Overdue", "bad"], due_soon: ["Due soon", "warn"], due: ["Due", "neutral"], open: ["Period open", "neutral"],
 };
 
-/** Module 7: the VAT and withholding worksheets of any period, built from the ledger, filing a return and the returns filed. */
+/**
+ * Module 7: the VAT and withholding worksheets of any period, built from the ledger, filing a return and the returns filed.
+ * The Filter (step 12): a side, a rate, a name or TIN, a number, all in the address; it narrows the lists of documents
+ * (the figures stay the return's). Exported and printed with it.
+ */
 export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">) {
   const q = await searchParams;
   const period = await getReportPeriod(q, "last_month", CLOSED_RANGE_PRESETS);
@@ -28,10 +35,16 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
   const [centre, { vatRegistered }] = await Promise.all([getTaxCentre({ kind, from: period.from, to: period.to }), getCompanyDay()]);
   // 120: VAT returns are for a company registered for VAT (Settings, Accounting); the worksheet still shows any VAT in the books.
   const notVat = kind === "vat" && vatRegistered === false;
+  const sheet = centre && !("refused" in centre) ? centre.sheet : null;
+  const rates = { sales: sheet?.sales?.rates ?? [], purchases: sheet?.purchases?.rates ?? [] };
+  const pf = await readFilter("tax-worksheet", q, { rates: new Map([...rates.purchases, ...rates.sales].map((r) => [r.code, r.name])) });
+  // Withholding has no sides or rates; turnover tax is on sales only.
+  const hide: AnyFilterKey[] = kind === "withholding" ? ["side", "rate"] : kind === "tot" ? ["side"] : [];
+  const keep = { ...(kind === "vat" ? {} : { kind }), ...periodQuery(period.picked) };
 
   return (
     <>
-      <PageTitle title="Tax centre" />
+      <PageTitle title="Tax centre" actions={sheet ? <ExportLink report="tax-worksheet" params={{ ...(kind === "vat" ? {} : { kind }), ...exportPeriod(period.picked), ...pf.query }} /> : undefined} />
       <Segmented label="Return" items={KINDS.map(([v, l]) => ({ key: v, href: `/tax?${new URLSearchParams({ ...(v === "vat" ? {} : { kind: v }), ...periodQuery(period.picked) })}`, label: l, active: kind === v }))} />
       {notVat && (
         <p role="status" className="mb-4 max-w-[900px] rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
@@ -59,9 +72,11 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
         )
       ) : (
         <>
-          <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind"]}>
+          <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind", ...filterFields("tax-worksheet")]}>
             <input type="hidden" name="kind" value={kind} />
+            <FilterFields report="tax-worksheet" filters={pf.filters} choices={pf.choices} rates={rates} hide={hide} />
       </DateRangeFilter>
+          <FilterChips chips={pf.chips} href={(f) => withFilters("/tax", keep, f)} clear={withFilters("/tax", keep, {})} />
           {(centre.calendar.overdue > 0 || centre.calendar.due_soon > 0) && (
             <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-[13px] font-semibold ${centre.calendar.overdue > 0 ? "bg-bad-tint text-bad" : "bg-warn-tint text-warn"}`}>
               {centre.calendar.overdue > 0 && <>{centre.calendar.overdue} return{centre.calendar.overdue === 1 ? "" : "s"} overdue. </>}
@@ -69,8 +84,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
             </p>
           )}
           {centre.sheet.pre_check && <TaxPreCheck check={centre.sheet.pre_check} />}
-          <Worksheet sheet={centre.sheet} drill={{ here: `/tax?${new URLSearchParams({ ...(kind === "vat" ? {} : { kind }), ...periodQuery(period.picked) })}`,
-            side: typeof q.side === "string" ? q.side : undefined, rate: typeof q.rate === "string" ? q.rate : undefined }} />
+          <Worksheet sheet={centre.sheet} drill={{ here: `/tax?${new URLSearchParams(keep)}`, ...pf.filters }} />
           {(centre.sheet.filed ?? []).length > 0 ? (
             <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
               Filed: {(centre.sheet.filed ?? []).map((f) => (

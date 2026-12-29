@@ -16,6 +16,8 @@ import { exportPeriod, periodQuery, OPEN_FROM, OPEN_TO } from "@/lib/periodParam
 import { ExportLink } from "@/app/(app)/reports/ReportsNav";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, withFilters } from "@/lib/reportFilters";
 
 type Query = Record<string, string | string[] | undefined>;
 const MONEY = new Set<StatementColumn>(["charge", "payment", "balance", "open_balance", "foreign_amount"]);
@@ -25,12 +27,16 @@ const MONEY = new Set<StatementColumn>(["charge", "payment", "balance", "open_ba
  * (or payable) account with a running balance, and the balance at the end. The columns by default (date,
  * transaction type, number, memo, due date, charges, payments, balance), or the ones picked under Customize: journal
  * number, open balance, foreign amount, currency and rate, created by. Foreign columns show only when a line has one.
+ * Filter (step 12): the lines of a number, a type, words or an amount; each keeps its running balance, and the balances
+ * brought forward and at the end stay the party's own.
  */
 export async function StatementView({ party, id, q }: { party: "customer" | "supplier"; id: string; q: Query }) {
   const { date: fmtDate } = await getDateFormatter();
   const payable = party === "supplier";
   const period = await getReportPeriod(q, "last_90_days");
-  const range = { from: period.from, to: period.to };
+  const report = payable ? "supplier-statement" : "customer-statement";
+  const pf = await readFilter(report, q);
+  const range = { from: period.from, to: period.to, ...pf.api };
   const data = payable ? await getSupplierStatement(id, range) : await getCustomerStatement(id, range);
   if (!data) notFound();
   const who = "supplier" in data ? data.supplier : data.customer;
@@ -39,7 +45,8 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
   const cols = withoutUnusedForeign(chooseColumns(q, defs, statementDefaults(payable)), rows, q, STATEMENT_FOREIGN);
   const custom = Boolean(q.cols) || q.customize === "1";
   const base = `/${party === "supplier" ? "suppliers" : "customers"}/${encodeURIComponent(id)}`;
-  const keep = periodQuery(period.picked);
+  const keep = { ...periodQuery(period.picked), ...pf.query };
+  const here = { ...periodQuery(period.picked), cols: custom ? cols.join(",") : undefined };
   const href = (extra: Record<string, string | undefined>) =>
     `${base}/statement?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
   const def = (c: StatementColumn) => defs.find((d) => d.key === c)!;
@@ -65,11 +72,14 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
       <PageTitle crumbs={[<Link key="who" href={base} className="hover:underline">{who.name}</Link>, "Statement"]}
         title={data.from <= OPEN_FROM && data.to >= OPEN_TO ? <>Statement · All dates</>
           : <>Statement · {data.from <= OPEN_FROM ? "from the beginning" : <span className="num"><Dt v={data.from} /></span>} to {data.to >= OPEN_TO ? "now" : <span className="num"><Dt v={data.to} /></span>}</>}
-        actions={<ExportLink report={payable ? "supplier-statement" : "customer-statement"} params={{ ...exportPeriod(period.picked), contact_id: id }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={[]} />
+        actions={<ExportLink report={payable ? "supplier-statement" : "customer-statement"} params={{ ...exportPeriod(period.picked), ...pf.query, contact_id: id }} />} />
+      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={filterFields(report)}>
+        <FilterFields report={report} filters={pf.filters} choices={pf.choices} />
+      </DateRangeFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters(`${base}/statement`, here, f)} clear={withFilters(`${base}/statement`, here, {})} />
       <ColumnCustomizer defs={defs} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
       <Card className="max-w-[1100px]" label="Statement">
-        <ReportHeader title={title} period={rangeLabel(period.picked, period.ctx)} filters={[`${payable ? "Supplier" : "Customer"}: ${who.name}`, who.tax_id ? `TIN ${who.tax_id}` : null]} />
+        <ReportHeader title={title} period={rangeLabel(period.picked, period.ctx)} filters={[`${payable ? "Supplier" : "Customer"}: ${who.name}`, who.tax_id ? `TIN ${who.tax_id}` : null, ...pf.labels]} />
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
           <table className="tbl">
             <thead><tr>{cols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
@@ -77,7 +87,7 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
               <tr className="font-semibold">{cols.map((c, i) => (
                 <td key={c} className={align(c)}>{c === "balance" ? formatAmount(data.opening) : i === 0 ? (data.from <= OPEN_FROM ? "Balance brought forward" : `Balance brought forward at ${fmtDate(data.from)}`) : ""}</td>
               ))}</tr>
-              {rows.length === 0 && <tr><td colSpan={cols.length} className="py-6 text-center text-muted">Nothing in this period.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={cols.length} className="py-6 text-center text-muted">{pf.chips.length ? "Nothing in this period matches the filter." : "Nothing in this period."}</td></tr>}
               {rows.map((r) => <tr key={r.id}>{cols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>)}
             </tbody>
             <tfoot>

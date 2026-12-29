@@ -31,7 +31,7 @@ final class CustomReport
      * @param array{rows: string, columns: string, measure: string, account_type?: ?string, project_id?: ?string, location_id?: ?string, class_id?: ?string} $o
      * @return array{columns: list<string>, rows: list<array{key: ?string, code: ?string, label: string, values: list<string>, total: string}>, totals: list<string>, total: string}
      */
-    public function run(string $companyId, string $from, string $to, array $o, string $calendar = 'gregorian'): array
+    public function run(string $companyId, string $from, string $to, array $o, string $calendar = 'gregorian', ?ReportFilter $filter = null): array
     {
         $rows = in_array($o['rows'], self::ROWS, true) ? $o['rows'] : throw new \InvalidArgumentException('rows');
         $columns = in_array($o['columns'], self::COLUMNS, true) ? $o['columns'] : throw new \InvalidArgumentException('columns');
@@ -57,10 +57,15 @@ final class CustomReport
             ->where('e.source_type', '<>', 'closing')
             ->whereNotExists(fn ($w) => $w->from('journal_entries as c')->whereColumn('c.company_id', 'e.company_id')->whereColumn('c.id', 'e.source_id')
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'))
-            ->when($o['account_type'] ?? null, fn ($b, $t) => $b->where('a.type', $t));
-        foreach (self::DIMENSIONS as $name => $column) {
-            if (! empty($o["{$name}_id"])) {
-                $q->where("l.{$column}", $o["{$name}_id"]);
+            ->when($filter === null && ($o['account_type'] ?? null), fn ($b) => $b->where('a.type', $o['account_type']));
+        if ($filter !== null) {
+            // Step 12, the Filter bar's (ReportFilter): accounts, a kind of account, location, class, project (or none), a tag.
+            $filter->apply($q, $companyId);
+        } else {
+            foreach (self::DIMENSIONS as $name => $column) {
+                if (! empty($o["{$name}_id"])) {
+                    $q->where("l.{$column}", $o["{$name}_id"]);
+                }
             }
         }
 
