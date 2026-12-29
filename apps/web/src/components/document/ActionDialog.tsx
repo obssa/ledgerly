@@ -137,8 +137,8 @@ export function CloseDialog({ children = "Cancel", disabled = false }: { childre
 
 /**
  * The buttons of a form in a pop-up, pinned to the foot of the pop-up while its body scrolls, so they are always in
- * view (25 Dec 2026): Cancel on the left, the form's own buttons on the right with the main one last, as on an entry
- * page's save bar. Outside a pop-up (the same form in a card) it is a plain row of the form's buttons.
+ * view (25 Dec 2026): Cancel on the left, the form's own buttons on the right with the main one last, in the order of
+ * an entry page's save bar. Outside a pop-up (the same form in a card) it is a plain row of the form's buttons.
  */
 export function DialogFooter({ children, cancelDisabled = false, cancel = "Cancel" }: {
   children: ReactNode;

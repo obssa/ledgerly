@@ -66,6 +66,27 @@ export function useEntryClose(): string | false | null {
 }
 
 /*
+ * Close in the title bar (29 Dec 2026). From a tablet up an entry page's Close sits at the right of its title bar
+ * (EntryShell's EntryClose in PageTitle), and the one at the end of the header bar steps aside. The Close drawn in
+ * the title of the page on the screen says so on <html> (data-title-close), from a layout effect, as the entry mark
+ * does: the titles of pages the router keeps hidden have their effects cleaned up, so they do not count, and an entry
+ * page with no title keeps Close in the header bar.
+ */
+let titleCloses = 0;
+
+/** Marks <html> while the calling Close is drawn in the title bar of the page on the screen. */
+export function useTitleCloseMark(): void {
+  useLayoutEffect(() => {
+    titleCloses++;
+    document.documentElement.setAttribute("data-title-close", "");
+    return () => {
+      titleCloses--;
+      if (titleCloses === 0) document.documentElement.removeAttribute("data-title-close");
+    };
+  }, []);
+}
+
+/*
  * The trail: the pages this tab went through, the latest last, each path once, and whether each is an entry page.
  * Arriving on a page already in it goes back to that point (a form closed returns to the list it was opened from, and
  * the form leaves the trail). Arriving on a page that is not an entry page also drops the entry pages in it: a form
@@ -152,7 +173,7 @@ export function useTrail(): readonly Step[] {
 }
 
 /**
- * Where Cancel and Close go: back to the page the form was opened from (a customer, a bill, a filtered list, the form
+ * Where a form's Close goes: back to the page the form was opened from (a customer, a bill, a filtered list, the form
  * it was opened from), or else the page the form names, or else the page above it.
  */
 export function closeTarget(o: { from?: string | null; cancel?: string | false; pathname: string; above: (path: string) => string }): string | false {

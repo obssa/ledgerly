@@ -147,8 +147,8 @@ Opening a form creates nothing: the document is saved only when you save it on t
 A form that adds or changes a record fills the window from edge to edge: a new invoice, bill, expense, quote, order or
 credit note, a payment received or made, a refund, a journal entry, a deposit or transfer, an expense claim, a new
 customer, supplier, product or project, a stock count, a reconciliation or an import. The side menu and the section's
-tabs are hidden while it is open, and only the bar at the top stays: your company, the search, **Help**, **New**, your
-own menu and, at the top right, **Close**. They come back the moment you leave the form.
+tabs are hidden while it is open, and only the bar at the top stays: your company, the search, **Help**, **New** and
+your own menu. They come back the moment you leave the form.
 
 The form's title stays in view under the top bar while you scroll, and says what you are working on: **New invoice
 INV-0042**, **New bill** with the supplier's bill number, **Journal entry JE-0107**, with **Draft** beside a document
@@ -159,14 +159,17 @@ leave the screen to the fields.
 On a wide screen, a long form uses the width: a new customer's or supplier's **Name and contact** sit beside the
 **Billing address**, and the other parts two by two under them.
 
-**Close**, at the top right, and **Cancel**, in the save bar, both leave the form and go back to the page you opened it
-from: the list as you left it, with its filters, or the customer, supplier or record you started from. A form opened
-from another form goes back to that form. Opened from a link or a bookmark, they go to the list, or to the record you
-were changing. What you typed is kept as a draft in this browser, so opening the form again brings it back.
+The red **Close** button leaves the form. It is the last button in the form's title, after **Customize this form**
+where a form has it, so it stays in view while you scroll. On a phone it is on the left of the save bar at the foot of
+the screen instead, because there the title moves up with the form. Each form has this one Close, and no separate
+Cancel. Close goes back to the page you opened the form from: the list as you left it, with its filters, or the
+customer, supplier or record you started from. A form opened from another form goes back to that form. Opened from a
+link or a bookmark, it goes to the list, or to the record you were changing. Nothing is lost: what you typed is kept as
+a draft in this browser, so opening the form again brings it back.
 
 The save bar is fixed to the foot of the window, so its buttons are always in view however long the form is:
 
-- On the left, **Cancel** and the total.
+- On the left, the total (and **Close**, on a phone).
 - On the right, the buttons, with the main one last, for example **Save draft** and then **Save and approve**.
   <kbd>Ctrl</kbd> <kbd>Enter</kbd> presses the main one.
 

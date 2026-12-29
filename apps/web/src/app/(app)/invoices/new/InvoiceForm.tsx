@@ -1554,7 +1554,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           lines: sent.map((l) => ({ account_id: l.accountId || null, tax_rate_id: untaxed ? null : taxOf(l) || null, item_id: l.itemId || null, ...lineDebit(l) })),
         } : null} />
       )}
-      {/* The save bar, fixed to the foot of the window (components/entry): Cancel and the total, then the buttons. */}
+      {/* The save bar, fixed to the foot of the window (components/entry): the total, then the buttons (Close on a phone). */}
       <EntryBar info={<p><span className="text-muted">{footerLabel}</span>{" "}<strong className="num text-[18px]">{formatMoney(footerAmount, currency)}</strong></p>}>
         {options.demo ? (
             <p className="text-sm text-muted">Saving is not available in the demo.</p>
