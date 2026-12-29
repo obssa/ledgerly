@@ -913,9 +913,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "stop showing install app",
    "hide this button",
    "i dont want to install the app",
-   "install button came back on another browser",
    "get rid of install app beside new",
-   "can i still install after hiding the button",
+   "where did the install app button go",
    "is it hidden on all my devices"
   ],
   "remove-the-app": [
