@@ -2270,7 +2270,7 @@ export const getCashFlow = (q: { from: string; to: string } & Record<string, str
  */
 export async function getFilterChoices(): Promise<ReportFilterChoices> {
   await connection();
-  const none: ReportFilterChoices = { accounts: [], names: [], namesTruncated: false, tags: [], people: [], currencies: [], methods: [], dimensions: [], items: [], warehouses: [] };
+  const none: ReportFilterChoices = { accounts: [], names: [], namesTruncated: false, tags: [], people: [], currencies: [], methods: [], paymentMethods: [], dimensions: [], items: [], warehouses: [] };
   if (isDemoMode()) return none;
   return withApi(async (ctx) => {
     const [accounts, choices, dimensions] = await Promise.all([
@@ -2279,7 +2279,7 @@ export async function getFilterChoices(): Promise<ReportFilterChoices> {
       shared.dimensions(ctx).then((r) => r.data).catch(() => [] as Dimension[])]);
     return { ...none, accounts: accounts.map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null })),
       names: choices?.names ?? [], namesTruncated: choices?.names_truncated ?? false, tags: choices?.tags ?? [], people: choices?.people ?? [],
-      currencies: choices?.currencies ?? [], methods: choices?.methods ?? [], items: choices?.items ?? [], warehouses: choices?.warehouses ?? [],
+      currencies: choices?.currencies ?? [], methods: choices?.methods ?? [], paymentMethods: choices?.payment_methods ?? [], items: choices?.items ?? [], warehouses: choices?.warehouses ?? [],
       dimensions: dimensions.map((d) => ({ id: d.id, kind: d.kind, code: d.code, name: d.name, active: d.is_active })) };
   });
 }
@@ -2292,6 +2292,8 @@ export type ReportFilterChoices = {
   people: FilterChoices["people"];
   currencies: string[];
   methods: string[];
+  /** 173: the company's payment methods, the Filter's Payment method. */
+  paymentMethods: NonNullable<FilterChoices["payment_methods"]>;
   dimensions: { id: string; kind: Dimension["kind"]; code: string; name: string; active: boolean }[];
   /** Step 12: the stock reports' and the sales and purchases' Item, the stock reports' Warehouse. */
   items: NonNullable<FilterChoices["items"]>;

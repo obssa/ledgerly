@@ -1,10 +1,9 @@
 import Link from "@/components/Link";
 import { AccountOptions } from "@/components/AccountOptions";
 import { getFilterChoices, type ReportFilterChoices } from "@/lib/data";
-import { methodLabel } from "@/lib/docStatus";
 import { ACCOUNT_TYPE_WORDS, LEDGER_ACCOUNT_TYPES, NONE } from "@/lib/drill";
 import { SOURCE_FILTERS, SOURCE_GROUPS } from "@/lib/journalSources";
-import { PAYMENT_METHODS, apiQuery, filterChips, filterNames, filterQuery, filterReport, pickFilters, takes, type AnyFilterKey, type FilterChip, type FilterNames, type FilterReport,
+import { apiQuery, filterChips, filterNames, filterQuery, filterReport, pickFilters, takes, type AnyFilterKey, type FilterChip, type FilterNames, type FilterReport,
   type Filters } from "@/lib/reportFilters";
 
 /** The names behind the ids of the Filter's choices, for its chips (lib/reportFilters.ts: the export's file header uses them too). */
@@ -89,7 +88,6 @@ export function FilterFields({ report, filters, choices, accounts, rates, hide =
   const sources = split(filters.source);
   const list = accounts ?? choices.accounts;
   const currencies = [...new Set([...choices.currencies, ...(filters.currency ? [filters.currency] : [])])];
-  const methods = [...new Set([...PAYMENT_METHODS, ...choices.methods, ...(filters.payment_method ? [filters.payment_method] : [])])];
   const customers = choices.names.filter((n) => n.customer);
   const suppliers = choices.names.filter((n) => !n.customer && n.supplier);
   const nameOption = (n: ReportFilterChoices["names"][number]) => <option key={n.id} value={n.id}>{n.name}{n.active ? "" : " (inactive)"}</option>;
@@ -216,11 +214,12 @@ export function FilterFields({ report, filters, choices, accounts, rates, hide =
               {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
             </select></div>
         )}
-        {has("payment_method") && (
-          <div><label className="field-label" htmlFor="filter-payment_method">Payment method</label>
-            <select className="field" id="filter-payment_method" name="payment_method" defaultValue={filters.payment_method ?? ""}>
+        {/* 173: the company's methods, its own too; one switched off is still there, for the payments made with it. */}
+        {has("payment_method_id") && choices.paymentMethods.length > 0 && (
+          <div><label className="field-label" htmlFor="filter-payment_method_id">Payment method</label>
+            <select className="field" id="filter-payment_method_id" name="payment_method_id" defaultValue={filters.payment_method_id ?? ""}>
               <option value="">Any method</option>
-              {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+              {choices.paymentMethods.map((m) => <option key={m.id} value={m.id}>{m.name}{m.active ? "" : " (switched off)"}</option>)}
             </select></div>
         )}
         {DIMS.filter(([k, kind]) => has(k) && (choices.dimensions.some((d) => d.kind === kind) || filters[k])).map(([k, kind, label]) => (

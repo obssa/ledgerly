@@ -115,7 +115,7 @@ way. They are printed under the report's title, written at the top of the CSV an
 | **Words in the memo or description** | Words anywhere in a memo, a line's description or a document's notes. A **%** or **_** you type is looked for as itself. On the audit log and **Changes**: words in the reason, in what a record was before or after, or in its document's number. |
 | **Amount from** and **to** | Amounts in your company's currency, the two figures included. Leave one empty for "or more" or "up to". On the general ledger and journal report: a line's debit or credit. On the transaction list: the transaction's total. On the lists: the document's or payment's amount. On a statement or the bank register: the amount in or out on the line. |
 | **Currency** | Transactions in one currency. |
-| **Payment method** | **Cash**, **Bank transfer**, **Cheque**, **Card**, **Mobile money** or **Other**: a payment's method, or an expense's or cash sale's. |
+| **Payment method** | One of your payment methods, your own ones too (for example **Telebirr business**), as the **Payment methods** card in **Settings › Sales** lists them: a payment's method, or an expense's or cash sale's. A method you switched off is still there, marked (switched off), for the payments made with it. |
 | **Item** | One product or service: the sales and purchases with a line of it, or its stock. |
 | **Warehouse** | The stock in one warehouse. |
 | **Salesperson** | The sales documents with that person as salesperson. |
