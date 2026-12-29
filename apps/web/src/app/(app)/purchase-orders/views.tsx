@@ -1,7 +1,8 @@
 import { Dt } from "@/components/Dt";
 import { LineTracking } from "@/components/LineTracking";
 import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
-import { contactFilter, filterText, listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { contactFilter, filterText, listQuery, listSearch } from "@/lib/lists";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -43,17 +44,21 @@ export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string 
   // A supplier's page leads here for their purchase orders in one currency: ?supplier=, ?currency=.
   const filter = contactFilter(q, "supplier", { open: false });
   const rows = await getPurchaseOrders({ ...listQuery(q, period.picked), ...filter.api });
+  // Find by number (step 13): ours or the supplier's name; kept in the address.
+  const search = listSearch(q);
+  const keep = { ...filter.keep, search: search || undefined };
   return (
     <>
       <PageTitle crumbs={eyebrow()} title="Purchase orders" actions={<>
         <Link href="/purchase-orders/open" className="btn">Still to come</Link>
         <Link href="/purchase-orders/new" className="btn btn-primary">+ New purchase order</Link>
       </>} />
-      <ListPeriod picked={period.picked} keep={filter.keep} />
+      <ListPeriod picked={period.picked} keep={keep} />
       {filter.active && <ListFilterNote text={filterText(filter, "purchase orders", rows[0]?.contact.name ?? "this supplier")} path="/purchase-orders" picked={period.picked} />}
+      <ListSearch path="/purchase-orders" picked={period.picked} keep={keep} search={search} label="Number or supplier" name="Find a purchase order" />
       <Card className="!p-2" label="Purchase orders">
         {rows.length === 0 ? (
-          <p className="p-3 text-sm text-muted">{filter.active ? "No purchase orders in this period." : <>No purchase orders yet. An order posts nothing; issue it to the supplier, then bill it as their invoices come in.</>}</p>
+          <p className="p-3 text-sm text-muted">{search ? `No purchase order found for "${search}" in this period.` : filter.active ? "No purchase orders in this period." : <>No purchase orders yet. An order posts nothing; issue it to the supplier, then bill it as their invoices come in.</>}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -79,7 +84,7 @@ export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string 
           </div>
         )}
       </Card>
-      <ListPager path="/purchase-orders" picked={period.picked} next={rows.next} prev={rows.prev} keep={filter.keep} />
+      <ListPager path="/purchase-orders" picked={period.picked} next={rows.next} prev={rows.prev} keep={keep} />
     </>
   );
 }

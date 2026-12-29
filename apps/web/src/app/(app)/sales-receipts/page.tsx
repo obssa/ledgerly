@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { listQuery, listSearch } from "@/lib/lists";
 import { periodQuery } from "@/lib/periodParams";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -16,17 +17,21 @@ export default async function SalesReceiptsPage({ searchParams }: PageProps<"/sa
   const period = await getReportPeriod(q, "all");
   const draftsOnly = q.status === "draft";
   const receipts = await getSalesReceipts({ ...listQuery(q, period.picked), ...(draftsOnly ? { status: "draft" } : {}) });
-  const keep = { status: draftsOnly ? "draft" : undefined };
+  // Find by number (step 13), kept in the address with drafts only.
+  const search = listSearch(q);
+  const keep = { status: draftsOnly ? "draft" : undefined, search: search || undefined };
+  const found: Record<string, string> = search ? { search } : {};
 
   return (
     <>
       <PageTitle title="Cash sales"
         actions={<Link href="/sales-receipts/new" className="btn btn-primary">+ Record a cash sale</Link>} />
       <ListPeriod picked={period.picked} keep={keep} />
+      <ListSearch path="/sales-receipts" picked={period.picked} keep={keep} search={search} label="Number, slip no. or customer" name="Find a cash sale" />
       <p className="mb-3 text-[13px] print:hidden">
         {draftsOnly
-          ? <>Drafts only, not posted yet. <Link href={`/sales-receipts?${new URLSearchParams(periodQuery(period.picked))}`} className="font-semibold text-primary hover:underline">Show all cash sales</Link></>
-          : <Link href={`/sales-receipts?${new URLSearchParams({ ...periodQuery(period.picked), status: "draft" })}`} className="font-semibold text-primary hover:underline">Show drafts only</Link>}
+          ? <>Drafts only, not posted yet. <Link href={`/sales-receipts?${new URLSearchParams({ ...periodQuery(period.picked), ...found })}`} className="font-semibold text-primary hover:underline">Show all cash sales</Link></>
+          : <Link href={`/sales-receipts?${new URLSearchParams({ ...periodQuery(period.picked), ...found, status: "draft" })}`} className="font-semibold text-primary hover:underline">Show drafts only</Link>}
       </p>
       <Card className="!p-2" label="Cash sales">
         <div className="overflow-x-auto">
@@ -38,7 +43,7 @@ export default async function SalesReceiptsPage({ searchParams }: PageProps<"/sa
               </tr>
             </thead>
             <tbody>
-              {receipts.length === 0 && <tr><td colSpan={6} className="text-muted">{draftsOnly ? "No draft cash sales in this period."
+              {receipts.length === 0 && <tr><td colSpan={6} className="text-muted">{search ? `No cash sale found for "${search}"${draftsOnly ? " among the drafts" : ""} in this period.` : draftsOnly ? "No draft cash sales in this period."
                 : "No cash sales yet. A sale paid on the spot is recorded here, without an invoice to collect."}</td></tr>}
               {receipts.map((r) => (
                 <tr key={r.id}>

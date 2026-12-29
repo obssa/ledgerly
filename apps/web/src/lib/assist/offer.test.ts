@@ -49,15 +49,19 @@ describe("what the assistant offers", () => {
     expect(bills.href).toBe("/bills?search=R-100");
     expect(bills.party).toBe("supplier");
 
-    // Quotes have no search box: the list opens, and the words are not used.
+    // Quotes have a search box now (step 13): number, reference or the customer's name; there is no report of one customer's.
     const quotes = findOffer({ kind: "find", list: "quotes", text: "Abebe", period: null }, DAY);
-    expect(quotes.searched).toBe(false);
-    expect(quotes.href).toBe("/quotes");
+    expect(quotes.searched).toBe(true);
+    expect(quotes.href).toBe("/quotes?search=Abebe");
     expect(quotes.party).toBeNull();
 
-    // Invoices have no search box either, but one customer's are on their report.
+    // Invoices are searched in their own list, and one customer's are on their report too.
     const invoices = findOffer({ kind: "find", list: "invoices", text: "Abebe", period: null }, DAY);
-    expect([invoices.searched, invoices.href, invoices.party]).toEqual([false, "/invoices", "customer"]);
+    expect([invoices.searched, invoices.href, invoices.party]).toEqual([true, "/invoices?search=Abebe", "customer"]);
+
+    // Every list has a search box now; with nothing said to look for, the list opens as it is.
+    expect(LISTS.filter((l) => l.search === undefined)).toEqual([]);
+    expect(findOffer({ kind: "find", list: "quotes", text: "", period: null }, DAY)).toMatchObject({ searched: false, href: "/quotes" });
   });
 
   it("opens one customer's or supplier's documents on the report that lists them, for all dates unless a period was said", () => {
@@ -71,9 +75,9 @@ describe("what the assistant offers", () => {
     expect(documentOffer({ kind: "document", number: "INV-2026-0012", list: "invoices" })).toEqual({ number: "INV-2026-0012", lookup: { number: "INV-2026-0012", kind: "invoice" }, instead: null });
     expect(documentOffer({ kind: "document", number: "#45", list: null }).lookup).toEqual({ number: "45", kind: null });
     expect(documentOffer({ kind: "document", number: "45", list: "bills" }).lookup).toEqual({ number: "45", kind: "bill" });
-    // Journal entries are found by their own list's search; payments have neither a lookup nor a search box.
+    // Journal entries and payments have no lookup by number here: they are found by their own list's search (and by Ctrl+K).
     expect(documentOffer({ kind: "document", number: "JE-7", list: "journal" })).toEqual({ number: "JE-7", lookup: null, instead: { href: "/journal?search=JE-7", label: "Journal entries", searched: true } });
-    expect(documentOffer({ kind: "document", number: "PAY-3", list: "payments" }).instead).toEqual({ href: "/payments", label: "Payments received", searched: false });
+    expect(documentOffer({ kind: "document", number: "PAY-3", list: "payments" }).instead).toEqual({ href: "/payments?search=PAY-3", label: "Payments received", searched: true });
     expect(documentOffer({ kind: "document", number: "a b", list: null })).toEqual({ number: "a b", lookup: null, instead: null });
   });
 

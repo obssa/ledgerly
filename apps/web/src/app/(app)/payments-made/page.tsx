@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { listQuery, listSearch } from "@/lib/lists";
 import Link from "@/components/Link";
 import { appliedTo, methodLabel } from "@/lib/docStatus";
 import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
@@ -21,6 +22,9 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
   const due = scheduled?.totals.filter((t) => t.due_count > 0) ?? [];
   // E2: payments of bills saved as drafts, in a tab of their own.
   const { tabs, tab } = draftTabs(q, "Payments", drafts.length);
+  // Find by number (step 13): the payment's reference or cheque number, a number of what it paid, or the name; kept in the address.
+  const search = listSearch(q);
+  const keep = { search: search || undefined };
   const top = <>
     <PageTitle title="Payments made" actions={<><Link href="/refunds" className="btn">Refunds</Link><Link href="/payments-made/bank-file" className="btn">Bank file</Link><Link href="/payments-made/new" className="btn btn-primary">+ Pay bills</Link></>} />
     <PageTabs label="Payments made" path="/payments-made" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />
@@ -38,7 +42,8 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
           <Link href="/payments-made/scheduled" className="btn">Open scheduled payments</Link>
         </p>
       )}
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={keep} />
+      <ListSearch path="/payments-made" picked={period.picked} search={search} label="Reference, bill no. or supplier" name="Find a payment made" />
       <Card className="!p-2" label="Payments made">
         <div className="overflow-x-auto">
           <table className="tbl">
@@ -49,7 +54,7 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
               </tr>
             </thead>
             <tbody>
-              {payments.length === 0 && <tr><td colSpan={7} className="text-muted">No payments yet.</td></tr>}
+              {payments.length === 0 && <tr><td colSpan={7} className="text-muted">{search ? `No payment found for "${search}" in this period.` : "No payments yet."}</td></tr>}
               {payments.map((p) => (
                 <tr key={p.id}>
                   <td className="num"><Link href={`/payments-made/${encodeURIComponent(p.id)}`} className="hover:underline"><Dt v={p.payment_date} /></Link></td>
@@ -65,7 +70,7 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
           </table>
         </div>
       </Card>
-      <ListPager path="/payments-made" picked={period.picked} next={payments.next} prev={payments.prev} />
+      <ListPager path="/payments-made" picked={period.picked} next={payments.next} prev={payments.prev} keep={keep} />
     </>
   );
 }

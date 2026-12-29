@@ -13,6 +13,7 @@ use App\Domain\Sales\Actions\SaveQuote;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\DocumentVersion;
 use App\Domain\Sales\OrderDeposits;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Requests\SaveInvoiceRequest;
 use App\Notifications\InvoiceSent;
@@ -46,7 +47,9 @@ final class QuoteController extends Controller
             'status' => ['nullable', 'in:draft,sent,accepted,declined,expired,converted,void'],
             'contact_id' => ['nullable', 'uuid'],
             'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
+            'search' => ['nullable', 'string', 'max:60'],   // the number, the customer's reference or the customer's name
         ]);
+        $search = ListSearch::text($filters['search'] ?? null);
 
         return response()->json(Document::query()
             ->where('type', $kind)
@@ -54,6 +57,7 @@ final class QuoteController extends Controller
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['contact_id'] ?? null, fn ($q, $id) => $q->where('contact_id', $id))
             ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
+            ->when($search !== '', fn ($q) => ListSearch::apply($q, $search, ['number', 'reference'], ['contact' => ['name']]))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             ->orderBy('issue_date', 'desc')->orderBy('id')
             ->cursorPaginate(50));

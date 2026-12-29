@@ -25,16 +25,17 @@ anywhere, and <kbd>N</kbd> to create something new. On a Mac, use <kbd>⌘</kbd>
 
 Press <kbd>Ctrl</kbd> <kbd>K</kbd> from anywhere, or click **Search or jump to…** at the top of the screen.
 
-1. Start typing: a page ("trial balance", "vat"), a form ("new invoice") or a name.
+1. Start typing: a page ("trial balance", "vat"), a form ("new invoice"), a name or a number ("INV-0012").
 2. Move with <kbd>↑</kbd> and <kbd>↓</kbd>.
 3. Press <kbd>Enter</kbd> to open it, or <kbd>Esc</kbd> to close the search.
 
 ![The search open with "vat" typed, listing the Tax centre and other matches](shot:help-command-palette)
 
 Before you type, the search suggests the places you use most: new invoice, new bill, new payment received, bank and
-cash, profit and loss and trial balance. Under the pages and forms it finds, it always offers four searches of your own
-records: **Find customers matching …**, **Find suppliers matching …**, **Find products matching …** and **Search the
-journal …**.
+cash, profit and loss and trial balance. A number you type finds the record that carries it, listed first (see
+[Find by number](guide:getting-started/find-your-way-around#find-by-number)). Under the pages and forms it finds, it
+always offers four searches of your own records: **Find customers matching …**, **Find suppliers matching …**, **Find
+products matching …** and **Search the journal …**.
 
 > [!TIP]
 > The search knows other words for things. "Debtors" finds the AR ageing, "p&l" finds the profit and loss and

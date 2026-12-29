@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactFilter, emptyPage, filterText, listQuery, paged } from "./lists";
+import { contactFilter, emptyPage, filterText, listQuery, listSearch, paged } from "./lists";
 
 describe("a list's period and pages", () => {
   it("sends the period's ends, none for an open end, and a cursor only when it is one", () => {
@@ -7,6 +7,19 @@ describe("a list's period and pages", () => {
     expect(listQuery({ cursor: "eyJpZCI6MX0" }, { preset: "this_month", from: "2026-11-01", to: "2026-11-30" }))
       .toEqual({ from: "2026-11-01", to: "2026-11-30", cursor: "eyJpZCI6MX0" });
     expect(listQuery({ cursor: "a b<script>" }, { preset: "since_30_days_ago", from: "2026-10-27", to: null })).toEqual({ from: "2026-10-27", to: undefined });
+  });
+
+  it("sends what the search box asks, trimmed and at most 60 characters, and nothing when it is empty", () => {
+    const all = { preset: "all", from: null, to: null } as const;
+    expect(listQuery({ search: "  INV-0012 " }, all)).toEqual({ from: undefined, to: undefined, search: "INV-0012" });
+    expect(listQuery({ search: "R-100", cursor: "eyJpZCI6MX0" }, { preset: "this_month", from: "2026-11-01", to: "2026-11-30" }))
+      .toEqual({ from: "2026-11-01", to: "2026-11-30", cursor: "eyJpZCI6MX0", search: "R-100" });
+    for (const empty of [{}, { search: "" }, { search: "   " }, { search: ["INV", "BILL"] }]) expect(listQuery(empty, all)).toEqual({ from: undefined, to: undefined });
+    // Too long: the first 60 characters, so the API never refuses the list; and only text, % and _ included (the API escapes them).
+    expect(listSearch({ search: "x".repeat(80) })).toBe("x".repeat(60));
+    expect(listSearch({ search: `${"x".repeat(59)} y` })).toBe("x".repeat(59));
+    expect(listSearch({ search: "5% off_" })).toBe("5% off_");
+    expect(listSearch({ search: ["5%"] })).toBe("");
   });
 
   it("keeps the rows as a list, with where the pages around it start", () => {

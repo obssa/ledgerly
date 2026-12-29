@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Money;
 use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\Models\Document;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,9 +36,12 @@ final class CreditNoteController extends Controller
     {
         $this->authorizeCompany('invoices.view');
         $range = $this->dateRange($request);
+        // The credit note's number, its reference, the customer's name or the number of the invoice it corrects.
+        $search = ListSearch::text($request->validate(['search' => ['nullable', 'string', 'max:60']])['search'] ?? null);
 
         return response()->json(Document::query()->where('type', 'credit_note')
             ->with(['contact:id,name', 'original:id,number'])
+            ->when($search !== '', fn ($q) => ListSearch::apply($q, $search, ['number', 'reference'], ['contact' => ['name'], 'original' => ['number']]))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             ->orderByDesc('issue_date')->orderBy('id')
             ->cursorPaginate(50));

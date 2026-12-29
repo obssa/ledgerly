@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { listQuery, listSearch } from "@/lib/lists";
 import Link from "@/components/Link";
 import { creditStatus } from "@/lib/docStatus";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -15,17 +16,21 @@ export default async function CreditNotesPage({ searchParams }: PageProps<"/cred
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
   const notes = await getCreditNotes(listQuery(q, period.picked));
+  // Find by number (step 13), kept in the address.
+  const search = listSearch(q);
+  const keep = { search: search || undefined };
 
   return (
     <>
       <PageTitle title="Credit notes" />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={keep} />
+      <ListSearch path="/credit-notes" picked={period.picked} search={search} label="Number, invoice no. or customer" name="Find a credit note" />
       <Card className="!p-2" label="Credit notes">
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">Date</th><th scope="col">No.</th><th scope="col">Customer</th><th scope="col">Original invoice</th><th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col">Status</th></tr></thead>
             <tbody>
-              {notes.length === 0 && <tr><td colSpan={7} className="text-muted">No credit notes yet. Issue one from a posted invoice.</td></tr>}
+              {notes.length === 0 && <tr><td colSpan={7} className="text-muted">{search ? `No credit note found for "${search}" in this period.` : "No credit notes yet. Issue one from a posted invoice."}</td></tr>}
               {notes.map((n) => {
                 const s = creditStatus(n);
                 return (
@@ -44,7 +49,7 @@ export default async function CreditNotesPage({ searchParams }: PageProps<"/cred
           </table>
         </div>
       </Card>
-      <ListPager path="/credit-notes" picked={period.picked} next={notes.next} prev={notes.prev} />
+      <ListPager path="/credit-notes" picked={period.picked} next={notes.next} prev={notes.prev} keep={keep} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { listOf, REPORTS, type ListId, type ListSpec, type Understood } from "./intents";
 import { periodQuery, periodWords, type Day, type Period } from "./when";
+import { numberAsTyped } from "@/lib/findByNumber";
 
 /**
  * What the assistant offers for what it understood: the address of the page to open, and the words said back beside
@@ -110,11 +111,8 @@ export const isDocumentKind = (v: unknown): v is DocumentKind => typeof v === "s
 /** The page of one document. */
 export const documentHref = (kind: DocumentKind, id: string): string => `${DOCUMENTS[kind].path}/${encodeURIComponent(id)}`;
 
-/** A document number as the lookup takes it: letters, digits and / _ . - only, at most 40. Null for anything else. */
-export function lookupNumber(typed: string): string | null {
-  const n = typed.trim().replace(/^#+/, "");
-  return /^[A-Za-z0-9][A-Za-z0-9/_.-]{0,39}$/.test(n) ? n : null;
-}
+/** A document number as the lookup takes it: letters, digits and / _ . - only, at most 40 (the rule Ctrl+K uses too). Null for anything else. */
+export const lookupNumber = (typed: string): string | null => numberAsTyped(typed);
 
 export interface DocumentOffer {
   /** The number as typed. */
