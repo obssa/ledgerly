@@ -51,7 +51,7 @@ jobs:
         shell: bash   # with pipefail, so a report that cannot be read fails the step
         if: ${{ !cancelled() }}
         run: python3 ../../scripts/coverage_summary.py api coverage/clover.xml | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: coverage-api, path: apps/api/coverage, if-no-files-found: ignore, retention-days: 30 }
 
@@ -72,6 +72,6 @@ jobs:
         shell: bash   # with pipefail, so a report that cannot be read fails the step
         if: ${{ !cancelled() }}
         run: python3 ../../scripts/coverage_summary.py web coverage/coverage-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: coverage-web, path: apps/web/coverage, if-no-files-found: ignore, retention-days: 30 }
