@@ -5,10 +5,12 @@ import { EXPORTABLE } from "@/lib/report-exports";
 import { COMPARE_FIELDS } from "@/lib/compare";
 import { isDate } from "@/lib/reports";
 import { getSession } from "@/lib/session";
+import { isFilterReport, printFilters } from "@/lib/reportFilters";
 
 /* Module 10: records a report printed or saved as PDF in the audit log (who, when, which report and period, how many rows). */
 
-const POINT_IN_TIME = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "unrealized-gains", "reconciliation"];
+const POINT_IN_TIME = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "unrealized-gains", "reconciliation", "inventory-valuation",
+  "payables-receivables-check"];
 
 export async function recordPrint(report: string, params: Record<string, string | undefined>, rows: number): Promise<void> {
   if (!(EXPORTABLE as readonly string[]).includes(report)) return;
@@ -24,7 +26,9 @@ export async function recordPrint(report: string, params: Record<string, string 
     by: word(params.by), pct: params.pct === "1" ? "1" : undefined, basis: word(params.basis), method: word(params.method),
     rows: word(params.rows), codes: params.codes === "hide" ? "hide" : undefined, subs: params.subs === "1" ? "1" : undefined,
     collapse: params.collapse && /^[A-Za-z0-9._,-]{1,400}$/.test(params.collapse) ? params.collapse : undefined,
-    ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, params[k] && /^[A-Za-z0-9_./-]{1,40}$/.test(params[k]!) ? params[k] : undefined])) }).filter(([, v]) => v !== undefined));
+    ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, params[k] && /^[A-Za-z0-9_./-]{1,40}$/.test(params[k]!) ? params[k] : undefined])),
+    // The Filter bar's choices, as the page read them (lib/reportFilters.ts).
+    ...(isFilterReport(report) ? printFilters(report, params) : {}) }).filter(([, v]) => v !== undefined));
   // The trial balance for a period (mode=period) is recorded with its period, not a date.
   const dates = POINT_IN_TIME.includes(report) && !(report === "trial-balance" && params.mode === "period")
     ? { as_of: isDate(params.as_of) ? params.as_of : undefined }

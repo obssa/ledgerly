@@ -7,7 +7,7 @@ import type { DocumentHistory } from "./history";
 import { cache } from "react";
 import { warehouseChoices } from "./warehouses";
 import type { OpeningStockChoices } from "./openingStock";
-import type { DimChoice, Dims } from "./dims";
+import type { DimChoice } from "./dims";
 import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -16,7 +16,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { ListAgreement, MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
+import type { FilterChoices, ListAgreement, MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
@@ -995,7 +995,7 @@ export async function getBankDeposit(id: string) {
   }
 }
 
-export async function getBankRegister(id: string, q: { from?: string; to?: string }): Promise<BankRegister | null> {
+export async function getBankRegister(id: string, q: { from?: string; to?: string } & Record<string, string | undefined>): Promise<BankRegister | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -1173,10 +1173,10 @@ export async function getReorder() {
   return (await withApi((ctx) => ledgerly.reorder(ctx))).data;
 }
 
-export async function getInventoryValuation(asOf?: string) {
+export async function getInventoryValuation(asOf?: string, filters: Record<string, string | undefined> = {}) {
   await connection();
   if (isDemoMode()) return null;
-  return withApi((ctx) => ledgerly.inventoryValuation(asOf, ctx));
+  return withApi((ctx) => ledgerly.inventoryValuation(asOf, ctx, filters));
 }
 
 export async function getBinCard(q: { item_id: string; warehouse_id: string; from: string; to: string }): Promise<BinCard | null> {
@@ -1532,11 +1532,11 @@ export async function getTransactionTags(kind: TagKind, id: string): Promise<Tra
 }
 
 /** 094: profit by tag for a period; null in the demo, or when the role cannot see reports. */
-export async function getTagReport(from: string, to: string): Promise<TagReport | null> {
+export async function getTagReport(from: string, to: string, filters: Record<string, string | undefined> = {}): Promise<TagReport | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
-    return await withApi((ctx) => ledgerly.tagReport(from, to, ctx));
+    return await withApi((ctx) => ledgerly.tagReport(from, to, ctx, filters));
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return null;
     throw error;
@@ -1888,13 +1888,13 @@ export async function getPaymentMade(id: string) {
   }
 }
 
-export async function getApAgeing(asOf?: string, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}): Promise<ArAgeing | null> {
+export async function getApAgeing(asOf?: string, periods: { interval?: number; periods?: number } = {}, dims: Record<string, string | undefined> = {}): Promise<ArAgeing | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi((ctx) => ledgerly.apAgeing(asOf, ctx, periods, dims));
 }
 
-export async function getSupplierStatement(id: string, q: { from?: string; to?: string }) {
+export async function getSupplierStatement(id: string, q: { from?: string; to?: string } & Record<string, string | undefined>) {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -1962,7 +1962,7 @@ export async function getDemoOptions(): Promise<DemoOptions | null> {
   }
 }
 
-export async function getArAgeing(asOf?: string, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}): Promise<ArAgeing | null> {
+export async function getArAgeing(asOf?: string, periods: { interval?: number; periods?: number } = {}, dims: Record<string, string | undefined> = {}): Promise<ArAgeing | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi((ctx) => ledgerly.arAgeing(asOf, ctx, periods, dims));
@@ -1980,7 +1980,7 @@ export async function getContactStatements(side: "customer" | "supplier", q: Sta
   }
 }
 
-export async function getCustomerStatement(id: string, q: { from?: string; to?: string }): Promise<CustomerStatement | null> {
+export async function getCustomerStatement(id: string, q: { from?: string; to?: string } & Record<string, string | undefined>): Promise<CustomerStatement | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2077,7 +2077,7 @@ export async function getInvoices(q: ListQuery = {}): Promise<Paged<Invoice>> {
 
 /** The general ledger for a period (one account, or all; optionally one location, class or project). null in the demo. */
 /** The Journal report for a period (open ends for All dates); null in the demo or for a period that ends before it starts. */
-export async function getJournalReport(q: { from?: string; to?: string; source?: string } & Dims): Promise<JournalReport | null> {
+export async function getJournalReport(q: { from?: string; to?: string } & Record<string, string | undefined>): Promise<JournalReport | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2107,7 +2107,7 @@ export async function getRevaluations(): Promise<{ data: RevaluationRun[]; can: 
 }
 
 /** The realized exchange gains and losses of a period; null in the demo or for a role without reports. */
-export const getRealizedGains = (q: { from: string; to: string }): Promise<RealizedGains | null> => statement((ctx) => ledgerly.realizedGains(q, ctx));
+export const getRealizedGains = (q: { from: string; to: string } & Record<string, string | undefined>): Promise<RealizedGains | null> => statement((ctx) => ledgerly.realizedGains(q, ctx));
 
 /** The unrealized exchange gains and losses at a date. */
 export const getUnrealizedGains = (asOf: string): Promise<UnrealizedGains | null> => statement((ctx) => ledgerly.unrealizedGains(asOf, ctx));
@@ -2176,14 +2176,14 @@ export async function getCloseChecklist(periodEnd?: string): Promise<CloseCheckl
   }
 }
 
-export async function getTrialBalance(asOf: string, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<TrialBalanceRow[] | null> {
+export async function getTrialBalance(asOf: string, dims: Record<string, string | undefined> = {}, rows?: "all" | "active" | "non_zero"): Promise<TrialBalanceRow[] | null> {
   await connection();
   if (isDemoMode()) return null;
   return (await withApi((ctx) => ledgerly.trialBalance(asOf, ctx, dims, rows))).data;
 }
 
 /** The trial balance for a period: opening balance, debits, credits and closing balance of each account. */
-export async function getTrialBalancePeriod(period: { from: string; to: string }, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<TrialBalanceRow[] | null> {
+export async function getTrialBalancePeriod(period: { from: string; to: string }, dims: Record<string, string | undefined> = {}, rows?: "all" | "active" | "non_zero"): Promise<TrialBalanceRow[] | null> {
   await connection();
   if (isDemoMode()) return null;
   return (await withApi((ctx) => ledgerly.trialBalancePeriod(period, ctx, dims, rows))).data;
@@ -2224,7 +2224,7 @@ export async function getReportPeriod(q: Query, fallback: RangePreset = "this_fi
 
 /** The date a report "as of" shows: the preset or date in its URL, else `fallback` (today). */
 /** A transaction report (TransactionReport in the API); null in the demo, or when the role may not see it. */
-export async function getTransactionReport(q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string; source?: string } & Dims): Promise<TransactionReportData | null> {
+export async function getTransactionReport(q: { report: string; from?: string; to?: string; status?: string } & Record<string, string | undefined>): Promise<TransactionReportData | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2258,11 +2258,48 @@ async function statement<T>(call: (ctx: { token: string; companyId: string }) =>
 export const getCollections = (): Promise<Collections | null> => statement((ctx) => ledgerly.assistCollections(ctx));
 export const getInsights = (): Promise<Insight[] | null> => statement((ctx) => ledgerly.assistInsights(ctx)).then((r) => r?.data ?? null);
 
-export const getBalanceSheet = (asOf: string, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<BalanceSheet | null> =>
+export const getBalanceSheet = (asOf: string, dims: Record<string, string | undefined> = {}, rows?: "all" | "active" | "non_zero"): Promise<BalanceSheet | null> =>
   statement((ctx) => ledgerly.balanceSheet(asOf, ctx, dims, rows));
-export const getCashFlow = (q: { from: string; to: string } & Dims): Promise<CashFlowStatement | null> => statement((ctx) => ledgerly.cashFlow(q, ctx));
+export const getCashFlow = (q: { from: string; to: string } & Record<string, string | undefined>): Promise<CashFlowStatement | null> => statement((ctx) => ledgerly.cashFlow(q, ctx));
 
 /** The active classes and locations a report may be filtered by (Filter); none in the demo. */
+/**
+ * Step 11: what the reports' Filter bar offers: the accounts, customers and suppliers, kinds of entry come from their own
+ * lists; locations, classes and projects in use; tags, the people who enter transactions, currencies and methods. Empty in
+ * the demo, and for whatever the role may not read.
+ */
+export async function getFilterChoices(): Promise<ReportFilterChoices> {
+  await connection();
+  const none: ReportFilterChoices = { accounts: [], names: [], namesTruncated: false, tags: [], people: [], currencies: [], methods: [], paymentMethods: [], dimensions: [], items: [], warehouses: [] };
+  if (isDemoMode()) return none;
+  return withApi(async (ctx) => {
+    const [accounts, choices, dimensions] = await Promise.all([
+      shared.accounts(ctx).then((r) => r.data).catch(() => [] as Account[]),
+      ledgerly.filterChoices(ctx).catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; }),
+      shared.dimensions(ctx).then((r) => r.data).catch(() => [] as Dimension[])]);
+    return { ...none, accounts: accounts.map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null })),
+      names: choices?.names ?? [], namesTruncated: choices?.names_truncated ?? false, tags: choices?.tags ?? [], people: choices?.people ?? [],
+      currencies: choices?.currencies ?? [], methods: choices?.methods ?? [], paymentMethods: choices?.payment_methods ?? [], items: choices?.items ?? [], warehouses: choices?.warehouses ?? [],
+      dimensions: dimensions.map((d) => ({ id: d.id, kind: d.kind, code: d.code, name: d.name, active: d.is_active })) };
+  });
+}
+
+export type ReportFilterChoices = {
+  accounts: { id: string; code: string; name: string; parent_id: string | null }[];
+  names: FilterChoices["names"];
+  namesTruncated: boolean;
+  tags: FilterChoices["tags"];
+  people: FilterChoices["people"];
+  currencies: string[];
+  methods: string[];
+  /** 173: the company's payment methods, the Filter's Payment method. */
+  paymentMethods: NonNullable<FilterChoices["payment_methods"]>;
+  dimensions: { id: string; kind: Dimension["kind"]; code: string; name: string; active: boolean }[];
+  /** Step 12: the stock reports' and the sales and purchases' Item, the stock reports' Warehouse. */
+  items: NonNullable<FilterChoices["items"]>;
+  warehouses: NonNullable<FilterChoices["warehouses"]>;
+};
+
 export async function getReportDimensions(): Promise<{ classes: DimChoice[]; locations: DimChoice[] }> {
   const all = await getDimensions().catch((error: unknown) => { if (error instanceof ApiError) return [] as Dimension[]; throw error; });
   const of = (kind: Dimension["kind"]) => all.filter((d) => d.kind === kind && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name }));
@@ -2271,7 +2308,7 @@ export async function getReportDimensions(): Promise<{ classes: DimChoice[]; loc
 /** Module 10: the notes to the financial statements for a period. */
 export const getNotes = (q: { from: string; to: string }): Promise<FinancialNotes | null> => statement((ctx) => ledgerly.notes(q, ctx));
 /** Module 10: the same period by the direct method. */
-export const getDirectCashFlow = (q: { from: string; to: string }): Promise<DirectCashFlow | null> => statement((ctx) => ledgerly.directCashFlow(q, ctx));
+export const getDirectCashFlow = (q: { from: string; to: string } & Record<string, string | undefined>): Promise<DirectCashFlow | null> => statement((ctx) => ledgerly.directCashFlow(q, ctx));
 /** The home page's key figures, or none for a role that may not read reports (the tiles are left out). */
 /** An invoice's bad-debt write-offs (078); null in the demo or for a role that cannot see them. */
 export async function getWriteOffs(invoiceId: string): Promise<InvoiceWriteOffs | null> {
@@ -2315,10 +2352,10 @@ export async function getKpis(): Promise<Kpis | null> {
 }
 
 export const getCashForecast = (weeks: number): Promise<CashForecast | null> => statement((ctx) => ledgerly.cashForecast(weeks, ctx));
-export const getChangesInEquity = (q: { from: string; to: string }): Promise<ChangesInEquity | null> => statement((ctx) => ledgerly.changesInEquity(q, ctx));
-export const getProfitByDimension = (q: { kind: string; from: string; to: string }): Promise<ProfitByDimension | null> => statement((ctx) => ledgerly.profitByDimension(q, ctx));
+export const getChangesInEquity = (q: { from: string; to: string } & Record<string, string | undefined>): Promise<ChangesInEquity | null> => statement((ctx) => ledgerly.changesInEquity(q, ctx));
+export const getProfitByDimension = (q: { kind: string; from: string; to: string } & Record<string, string | undefined>): Promise<ProfitByDimension | null> => statement((ctx) => ledgerly.profitByDimension(q, ctx));
 /** 119: Budget vs Actuals; null in the demo, or when the choices are refused. */
-export const getBudgetVsActuals = (q: { budget_id?: string; from_period?: string; to_period?: string; dimension_id?: string; months?: string }): Promise<BudgetVsActuals | null> =>
+export const getBudgetVsActuals = (q: { budget_id?: string; from_period?: string; to_period?: string; dimension_id?: string; months?: string } & Record<string, string | undefined>): Promise<BudgetVsActuals | null> =>
   statement((ctx) => ledgerly.budgetVsActuals(q, ctx));
 export const getCustomReport = (q: Record<string, string | undefined>) => statement((ctx) => ledgerly.customReport(q, ctx));
 
@@ -2333,12 +2370,12 @@ export async function getSubscription(): Promise<Subscription | null> {
   if (!token || !companyId) return null;
   return subscriptionOf(token, companyId).catch(() => null);
 }
-export const getDocumentAnalysis = (side: "sales" | "purchases", q: { group: string; from: string; to: string; row?: string } & Dims): Promise<DocumentAnalysis | null> =>
+export const getDocumentAnalysis = (side: "sales" | "purchases", q: { group: string; from: string; to: string; row?: string } & Record<string, string | undefined>): Promise<DocumentAnalysis | null> =>
   statement((ctx) => ledgerly.documentAnalysis(side, q, ctx));
 export const getAuditLog = (q: Record<string, string | undefined>): Promise<AuditLog | null> => statement((ctx) => ledgerly.auditLog(q, ctx));
 export const verifyAuditLog = () => statement((ctx) => ledgerly.verifyAuditLog(ctx));
-export const getStockMovement = (q: { from: string; to: string; warehouse_id?: string }) => statement((ctx) => ledgerly.stockMovement(q, ctx));
-export const getStockAgeing = (q: { as_of?: string; warehouse_id?: string }) => statement((ctx) => ledgerly.stockAgeing(q, ctx));
+export const getStockMovement = (q: { from: string; to: string; warehouse_id?: string } & Record<string, string | undefined>) => statement((ctx) => ledgerly.stockMovement(q, ctx));
+export const getStockAgeing = (q: { as_of?: string; warehouse_id?: string } & Record<string, string | undefined>) => statement((ctx) => ledgerly.stockAgeing(q, ctx));
 export const getSavedReports = () => statement(async (ctx) => (await ledgerly.savedReports(ctx)).data);
 export async function getSavedReport(id: string) {
   await connection();
@@ -2371,7 +2408,7 @@ export async function getWorksAlone(): Promise<boolean | null> {
 export const getFinancialHealth = (q: { from: string; to: string }): Promise<FinancialHealth | null> => statement((ctx) => ledgerly.financialHealth(q, ctx));
 
 /** The profit and loss in columns (by period, customer or tag); null in the demo or when there would be too many columns. */
-export async function getProfitAndLossColumns(q: { from: string; to: string; by: PnlColumnsBy; starts?: string; source?: string } & Dims): Promise<ProfitAndLossColumns | null> {
+export async function getProfitAndLossColumns(q: { from: string; to: string; by: PnlColumnsBy; starts?: string; source?: string } & Record<string, string | undefined>): Promise<ProfitAndLossColumns | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2382,7 +2419,7 @@ export async function getProfitAndLossColumns(q: { from: string; to: string; by:
   }
 }
 
-export async function getProfitAndLoss(q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash"; source?: string } & Dims): Promise<ProfitAndLoss> {
+export async function getProfitAndLoss(q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash"; source?: string } & Record<string, string | undefined>): Promise<ProfitAndLoss> {
   await connection();
   if (isDemoMode()) return demoProfitAndLoss;
   return withApi((ctx) => ledgerly.profitAndLoss(q, ctx));

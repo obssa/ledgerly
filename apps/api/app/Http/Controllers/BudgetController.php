@@ -254,6 +254,8 @@ final class BudgetController extends Controller
             'dimension_id' => ['nullable', 'uuid'],
             'months' => ['nullable', 'boolean'],
         ]);
+        // The Filter (step 12): some accounts (with their sub-accounts), a tag; each loaded through the company.
+        $filter = \App\Domain\Reports\ReportFilter::of($request, 'budget-vs-actuals', $this->current->id());
         $company = $this->current->get();
         $calendar = $this->budgets->calendar($company);
         $list = DB::table('budgets')->orderByDesc('fiscal_year_start')->orderBy('name')->get(['id', 'name', 'fiscal_year_start', 'subdivide'])
@@ -285,13 +287,14 @@ final class BudgetController extends Controller
         $months = (bool) ($q['months'] ?? false);
 
         return response()->json([
+            'filtered' => $filter->any(),
             'budget' => ['id' => (string) $b->id, 'name' => $b->name, 'year' => $this->budgets->yearLabel($calendar, (string) $b->fiscal_year_start), 'subdivide' => $b->subdivide],
             'budgets' => $list,
             'periods' => $periods,
             'from_period' => $from, 'to_period' => $to, 'from' => $periods[$from - 1]['start'], 'to' => $periods[$to - 1]['end'], 'months' => $months,
             'dimension' => $dimension ? ['id' => (string) $dimension->getKey(), 'code' => $dimension->code, 'name' => $dimension->name] : null,
             'currency' => $company->base_currency,
-            ...$this->budgets->vsActuals($this->current->id(), $b, $periods, $from, $to, $dimension ? (string) $dimension->getKey() : null, $months),
+            ...$this->budgets->vsActuals($this->current->id(), $b, $periods, $from, $to, $dimension ? (string) $dimension->getKey() : null, $months, $filter),
             // The assistant's estimate of where the whole year ends (step 9), only while it is offered to this person.
             'pace' => AssistantSetting::offered($this->current->membership(), $company)
                 ? $this->budgets->pace($this->current->id(), $b, $periods, $this->current->today(), $dimension ? (string) $dimension->getKey() : null)

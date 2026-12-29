@@ -10,9 +10,7 @@ always see the latest version.
 
 ## Where to find Install
 
-- **Install app** at the top of every page, beside **+ New**. On a phone it shows only its icon: a down arrow over a
-  tray.
-- **Install the app** in the menu under your name, at the top right.
+- **Install the app** in the menu under your name, at the top right of every page.
 - **Install Evenbooks on this phone or computer** on the sign-in page, under the sign-in form.
 
 When your browser has its own install window (Chrome, Microsoft Edge and Samsung Internet usually do), clicking
@@ -23,7 +21,7 @@ You do not see Install when you are already using the installed app.
 
 ## On an Android phone or tablet
 
-1. Tap **Install app** at the top of the page, then **Install**.
+1. Tap your name at the top right, then **Install the app**, then **Install**.
 2. If no install window opens, open the browser's menu: the three dots (⋮) at the top right in Chrome, or the three
    lines (☰) at the bottom in Samsung Internet. Tap **Install app** or **Add to Home screen** (in Samsung Internet:
    **Add page to**, then **Home screen**).
@@ -40,7 +38,7 @@ iPhones and iPads do not have an install window, so you add Evenbooks from the S
 
 ## On a computer: Chrome or Microsoft Edge
 
-1. Click **Install app** at the top of the page, then **Install**.
+1. Click your name at the top right, then **Install the app**, then **Install**.
 2. If no install window opens, click the install icon at the right end of the address bar (a small screen with a down
    arrow). Or open the browser's menu:
    - **Chrome**: the menu (⋮), then **Cast, save and share**, then **Install page**.
@@ -65,8 +63,8 @@ If the browser offers **Open** instead of **Install**, Evenbooks is already inst
 
 ## Hide the Install button
 
-If you use Evenbooks in the browser and do not want the button at the top, click **Install app**, then **Hide this
-button**. It is hidden on that browser only. **Install the app** stays in the menu under your name.
+There is no Install button at the top of the page, so there is nothing to hide when you use Evenbooks in the browser:
+**Install the app** is only in the menu under your name, and on the sign-in page.
 
 ## Remove the app
 

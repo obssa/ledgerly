@@ -65,8 +65,8 @@ The statement opens with your logo and company name, centred. Accounts are in th
 A sub-account is listed under its parent, indented, and the parent ends with its own **Total** line.
 
 Under the header, Evenbooks checks the accounting equation. **Assets = Liabilities + Equity** in
-green means it balances; **Out by …** in red shows the difference. A balance sheet filtered by class or location may
-not balance (the report warns you); if an unfiltered one does not, ask your accountant to look at it.
+green means it balances; **Out by …** in red shows the difference. A filtered balance sheet may not balance (the
+report warns you); if an unfiltered one does not, ask your accountant to look at it.
 
 ![The balance sheet at today's date, with the accounting equation checked](shot:reports-balance-sheet)
 
@@ -136,10 +136,26 @@ the period that the books cannot know about.
 > The pack is read from the books as they stand. If you post an adjustment afterwards, run the pack again before you
 > print it.
 
+## Filter a statement
+
+Each statement has **Filter** in its period form, with **Kind of account**, **Account codes from** and **to**,
+**Transaction type**, **Location**, **Class** and **Project** (see
+[Filter a financial statement](guide:reports/running-reports#filter-by-location-class-or-project)).
+
+- **Only the expenses**: on the profit and loss, choose **Expense accounts** in **Kind of account**. Income is empty
+  and the expenses are as on the whole report, so **Net profit** reads as minus the expenses: for example, rent of
+  475.00 (400.00 billed, a 40.00 credit, 115.00 paid in cash) gives a net loss of 475.00.
+- **A range of codes**: on the balance sheet, type **1000** and **1999** to see the assets only.
+- **One project**: choose it in **Project**; only the lines with the project are counted.
+
+Each filtered statement says above the figures that it is filtered and may not balance. To see what one document did,
+type its number in **Find a number** and click **Open in the general ledger**.
+
 ## Export and save
 
 The profit and loss, balance sheet, cash flow and changes in equity each have **Save**, **Download CSV**, **Download
-Excel** and **Print or save as PDF**. The statements and notes pack has **Print or save as PDF** only.
+Excel** and **Print or save as PDF**. The filters go with them: they are written under the title of the file and the
+printout, and a saved statement opens with them. The statements and notes pack has **Print or save as PDF** only.
 
 ## Related
 

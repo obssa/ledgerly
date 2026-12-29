@@ -187,6 +187,11 @@ async function send(button, arrived) {
 }
 const at = (pattern) => (u) => new RegExp(`^${pattern}$`).test(u.pathname);
 
+/** A report's Filter (step 11): its fields sit in the period form, folded until opened. */
+async function openFilter() {
+  await page.evaluate(() => { for (const d of document.querySelectorAll("details[data-filter]")) d.open = true; });
+}
+
 /** A period form's button (Run report): the page opens again with what was chosen. */
 async function runReport() {
   await $('form[aria-label="Report period"], form[aria-label="As of"]').first().locator('button[type="submit"]').click();
@@ -399,7 +404,8 @@ try {
     check(rows.filter((r) => !/Replaced/.test(r[2])).length === 1, `with earlier versions shown, the journal as it stands is not listed exactly once: ${JSON.stringify(rows)}`);
 
     await open("/reports/general-ledger");
-    await choose('form[aria-label="Report period"] #account_id', MARKETING);
+    await openFilter();
+    await choose('form[aria-label="Report period"] #filter-account_ids', MARKETING);
     await runReport();
     const card = 'section[aria-label^="6500 "]';
     check(await $(card).count(), "the general ledger shows no 6500 account for the period");
@@ -729,7 +735,8 @@ try {
 
     const ledgerOf = async (account, code) => {
       await open("/reports/general-ledger");
-      await choose('form[aria-label="Report period"] #account_id', account);
+      await openFilter();
+      await choose('form[aria-label="Report period"] #filter-account_ids', account);
       await runReport();
       const rows = await cellsOf(`section[aria-label^="${code} "] tbody tr`);
       // A number as a whole word in a cell: BILL-0012 is not BILL-00120.

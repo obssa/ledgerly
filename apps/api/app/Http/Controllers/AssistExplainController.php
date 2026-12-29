@@ -7,7 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Assist\AssistantSetting;
 use App\Domain\Assist\Explain;
 use App\Domain\Ledger\Models\Account;
-use App\Domain\Reports\LedgerFilter;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Reports\ReportService;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +39,7 @@ final class AssistExplainController extends Controller
             return response()->json(['message' => 'The assistant is switched off.', 'type' => 'AssistantOff'], 403);
         }
         $this->authorizeCompany('reports.view');
-        $rules = LedgerFilter::rules();
+        $rules = ReportFilter::rules();
         $q = $request->validate([
             'account_code' => ['required', ...array_slice($rules['account_code'], 1)],
             'from' => ['required', 'date_format:Y-m-d'],
@@ -58,7 +58,7 @@ final class AssistExplainController extends Controller
         if ($account === null || ! in_array($account->type, ['income', 'expense'], true)) {
             throw ValidationException::withMessages(['account_code' => ['Choose an income or expense account of this company.']]);
         }
-        $filter = LedgerFilter::from([...array_intersect_key($q, array_flip(self::NARROWS)), 'account_code' => $q['account_code'], 'leave_out' => 'closing'],
+        $filter = ReportFilter::from([...array_intersect_key($q, array_flip(self::NARROWS)), 'account_code' => $q['account_code'], 'leave_out' => 'closing'],
             (string) $company->getKey(), $reports);
 
         return response()->json(['data' => [

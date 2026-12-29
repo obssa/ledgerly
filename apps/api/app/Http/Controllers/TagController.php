@@ -124,13 +124,18 @@ final class TagController extends Controller
         $q['to'] ??= $this->current->today();
         $q['from'] ??= substr($q['to'], 0, 4) . '-01-01';   // this year so far, unless asked
         $companyId = $this->current->id();
+        // The Filter (step 12): one tag's row; the lines of some accounts, a location, class or project (or none).
+        $filter = \App\Domain\Reports\ReportFilter::of($request, 'by-tag', $companyId);
+        $lines = new \App\Domain\Reports\ReportFilter($filter->accountIds, dimensions: $filter->dimensions);
         $rows = [];
-        foreach (DB::table('tags')->where('company_id', $companyId)->orderBy('name')->limit(500)->get(['id', 'name', 'is_active']) as $t) {
+        foreach (DB::table('tags')->where('company_id', $companyId)->when($filter->tagId, fn ($w, $id) => $w->where('id', $id))
+            ->orderBy('name')->limit(500)->get(['id', 'name', 'is_active']) as $t) {
             $accounts = DB::table('journal_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
                 ->where('l.company_id', $companyId)->whereIn('a.type', ['income', 'expense'])->whereBetween('l.entry_date', [$q['from'], $q['to']])
                 ->where(fn ($w) => $w->whereIn('l.journal_entry_id', $this->entriesOf($companyId, $t->id))
                     ->orWhereIn('l.journal_entry_id', DB::table('journal_entries as r')->where(['r.company_id' => $companyId, 'r.source_type' => 'reversal'])
                         ->whereIn('r.source_id', $this->entriesOf($companyId, $t->id))->select('r.id')))
+                ->when($lines->any(), fn ($w) => $lines->apply($w, $companyId))
                 ->groupBy('a.id', 'a.code', 'a.name', 'a.type')->orderBy('a.type', 'desc')->orderBy('a.code')->select('a.id', 'a.code', 'a.name', 'a.type')
                 ->selectRaw("sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE l.debit - l.credit END)::numeric(20,2)::text AS amount")->get();
             $income = $accounts->where('type', 'income')->reduce(fn (string $s, $a) => bcadd($s, $a->amount, 2), '0.00');
@@ -144,7 +149,7 @@ final class TagController extends Controller
                 'accounts' => $accounts->map(fn ($a) => ['account_id' => $a->id, 'code' => $a->code, 'name' => $a->name, 'type' => $a->type, 'amount' => $a->amount])->values()];
         }
 
-        return response()->json(['from' => $q['from'], 'to' => $q['to'], 'data' => $rows]);
+        return response()->json(['from' => $q['from'], 'to' => $q['to'], 'data' => $rows, 'filtered' => $filter->any()]);
     }
 
     /**

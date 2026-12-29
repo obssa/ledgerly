@@ -45,13 +45,28 @@ counted, set against the report's total.
 
 When it says **Differs**, or when part of the total is other ledger movement, click **payables and receivables check**
 in the line: it names the customer and the lines behind it. A line on the account with no customer is the usual cause.
-The line is not shown when the report is filtered by class or location, or narrowed to one customer or column.
+The line is not shown when the report is filtered (by class or location, or with **Filter**), or narrowed to one customer
+or column.
 
 Amounts in another currency are shown in birr, each invoice at its own rate. An invoice paid in parts clears to the
 cent: each part comes off at the invoice's rate, and the part that pays it off takes exactly what is left of it in
 birr, so any cent of rounding goes to exchange gains and losses with that last part. The open balance in birr of a
 partly paid invoice is what is still on Accounts receivable for it, so the report and the trial balance agree to the
 cent.
+
+### Filter the ageing
+
+Click **Filter** to narrow the summary or the detail:
+
+- **Name**: one or more customers. Their totals stay their whole balance.
+- **Number**: one invoice, by its whole number. **INV-0012**, invoiced for 1,050.00 with 50.00 paid and a 100.00 credit
+  note applied, shows 900.00 in the column for how late it is.
+- **Their reference**: the customer's own number, anywhere in it.
+- **Currency**: the invoices in one currency, such as **USD**.
+- **Location** or **Class**, when your company uses them.
+
+Narrowed by number, reference or currency, a customer's total is what those invoices come to, not their whole
+balance.
 
 ### Change the ageing periods
 
@@ -135,6 +150,8 @@ one by one.
 reads **We owe**. The line at the foot sets the total against Accounts payable in the trial balance: "Trade payables in
 the ledger … This report … No difference." A bill in another currency paid in parts clears to the cent the same way:
 the last part books any cent of rounding to exchange gains and losses.
+**Filter** works as on the AR ageing: for example, type **R-100** in **Their reference** to see the bill with the
+supplier's number R-100 and what is still owed on it.
 
 ![The AP ageing detail, every open bill grouped by how late it is](shot:reports-ap-ageing-detail)
 
@@ -143,7 +160,10 @@ the last part books any cent of rounding to exchange gains and losses.
 Every invoice not yet fully paid, grouped by customer.
 
 1. Open **All reports** and click **Open invoices** (under Transactions).
-2. It opens on **All dates**. Narrow the **Report period** if you want, and click **Run report**.
+2. It opens on **All dates**. Narrow the **Report period** if you want. To see one customer's, or only invoices over
+   an amount, click **Filter** and choose a **Name** or type an **Amount from** (see
+   [Filter a report](guide:reports/running-reports#filter-a-report)).
+3. Click **Run report**.
 
 Each row shows the date, type, number, customer, due date, days past due, amount and open balance, with a subtotal per
 customer. Click a number to open the invoice.
@@ -205,7 +225,8 @@ How to clear each finding:
 | A name's balance differs from their open items | Open their statement and compare it with the lines listed; an entry made before open items were kept is usually the cause. Ask your accountant before correcting it |
 
 The report itself only shows; it changes nothing. It is also an item of the month-end checklist (see
-[Close the books](guide:accounting/close-the-books)).
+[Close the books](guide:accounting/close-the-books)). It has **Download CSV**, **Download Excel** and **Print or save
+as PDF**, like the other reports.
 
 ## The same balance everywhere
 

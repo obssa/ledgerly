@@ -1,10 +1,10 @@
-import { ledgerFilters } from "@/lib/drill";
+import { filterChips, filterFields, filterNames, exportFilters, isFilterReport, pickFilters } from "@/lib/reportFilters";
 import { pickSource } from "@/lib/journalSources";
 import { COMPARE_FIELDS } from "@/lib/compare";
 import { formatDate, formatDateTime, pickDateFormat } from "@/lib/dates";
 import { ApiError, ledgerly } from "@/lib/api";
 import { toCsv } from "@/lib/csv";
-import { getReportPeriod } from "@/lib/data";
+import { getFilterChoices, getReportPeriod } from "@/lib/data";
 import { asOfLabel, rangeLabel } from "@/lib/periods";
 import { EXPORTABLE, exportBasis, exportRows, reportTitle, type ExportableReport } from "@/lib/report-exports";
 import { exportFileName, footerRows, headerRows, preparedLabel, type ReportIdentity } from "@/lib/reportHeader";
@@ -39,7 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
     const basis = exportBasis(report as ExportableReport, q.get("basis"), q.get("by"), settings?.accounting_basis);
     // The trial balance for a period (mode=period) is a report of a period, like the general ledger.
     const tbPeriod = report === "trial-balance" && q.get("mode") === "period";
-    const pointInTime = !tbPeriod && ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains", "reconciliation"].includes(report);
+    const pointInTime = !tbPeriod && ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains", "reconciliation", "payables-receivables-check"].includes(report);
     const asOf = isDate(q.get("as_of")) ? (q.get("as_of") as string) : (period.picked.to ?? period.ctx.today);
     const options = { kind: word("kind"), group: word("group"), account_id: id, action: word("action"), user_id: uuid("user_id"), warehouse_id: uuid("warehouse_id"),
       rows: word("rows"), columns: word("columns"), measure: word("measure"), account_type: word("account_type"),
@@ -64,10 +64,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       subs: q.get("subs") === "1" ? "1" : undefined, mode: tbPeriod ? "period" : undefined,
       from_period: /^(?:[1-9]|1[0-2])$/.test(q.get("from_period") ?? "") ? (q.get("from_period") as string) : undefined,
       to_period: /^(?:[1-9]|1[0-2])$/.test(q.get("to_period") ?? "") ? (q.get("to_period") as string) : undefined,
-      // The general ledger as an amount's drill-down narrowed it (lib/drill.ts checks each field): the file is the list as seen.
-      ...(report === "general-ledger" ? ledgerFilters(Object.fromEntries(q.entries())) : {}),
       // The comparisons as the page had them (lib/compare.ts reads them; dates as stored or typed the company's way).
       ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, /^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? (q.get(k) as string) : undefined])) };
+    // A report with the Filter bar (lib/reportFilters.ts): exactly the filters it takes, read as its page reads them, so the
+    // file is the list as seen; the export is recorded with them.
+    if (isFilterReport(report)) {
+      for (const k of filterFields(report)) delete (options as Record<string, unknown>)[k];
+      Object.assign(options, exportFilters(report, q));
+    }
     const cq = Object.fromEntries([...COMPARE_FIELDS, "compare", "pct", "fx"].flatMap((k) => (/^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? [[k, q.get(k) as string]] : [])));
     const { rows, heading, period: periodText, currency: ownCurrency } = await exportRows(report as ExportableReport,
       { from: period.from, to: period.to, as_of: asOf, ...options, cq, periodCtx: period.ctx, calendar: period.ctx.calendar, dateFormat: period.ctx.dateFormat }, ctx);
@@ -78,10 +82,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
 
     const calendar = { calendar: settings?.calendar ?? period.ctx.calendar, dateFormat: settings?.date_format ?? period.ctx.dateFormat };
     const title = heading ?? reportTitle(report as ExportableReport, options);
+    // The filters in words under the period, as the page's header and its printout say them.
+    const chosen = isFilterReport(report) ? pickFilters(report, Object.fromEntries([...new Set(q.keys())].map((k) => [k, q.getAll(k)]))) : {};
+    const filters = Object.keys(chosen).length && isFilterReport(report) ? filterChips(chosen, filterNames(await getFilterChoices())).map((c) => c.label) : [];
     const identity: ReportIdentity = {
       company: settings?.trading_name || settings?.legal_name || "Evenbooks", legalName: settings?.legal_name ?? null,
       title,
       period: periodText ?? (pointInTime ? asOfLabel(asOf, calendar) : rangeLabel(period.picked, calendar)),
+      filters,
       basis,
       currency: ownCurrency !== undefined ? ownCurrency : settings?.base_currency ?? null,
       prepared: preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", calendar),

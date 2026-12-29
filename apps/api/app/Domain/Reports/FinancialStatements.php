@@ -31,13 +31,8 @@ final class FinancialStatements
     private function movements(string $companyId, ?string $from, string $to, bool $withoutRevaluations = false, array $dims = [], ?bool $openingPosition = null): array
     {
         return DB::table('journal_lines as l')
-            ->where(function ($w) use ($dims) {
-                foreach (DimensionFilter::COLUMNS as $column) {   // The filter: fixed column names, bound ids
-                    if (isset($dims[$column])) {
-                        $w->where("l.{$column}", $dims[$column]);
-                    }
-                }
-            })
+            // The filter: the lines' location, class and project, the kinds of entry (fixed column names, bound values).
+            ->where(fn ($w) => DimensionFilter::apply($w, $dims))
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->where('l.company_id', $companyId)->where('l.entry_date', '<=', $to)
@@ -105,12 +100,15 @@ final class FinancialStatements
      *
      * @return array<string, mixed>
      */
-    public function cashFlow(string $companyId, string $from, string $to, array $dims = []): array
+    public function cashFlow(string $companyId, string $from, string $to, array $dims = [], ?ReportFilter $shown = null): array
     {
+        // Step 12: the accounts the Filter shows (a kind, a range of codes); the statement then may not balance.
+        $narrowed = $shown !== null && $shown->narrowsAccounts();
+        $keep = fn (array $rows) => $narrowed ? array_values(array_filter($rows, fn (object $a) => $shown->accountMatches($a))) : $rows;
         // 092: a revaluation moves no cash: its entries are left out, and what it put through profit or loss is added
         // back as not cash, so the profit shown is still the period's.
-        $rows = $this->movements($companyId, $from, $to, true, $dims, false);
-        $revaluedProfit = $dims !== [] ? BigDecimal::zero() : BigDecimal::of((string) DB::table('asset_revaluations')->where('company_id', $companyId)
+        $rows = $keep($this->movements($companyId, $from, $to, true, $dims, false));
+        $revaluedProfit = $dims !== [] || $narrowed ? BigDecimal::zero() : BigDecimal::of((string) DB::table('asset_revaluations')->where('company_id', $companyId)
             ->whereBetween('revalued_on', [$from, $to])->sum('to_profit'));
         $profit = $revaluedProfit;
         $cashChange = BigDecimal::zero();
@@ -146,8 +144,8 @@ final class FinancialStatements
             $totals[$key] = array_reduce($lines, fn (BigDecimal $t, array $l) => $t->plus($l['amount']), $key === 'operating' ? $profit : BigDecimal::zero());
         }
         $net = $totals['operating']->plus($totals['investing'])->plus($totals['financing']);
-        $opening = array_reduce(self::together($this->movements($companyId, null, (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d'), false, $dims),
-            $this->movements($companyId, $from, $to, false, $dims, true)),
+        $opening = array_reduce($keep(self::together($this->movements($companyId, null, (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d'), false, $dims),
+            $this->movements($companyId, $from, $to, false, $dims, true))),
             fn (BigDecimal $t, object $a) => self::isCash($a) ? $t->plus($a->amount) : $t, BigDecimal::zero());
 
         return [
@@ -158,7 +156,7 @@ final class FinancialStatements
             'opening_cash' => (string) $opening->toScale(2), 'closing_cash' => (string) $opening->plus($cashChange)->toScale(2),
             'cash_change' => (string) $cashChange->toScale(2),
             'balanced' => $net->isEqualTo($cashChange),
-            'filtered' => $dims !== [],
+            'filtered' => $dims !== [] || $narrowed,
         ];
     }
 
@@ -246,7 +244,7 @@ final class FinancialStatements
      *
      * @return array<string, mixed>
      */
-    public function directCashFlow(string $companyId, string $from, string $to): array
+    public function directCashFlow(string $companyId, string $from, string $to, array $dims = [], ?ReportFilter $shown = null): array
     {
         $cash = DB::table('accounts')->where(['company_id' => $companyId, 'type' => 'asset'])->whereIn('subtype', self::CASH)->pluck('id')->all();
         // The entries that set up the opening position (opening balances, opening stock, old invoices and bills).
@@ -256,9 +254,12 @@ final class FinancialStatements
         $rows = DB::table('journal_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->where('l.company_id', $companyId)->whereBetween('l.entry_date', [$from, $to])->whereNotIn('l.account_id', $cash)
             ->whereIn('l.journal_entry_id', $touched)
+            // Step 12: only the lines of the location, class, project or kinds of entry asked for (the cash then may not agree).
+            ->where(fn ($w) => DimensionFilter::apply($w, $dims))
             ->groupBy('a.id', 'a.code', 'a.name', 'a.type', 'a.subtype', 'a.system_key')->orderBy('a.code')
             ->select('a.code', 'a.name', 'a.type', 'a.subtype', 'a.system_key')
-            ->selectRaw('sum(l.credit - l.debit)::numeric(20,2)::text AS amount')->get();
+            ->selectRaw('sum(l.credit - l.debit)::numeric(20,2)::text AS amount')->get()
+            ->filter(fn (object $a) => $shown === null || $shown->accountMatches($a));
         $lines = array_fill_keys(array_keys(self::DIRECT_LINES), []);
         foreach ($rows as $a) {
             if (BigDecimal::of($a->amount)->isZero()) {
@@ -287,6 +288,7 @@ final class FinancialStatements
             'opening_cash' => (string) $opening->toScale(2), 'closing_cash' => (string) $opening->plus($cashChange)->toScale(2),
             'cash_change' => (string) $cashChange->toScale(2),
             'balanced' => $net->isEqualTo($cashChange),
+            'filtered' => $dims !== [] || ($shown?->narrowsAccounts() ?? false),
         ];
     }
 
@@ -310,11 +312,13 @@ final class FinancialStatements
      *
      * @return array<string, mixed>
      */
-    public function changesInEquity(string $companyId, string $from, string $to): array
+    public function changesInEquity(string $companyId, string $from, string $to, array $dims = [], ?ReportFilter $shown = null): array
     {
         $before = (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d');
-        $opening = collect(self::together($this->movements($companyId, null, $before), $this->movements($companyId, $from, $to, false, [], true)))->keyBy('id');
-        $moved = collect($this->movements($companyId, $from, $to, false, [], false))->keyBy('id');
+        // Step 12: the lines of a location, class, project or kinds of entry, and the accounts the Filter shows.
+        $keep = fn (array $rows) => collect($rows)->filter(fn (object $a) => $shown === null || $shown->accountMatches($a))->keyBy('id');
+        $opening = $keep(self::together($this->movements($companyId, null, $before, false, $dims), $this->movements($companyId, $from, $to, false, $dims, true)));
+        $moved = $keep($this->movements($companyId, $from, $to, false, $dims, false));
         $credit = fn ($a) => $a === null ? BigDecimal::zero() : BigDecimal::of($a->amount)->negated();
         $kept = ['opening' => BigDecimal::zero(), 'movement' => BigDecimal::zero()];
         $profit = BigDecimal::zero();
@@ -340,7 +344,8 @@ final class FinancialStatements
         $total = fn (string $k) => (string) array_reduce($lines, fn (BigDecimal $t, array $l) => $t->plus($l[$k]), BigDecimal::zero())->toScale(2);
 
         return ['from' => $from, 'to' => $to, 'lines' => $lines, 'net_profit' => (string) $profit->toScale(2),
-            'opening' => $total('opening'), 'movement' => $total('movement'), 'closing' => $total('closing')];
+            'opening' => $total('opening'), 'movement' => $total('movement'), 'closing' => $total('closing'),
+            'filtered' => $dims !== [] || ($shown?->narrowsAccounts() ?? false)];
     }
 
     /**

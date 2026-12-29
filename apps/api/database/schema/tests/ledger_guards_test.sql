@@ -13548,4 +13548,30 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T35 every table has row-level security and the application role has no elevated rights';
 END $$;
 
+-- T224: the reports' Filter bar has its indexes (174): a payment and a document by their entry, a payment's reference
+-- in any case, and a document's payments. Indexes only: the tables keep their row-level security (T35 above).
+DO $$ DECLARE
+  want text[][] := ARRAY[
+    ['payments_entry_idx', 'payments', '(company_id, journal_entry_id)'],
+    ['documents_entry_idx', 'documents', '(company_id, journal_entry_id)'],
+    ['payments_reference_ci_idx', 'payments', '(company_id, lower(reference))'],
+    ['payment_allocations_document_idx', 'payment_allocations', '(company_id, document_id)']];
+  i int;
+  def text;
+BEGIN
+  FOR i IN 1 .. array_length(want, 1) LOOP
+    SELECT indexdef INTO def FROM pg_indexes WHERE schemaname = 'public' AND indexname = want[i][1] AND tablename = want[i][2];
+    IF def IS NULL THEN
+      RAISE EXCEPTION 'FAIL T224: no index % on %', want[i][1], want[i][2];
+    END IF;
+    IF position(want[i][3] IN replace(def, 'USING btree ', '')) = 0 THEN
+      RAISE EXCEPTION 'FAIL T224: % is not on %: %', want[i][1], want[i][3], def;
+    END IF;
+  END LOOP;
+  IF NOT (SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = 'payments'::regclass) OR NOT (SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = 'documents'::regclass) THEN
+    RAISE EXCEPTION 'FAIL T224: an indexed table lost its row-level security';
+  END IF;
+  RAISE NOTICE 'PASS T224 the report filter indexes exist';
+END $$;
+
 \echo 'All ledger guard tests passed.'

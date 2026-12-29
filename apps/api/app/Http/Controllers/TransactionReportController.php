@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Reports\ReportFilter;
+use App\Domain\Reports\ReportService;
 use App\Domain\Reports\TransactionReport;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Module 10: the transaction reports (TransactionReport): Transaction list by date, Invoice list, Open invoices, Bill
  * list, Unpaid bills, Payments received and made. Reports, and the documents each lists: a role sees one only when it may
- * see those documents (the journal, invoices, bills or payments).
+ * see those documents (the journal, invoices, bills or payments). Each is narrowed by the Filter bar (ReportFilter): the
+ * filters that report takes, every id loaded through the company, any other filter refused.
  */
 final class TransactionReportController extends Controller
 {
@@ -31,28 +33,35 @@ final class TransactionReportController extends Controller
     {
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
         $q = $request->validate([
             'report' => ['required', Rule::in(array_keys(TransactionReport::REPORTS))],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
-            'contact_id' => ['nullable', 'uuid'],
+            // One customer or supplier, as the assistant's and the older links name them: the Filter's Name of one.
+            'contact_id' => ['nullable', 'uuid', 'prohibits:names'],
             'status' => ['nullable', Rule::in(['open', 'overdue', 'paid', 'draft', 'void'])],
-            'created_by' => ['nullable', 'uuid'],
-            // The transaction list alone: one kind of entry (JournalSources).
-            'source' => ['nullable', Rule::in(\App\Domain\Ledger\JournalSources::filters())],
         ]);
         $this->authorizeCompany(self::NEEDS[$q['report']]);
-        $company = $this->current->get();
-
-        // Ids from the request are the company's own, or refused (CLAUDE.md, rule 4).
-        if (! empty($q['contact_id']) && ! DB::table('contacts')->where(['company_id' => $company->getKey(), 'id' => $q['contact_id']])->exists()) {
-            throw ValidationException::withMessages(['contact_id' => ['No such customer or supplier in this company.']]);
+        $given = $request->query();
+        if (! empty($q['contact_id'])) {
+            $given['names'] = $q['contact_id'];
         }
-        if (! empty($q['created_by']) && ! DB::table('memberships')->where(['company_id' => $company->getKey(), 'user_id' => $q['created_by']])->exists()) {
-            throw ValidationException::withMessages(['created_by' => ['No such person in this company.']]);
+        unset($given['contact_id']);
+        ReportFilter::refuseOthers($given, $q['report']);
+        $f = validator($given, ReportFilter::rulesFor($q['report']))->validate();
+        $company = $this->current->get();
+        // Ids from the request are the company's own, or refused (CLAUDE.md, rule 4).
+        try {
+            $filter = ReportFilter::from($f, (string) $company->getKey(), $reports);
+        } catch (ValidationException $e) {
+            // The one name of an older link is refused under the name it was given.
+            if (! empty($q['contact_id']) && isset($e->errors()['names'])) {
+                throw ValidationException::withMessages(['contact_id' => ['No such customer or supplier in this company.']]);
+            }
+            throw $e;
         }
         // No dates: all dates (the web app sends the report period it shows).
         $from = $q['from'] ?? '1900-01-01';
@@ -62,9 +71,7 @@ final class TransactionReportController extends Controller
         }
 
         $result = $this->report->run((string) $company->getKey(), (string) $company->base_currency, $this->current->today(), $q['report'],
-            ['from' => $from, 'to' => $to, 'contact_id' => $q['contact_id'] ?? null, 'status' => $q['status'] ?? null, 'created_by' => $q['created_by'] ?? null,
-                'source' => $q['source'] ?? null,
-                ...\App\Domain\Reports\DimensionFilter::from($request)]);
+            ['from' => $from, 'to' => $to, 'status' => $q['status'] ?? null], $filter);
 
         return response()->json(['report' => $q['report'], 'from' => $from, 'to' => $to, 'currency' => $company->base_currency, ...$result]);
     }

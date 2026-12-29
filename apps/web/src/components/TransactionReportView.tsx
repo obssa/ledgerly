@@ -8,11 +8,9 @@ import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { isDateKey, isMomentKey, withoutUnusedForeign } from "@/lib/columns";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { ExportLink, ReportsNav } from "@/app/(app)/reports/ReportsNav";
-import { DimensionFilter } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
-import { pickSource, sourceFilterLabel } from "@/lib/journalSources";
-import { SourceSelect } from "@/components/SourceSelect";
-import { getReportPeriod, getTransactionReport, getReportDimensions } from "@/lib/data";
+import { FilterChips, FilterFields, filterNames } from "@/components/ReportFilters";
+import { ALL_FILTER_FIELDS, apiQuery, customizeKeep, filterChips, filterQuery, pickFilters, withFilters } from "@/lib/reportFilters";
+import { getFilterChoices, getReportPeriod, getTransactionReport } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { DrillAmount } from "@/components/DrillAmount";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
@@ -46,44 +44,46 @@ function cell(key: TxColumn, r: TxRow): ReactNode {
 /**
  * A transaction report: its period (every preset), its header and footer, and Customize:
  * which columns and in what order, how sorted and grouped, which statuses. Every choice is in the URL, so the report
- * is printed, exported and saved as shown. Works without JavaScript (plain links and GET forms).
+ * is printed, exported and saved as shown. Works without JavaScript (plain links and GET forms). Narrowed by the Filter bar
+ * (lib/reportFilters.ts): the filters this list takes, each a chip on the page, carried by the export, print and Customize.
  */
 export async function TransactionReportView({ report, q }: { report: TxReport; q: Query }) {
   const def = TX_REPORTS[report];
   const period = await getReportPeriod(q, def.fallback as RangePreset);
   const status = def.statuses && typeof q.status === "string" && STATUSES.some(([s]) => s === q.status) ? q.status : "";
-  // The Filter: the transactions of one class or location.
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
-  const contactId = typeof q.contact_id === "string" && /^[0-9a-f-]{36}$/i.test(q.contact_id) ? q.contact_id : undefined;
-  // Transaction type: on the list of every transaction (the other lists are one type already).
-  const source = report === "transaction-list" ? pickSource(q.source) : undefined;
-  const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}), ...dims,
-    ...(contactId ? { contact_id: contactId } : {}), ...(source ? { source } : {}) });
+  // The Filter bar: what this list takes (an older link's one customer, contact_id, is its Name).
+  const choices = await getFilterChoices();
+  const filters = pickFilters(report, q);
+  const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}),
+    ...apiQuery(report, filters) });
+  const chips = filterChips(filters, filterNames(choices));
   const cols = withoutUnusedForeign(pickColumns(q, def.columns), data?.rows ?? [], q, FOREIGN);
   const sort = pickSort(q, cols);
   const group = pickGroup(q, def.group);
   const rows = data ? sortRows(data.rows, sort.sort, sort.dir) : [];
   const groups = groupRows(rows, group);
-  const chosen = { ...customQuery(cols, sort, group, { status: status || undefined }), ...dims, ...(contactId ? { contact_id: contactId } : {}), ...(source ? { source } : {}) };
-  const here = (extra: Record<string, string>) => `/reports/${report}?${new URLSearchParams({ ...periodQuery(period.picked), ...chosen, ...extra })}`;
-  const sortLink = (key: TxColumn) => here({ sort: key, dir: sort.sort === key && sort.dir === "asc" ? "desc" : "asc" });
+  const custom = customQuery(cols, sort, group, { status: status || undefined });
+  const chosen = { ...custom, ...filterQuery(filters) };
+  const path = `/reports/${report}`;
+  const here = { ...periodQuery(period.picked), ...custom };
+  const link = (extra: Record<string, string>) => `/reports/${report}?${new URLSearchParams({ ...periodQuery(period.picked), ...chosen, ...extra })}`;
+  const sortLink = (key: TxColumn) => link({ sort: key, dir: sort.sort === key && sort.dir === "asc" ? "desc" : "asc" });
   const total = (rs: TxRow[]) => totals(rs, cols);
 
   return (
     <>
       <PageTitle title={def.title} actions={<ExportLink report={report} params={{ ...exportPeriod(period.picked), ...chosen }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ ...chosen }} fields={["status", "source", ...DIM_FIELDS]}>
-        {report === "transaction-list" && <SourceSelect value={source} />}
-        <DimensionFilter choices={choices} dims={dims} />
+      <DateRangeFilter picked={period.picked} keep={{ ...custom }} fields={["status", ...ALL_FILTER_FIELDS]}>
+        <FilterFields report={report} filters={filters} choices={choices} />
         {def.statuses && (
           <div><label className="field-label" htmlFor="status">Status</label>
             <select className="field" id="status" name="status" defaultValue={status}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         )}
       </DateRangeFilter>
+      <FilterChips chips={chips} href={(f) => withFilters(path, here, f)} clear={withFilters(path, here, {})} />
 
-      <ColumnCustomizer defs={COLUMNS} cols={cols} keep={{ ...periodQuery(period.picked), status: status || undefined }}
-        moveHref={(next) => here({ cols: next.join(",") })} resetHref={`/reports/${report}?${new URLSearchParams(periodQuery(period.picked))}`}
+      <ColumnCustomizer defs={COLUMNS} cols={cols} keep={{ ...periodQuery(period.picked), status: status || undefined, ...customizeKeep(report, filters) }}
+        moveHref={(next) => link({ cols: next.join(",") })} resetHref={withFilters(path, { ...periodQuery(period.picked), status: status || undefined }, filters)}
         summary="Customize: columns, sort and grouping">
         <div><label className="field-label" htmlFor="sort">Sort by</label>
           <select className="field" id="sort" name="sort" defaultValue={sort.sort}>{COLUMNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
@@ -96,11 +96,11 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current={`/reports/${report}`} />
         <Card className="!p-2 min-w-0 flex-[4_1_560px]" label={def.title}>
-          {!data ? <p className="p-3 text-[14px] text-muted">Not available in the demo or for your role.</p> : (
+          {!data ? <p className="p-3 text-[14px] text-muted">Not available in the demo or for your role, or a choice of the filter is not this company&rsquo;s.</p> : (
             <>
               <div className="px-3 pt-3">
                 <ReportHeader title={def.title} period={rangeLabel(period.picked, period.ctx)}
-                  filters={[status ? `Status: ${STATUSES.find(([s]) => s === status)?.[1]}` : null, group !== "none" ? `Grouped by ${GROUPS.find(([g]) => g === group)?.[1].toLowerCase()}` : null, source ? `Only: ${sourceFilterLabel(source)}` : null, ...dimLabels]} />
+                  filters={[status ? `Status: ${STATUSES.find(([s]) => s === status)?.[1]}` : null, group !== "none" ? `Grouped by ${GROUPS.find(([g]) => g === group)?.[1].toLowerCase()}` : null, ...chips.map((c) => c.label)]} />
               </div>
               {data.truncated && <p role="status" className="mx-3 mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">The first 5,000 transactions are shown: choose a shorter period.</p>}
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={def.title}>
@@ -114,7 +114,7 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
                     ))}</tr>
                   </thead>
                   <tbody>
-                    {rows.length === 0 && <tr><td colSpan={cols.length} className="py-8 text-center text-muted">Nothing in this period.</td></tr>}
+                    {rows.length === 0 && <tr><td colSpan={cols.length} className="py-8 text-center text-muted">{chips.length ? "Nothing in this period matches the filter." : "Nothing in this period."}</td></tr>}
                     {groups.map((g) => (
                       <GroupRows key={g.key} label={g.label} rows={g.rows} cols={cols} report={report} subtotal={group !== "none" ? total(g.rows) : null} />
                     ))}

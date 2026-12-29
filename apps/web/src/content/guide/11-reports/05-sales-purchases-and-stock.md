@@ -25,10 +25,15 @@ by month (the months are already side by side).
 Click an **Amount** or **Tax** to list the documents behind that row under the report, with their total. Click an
 amount in that list to open the document, or **Close** to put the list away.
 
+Click **Filter** to narrow it: **Name** (one or more customers), **Number** (one document), **Item**, **Salesperson**,
+**Location** or **Class**. For example, by **Customer** with **Item: Roasted coffee 1 kg** and **Salesperson: Hana**,
+each customer's row is what Hana sold them of that coffee. With an item or a salesperson chosen, a customer's name no
+longer opens their invoice list, which would show all their invoices.
+
 ## Purchases analysis
 
 The same for what you bought: open **All reports** and click **Purchases analysis**. In **By**, choose **Supplier**,
-**Product/service** or **Month**.
+**Product/service** or **Month**. **Filter** has **Name**, **Number**, **Item**, **Location** and **Class**.
 
 ## Invoice and bill lists
 
@@ -40,7 +45,11 @@ The same for what you bought: open **All reports** and click **Purchases analysi
 | **Unpaid bills** | Bills not yet fully paid, by supplier. | All dates |
 
 On the invoice and bill lists, **Status** narrows the list: **All but void** (the default), **Open**, **Overdue**,
-**Paid**, **Draft or awaiting approval** or **Void**. Open invoices and unpaid bills are described in
+**Paid**, **Draft or awaiting approval** or **Void**. **Filter** narrows any of the four further: a **Number**, the
+customer's or supplier's own number in **Their reference** (a supplier's bill number such as R-100), one or more
+customers or suppliers in **Name**, an **Account** on the lines, words in the notes or lines, **Amount from** and
+**to** (the total in your currency), a **Currency**, a location, class, project or tag, or who entered it. See
+[Filter a report](guide:reports/running-reports#filter-a-report). Open invoices and unpaid bills are described in
 [Receivables and payables reports](guide:reports/receivables-and-payables).
 
 ## Payments received and payments made
@@ -48,6 +57,11 @@ On the invoice and bill lists, **Status** narrows the list: **All but void** (th
 Every payment in the period (it opens on **This month**), with the **Method**, the **Account** the money went into or
 came out of, the **Amount** and what it was **Applied to**. Payments made also show **Applied to (their nos.)**: the
 suppliers' own bill numbers. Open **All reports** and click **Payments received** or **Payments made**.
+
+To narrow the list, click **Filter**: the payment's reference in **Number**, the bill or invoice it paid in **Their
+reference**, one or more customers or suppliers in **Name**, the bank or cash **Account**, **Amount from** and **to**,
+a **Currency**, a **Payment method** or who entered it. For example, for the payments received from Abebe Trading over
+10,000.00, choose **Abebe Trading** in **Name**, type **10,000.00** in **Amount from** and click **Run report**.
 
 > [!TIP]
 > All these lists share **Customize: columns, sort and grouping**. Add **TIN**, **Amount before tax** and **Tax** to the
@@ -69,13 +83,17 @@ by …: a journal entry was posted to it directly. Correct it with a stock adjus
 Click a **Value** to open the item's bin card in that warehouse up to the date: its last line, **At the end of the
 period**, is the value you clicked.
 
+Click **Filter** and choose an **Item** or a **Warehouse** to see one. For example, **Warehouse: Main store** with 20
+bags of Roasted coffee 1 kg at 50.00 shows a value of 1,000.00. Narrowed this way, the stock is not set against the
+inventory account, so no difference is shown.
+
 ## Stock movement
 
 How much of each product came in, went out and was sold in a period.
 
 1. Open **All reports** and click **Stock movement**.
-2. Choose the **Report period** and, if you want, one **Warehouse** (the demo company has Bole roastery and Hawassa
-   shop). Click **Run report**.
+2. Choose the **Report period**. To see one warehouse (the demo company has Bole roastery and Hawassa shop) or one
+   product, click **Filter** and choose a **Warehouse** or an **Item**. Click **Run report**.
 
 Each product shows **Opening**, **In**, **Out**, **Sold**, **Closing** and **Closing value**. With **All warehouses**,
 transfers between your own warehouses are left out.
@@ -88,7 +106,7 @@ card for the period, which is brought forward from that value.
 Which stock is selling and which is not, by the days since each item last sold.
 
 1. Open **All reports** and click **Stock ageing (slow-moving)**.
-2. Choose **As of** and, if you want, a **Warehouse**. Click **Run report**.
+2. Choose **As of** and, if you want, click **Filter** and choose a **Warehouse** or an **Item**. Click **Run report**.
 
 Cards at the top show the value in each band: **Sold in the last 30 days**, **31 to 90 days**, **91 to 180 days**
 (slow-moving), **Over 180 days** (dead stock) and **Never sold** (dead stock). Below, each product shows **On hand**,
@@ -106,7 +124,8 @@ Your profit and loss split by branch, class or project.
 
 Each row shows **Income**, **Cost of sales**, **Expenses**, **Profit** and **Margin**. Lines with no location (or class,
 or project) appear as not tagged, so the total is the profit and loss of the period. Click a name to open the profit and
-loss of that location, class or project alone.
+loss of that location, class or project alone. **Filter** narrows it to some **Accounts** (with their sub-accounts), a
+**Location**, **Class**, **Project** or **Tag**.
 
 ## Profit by tag
 
@@ -116,7 +135,8 @@ Income and expenses by the tags you put on invoices, bills, expenses and journal
 2. Choose the period and click **Run report**.
 
 Each tag shows the accounts it touched and the amount on each. A transaction with two tags counts under each. With no
-tags yet, the report says so; click **Manage tags** to add them. See [Tags](guide:accounting/tags).
+tags yet, the report says so; click **Manage tags** to add them. See [Tags](guide:accounting/tags). **Filter** narrows
+it to some **Accounts**, a **Location**, **Class**, **Project** or one **Tag**.
 
 ## Foreign exchange gains and losses
 
@@ -124,13 +144,14 @@ For companies that trade in other currencies (the demo company sells to Hamburg 
 
 - **Realized gains and losses** (under Foreign currency): every gain or loss booked when money moved in the period,
   with the **Currency**, **Foreign amount**, **Exchange rate** and **Gain or loss**. A gain is positive, a loss negative.
+  **Filter** narrows it by **Number**, **Transaction type**, **Words** or **Amount**; the total is of the lines shown.
 - **Unrealized gains and losses**: what each open foreign balance (a bank balance, an unpaid invoice or bill) would gain
   or lose at the rate of the date you choose. Nothing is booked by this report; click **Revalue foreign balances** to
   book it. See [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
 
 ## Export and save
 
-Every report on this page has **Download CSV**, **Download Excel** and **Print or save as PDF**, except profit by tag.
+Every report on this page has **Download CSV**, **Download Excel** and **Print or save as PDF**, with its filters.
 The analysis reports, the lists, inventory valuation, stock movement, stock ageing and profit by location, class or
 project can also be saved and scheduled. See [Custom and saved reports](guide:reports/custom-and-saved-reports).
 

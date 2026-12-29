@@ -1,5 +1,6 @@
 import type { SavedReport } from "./api";
 import { RANGE_PRESETS } from "./periods";
+import { ALL_FILTER_FIELDS } from "./reportFilters";
 /* Module 10: saved reports: which page shows each report, and the link that opens a saved one for its period today. */
 
 export const SAVEABLE: Record<string, { label: string; path: string; atADate?: boolean }> = {
@@ -34,7 +35,7 @@ export type SavedReportInitial = { report?: string; range?: string; from?: strin
 /** A saved report as the form starts from when it is being changed: its report, period, dates and the options it keeps. */
 export function savedReportInitial(r: SavedReport): SavedReportInitial {
   const options: Record<string, string> = {};
-  for (const k of OPTION_KEYS) if (typeof r.options[k] === "string" && r.options[k]) options[k] = r.options[k];
+  for (const k of SAVED_KEYS) if (typeof r.options[k] === "string" && r.options[k]) options[k] = r.options[k];
   return { report: r.report, range: r.period, from: r.from_date ?? undefined, to: r.to_date ?? undefined, options };
 }
 
@@ -49,6 +50,9 @@ export const OPTION_KEYS = ["group", "kind", "account_id", "warehouse_id", "rows
   // The financial statements: basis, Display columns by, % of income, method, and the comparisons (lib/compare.ts).
   "by", "pct", "fx", "basis", "method", "diff", "codes", "c1", "c1_from", "c1_to", "c1_as_of", "c2", "c2_from", "c2_to", "c2_as_of", "c3", "c3_from", "c3_to", "c3_as_of"] as const;
 
+/** Everything a saved report keeps: its options, and the Filter bar of the reports that have it (lib/reportFilters.ts). */
+export const SAVED_KEYS: readonly string[] = [...new Set([...OPTION_KEYS, ...ALL_FILTER_FIELDS])];
+
 /** The report page for a saved report, for the dates its period covers today, with its options. */
 export function savedReportUrl(r: { report: string; period?: string; covers: { from?: string | null; to?: string | null; as_of?: string | null }; options: Record<string, string> }): string {
   const page = SAVEABLE[r.report];
@@ -62,7 +66,7 @@ export function savedReportUrl(r: { report: string; period?: string; covers: { f
     q.set("from", r.covers.from ?? "");
     q.set("to", r.covers.to ?? "");
   }
-  for (const k of OPTION_KEYS) if (typeof r.options[k] === "string" && r.options[k]) q.set(k, r.options[k]);
+  for (const k of SAVED_KEYS) if (typeof r.options[k] === "string" && r.options[k]) q.set(k, r.options[k]);
   return `${page.path}?${q.toString()}`;
 }
 
@@ -71,7 +75,7 @@ export function savedReportBody(form: FormData): Record<string, unknown> {
   const value = (n: string) => (typeof form.get(n) === "string" ? (form.get(n) as string).trim() : "");
   const period = value("period");
   const options: Record<string, string> = {};
-  for (const k of OPTION_KEYS) if (value(k)) options[k] = value(k);
+  for (const k of SAVED_KEYS) if (value(k)) options[k] = value(k);
   return {
     name: value("name"), report: value("report"), period, schedule: value("schedule") || "none", options,
     ...(period === "custom" ? { from: value("from") || null, to: value("to") || null } : {}),

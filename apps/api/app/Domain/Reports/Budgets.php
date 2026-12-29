@@ -84,7 +84,7 @@ final class Budgets
      * @param  list<array{number: int, start: string, end: string, label: string}>  $periods  the year's twelve
      * @return list<object{account_id: string, period: int, dimension_id: ?string, amount: string}>
      */
-    public function actuals(string $companyId, array $periods, int $from, int $to, string $subdivide = 'none', ?string $dimensionId = null, bool $byDimension = false): array
+    public function actuals(string $companyId, array $periods, int $from, int $to, string $subdivide = 'none', ?string $dimensionId = null, bool $byDimension = false, ?ReportFilter $filter = null): array
     {
         $column = Dimension::COLUMNS[$subdivide] ?? null;   // a column from the model's fixed list, never from the request
         $q = DB::table('journal_lines as l')
@@ -97,6 +97,10 @@ final class Budgets
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'));
         if ($column !== null && $dimensionId !== null) {
             $q->where("l.{$column}", $dimensionId);
+        }
+        // Step 12, the Filter of budget vs actuals: some accounts, a tag (ReportFilter::apply over the lines `l`).
+        if ($filter !== null && $filter->any()) {
+            $filter->apply($q, $companyId);
         }
         // The period of a line: how many of the year's first days are on or before it. Fixed SQL; the dates one bound array.
         $q->selectRaw('(SELECT count(*) FROM unnest(?::date[]) s WHERE s <= l.entry_date)::int AS period', ['{' . implode(',', array_column($periods, 'start')) . '}']);
@@ -215,15 +219,17 @@ final class Budgets
      * @param  list<array{number: int, start: string, end: string, label: string}>  $periods
      * @return array<string, mixed>
      */
-    public function vsActuals(string $companyId, object $budget, array $periods, int $from, int $to, ?string $dimensionId, bool $months): array
+    public function vsActuals(string $companyId, object $budget, array $periods, int $from, int $to, ?string $dimensionId, bool $months, ?ReportFilter $filter = null): array
     {
         $actual = [];
-        foreach ($this->actuals($companyId, $periods, $from, $to, (string) $budget->subdivide, $dimensionId) as $row) {
+        foreach ($this->actuals($companyId, $periods, $from, $to, (string) $budget->subdivide, $dimensionId, false, $filter) as $row) {
             $actual[$row->account_id][(int) $row->period] = BigDecimal::of($row->amount);
         }
         $planned = [];
         $lines = DB::table('budget_lines')->where('budget_id', $budget->id)->whereBetween('period', [$from, $to])
             ->when($dimensionId !== null, fn ($q) => $q->where('dimension_id', $dimensionId))
+            // The accounts the Filter chose: their budget too. A budget has no tags: it is shown whole for a tag.
+            ->when($filter?->accountIds, fn ($q, array $ids) => $q->whereIn('account_id', $ids))
             ->groupBy('account_id', 'period')->selectRaw('account_id::text AS account_id, period, sum(amount)::numeric(20,2)::text AS amount')->get();
         foreach ($lines as $row) {
             $planned[$row->account_id][(int) $row->period] = BigDecimal::of($row->amount);

@@ -6,10 +6,9 @@ namespace App\Http\Controllers;
 
 use App\Domain\Ledger\AccountBalances;
 use App\Domain\Ledger\BalanceAccess;
-use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
-use App\Domain\Reports\LedgerFilter;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Reports\ReceivablesReport;
 use App\Domain\Reports\ReportService;
 use App\Domain\Sales\Models\Contact;
@@ -66,39 +65,45 @@ final class LedgerController extends Controller
             // Which accounts: with a balance (the default), with any posting, or all of them (lib/trialTree.ts).
             'rows' => ['nullable', Rule::in(ReportService::TB_ROWS)],
         ]);
-        $dims = \App\Domain\Reports\DimensionFilter::from($request);
+        // The Filter (step 12): the accounts shown (a kind, a range of codes) and the lines counted (type, location,
+        // class, project). Narrowed, the totals may not balance; the page says so.
+        $filter = ReportFilter::of($request, 'trial-balance', $this->current->id());
+        $dims = $filter->statementDims();
         if (isset($q['from'], $q['to'])) {
-            return response()->json(['from' => $q['from'], 'to' => $q['to'],
-                'data' => $reports->trialBalancePeriod($this->current->id(), $q['from'], $q['to'], $dims, $q['rows'] ?? 'non_zero')]);
+            return response()->json(['from' => $q['from'], 'to' => $q['to'], 'filtered' => $filter->any(),
+                'data' => $reports->trialBalancePeriod($this->current->id(), $q['from'], $q['to'], $dims, $q['rows'] ?? 'non_zero', $filter)]);
         }
 
-        return response()->json(['data' => $reports->trialBalance($this->current->id(), $q['as_of'], $dims, $q['rows'] ?? 'non_zero')]);
+        return response()->json(['filtered' => $filter->any(), 'data' => $reports->trialBalance($this->current->id(), $q['as_of'], $dims, $q['rows'] ?? 'non_zero', $filter)]);
     }
 
     /**
      * General ledger for a period (Module 6): every account's opening, lines with running balance and closing; or one
      * account (account transactions), by id or code, with its sub-accounts, or a list of accounts or a kind of account;
      * optionally one location, class or project, one customer or supplier, one tag, one kind of entry, and with what a
-     * statement leaves out left out, so an amount on a report opens exactly its lines (LedgerFilter). Ids are loaded
-     * through the company scope; every other choice is a key of a fixed list.
+     * statement leaves out left out, so an amount on a report opens exactly its lines; and the Filter bar's number,
+     * their reference, names, types, words, amount, currency, method and who entered it (ReportFilter). Ids are loaded
+     * through the company scope; every other choice is a key of a fixed list, and a filter it does not take is refused.
      */
     public function generalLedger(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
+        ReportFilter::refuseOthers($request->query(), 'general-ledger');
         $q = $request->validate([
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-            ...LedgerFilter::rules(),
+            ...ReportFilter::rulesFor('general-ledger'),
         ]);
         $company = $this->current->get();
-        $filter = LedgerFilter::from($q, (string) $company->getKey(), $reports);
+        $filter = ReportFilter::from($q, (string) $company->getKey(), $reports);
         // The one account asked for by name is listed even with nothing on it.
-        $named = ($q['account_id'] ?? null) ?: (isset($q['account_code']) ? $filter->accountIds[0] ?? null : null);
+        $one = isset($q['account_ids']) && ! str_contains((string) $q['account_ids'], ',') ? strtolower((string) $q['account_ids']) : null;
+        $named = ($q['account_id'] ?? null) ?: (isset($q['account_code']) ? $filter->accountIds[0] ?? null : $one);
 
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'currency' => $company->base_currency,
             // The names behind the ids, for the page to say what narrows the list.
             'filters' => [
-                'contact' => $filter->contactId !== null && $filter->contactId !== LedgerFilter::NONE
+                'contact' => $filter->contactId !== null && $filter->contactId !== ReportFilter::NONE
                     ? Contact::query()->whereKey($filter->contactId)->first(['id', 'name'])?->only(['id', 'name']) : null,
                 'tag' => $filter->tagId !== null
                     ? (array) DB::table('tags')->where(['company_id' => $company->getKey(), 'id' => $filter->tagId])->first(['id', 'name']) : null,
@@ -109,20 +114,24 @@ final class LedgerController extends Controller
 
     /**
      * The Journal report (Module 6): every entry of a period with its lines. All dates when no
-     * dates are given; one kind of entry (manual journals, invoices, payments ...) when asked.
+     * dates are given; narrowed by the Filter bar (ReportFilter) as the general ledger is: the entry's number, type
+     * (manual journals, invoices, payments ...), currency, method, tag or who entered it; the line's account, name,
+     * words, amount, location, class or project.
      */
     public function journal(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
+        ReportFilter::refuseOthers($request->query(), 'journal');
         $q = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'source' => ['nullable', Rule::in(JournalSources::filters())],
+            ...ReportFilter::rulesFor('journal'),
         ]);
         $company = $this->current->get();
+        $filter = ReportFilter::from($q, (string) $company->getKey(), $reports);
 
         return response()->json(['from' => $q['from'] ?? null, 'to' => $q['to'] ?? null, 'currency' => $company->base_currency,
-            ...$reports->journal($company->getKey(), $company->base_currency, $q['from'] ?? null, $q['to'] ?? null, $q['source'] ?? null, \App\Domain\Reports\DimensionFilter::from($request))]);
+            ...$reports->journal((string) $company->getKey(), $company->base_currency, $q['from'] ?? null, $q['to'] ?? null, $filter)]);
     }
 
     /** Balance sheet; `equation.balanced` reports whether Assets = Liabilities + Equity holds. */
@@ -135,19 +144,25 @@ final class LedgerController extends Controller
             'rows' => ['nullable', Rule::in(ReportService::TB_ROWS)],
         ]);
         $company = $this->current->get();
+        $filter = ReportFilter::of($request, 'balance-sheet', (string) $company->getKey());
 
-        return response()->json($reports->balanceSheet($company->getKey(), $company->base_currency, $q['as_of'], \App\Domain\Reports\DimensionFilter::from($request), $q['rows'] ?? 'non_zero'));
+        return response()->json($reports->balanceSheet($company->getKey(), $company->base_currency, $q['as_of'], $filter->statementDims(), $q['rows'] ?? 'non_zero', $filter));
     }
 
-    /** What customers owe today by age, with credit not yet used; each customer's total is their receivable balance. */
+    /**
+     * What customers owe today by age, with credit not yet used; each customer's total is their receivable balance. The
+     * Filter (step 12): the customers chosen, an open item's number, their reference or currency, a class or location,
+     * worked out here so the file is the list on the screen.
+     */
     public function arAgeing(Request $request, ReceivablesReport $receivables): JsonResponse
     {
         $this->authorizeCompany('reports.view');
         [$asOf, $interval, $periods] = $this->ageingOptions($request);
         $company = $this->current->get();
+        $filter = ReportFilter::of($request, 'ar-ageing', (string) $company->getKey());
 
         return response()->json($receivables->ageing($company->getKey(), Account::system('accounts_receivable')->getKey(), $company->base_currency, $asOf, 'invoice', $interval, $periods,
-            \App\Domain\Reports\DimensionFilter::from($request)));
+            $filter->statementDims(), $filter));
     }
 
     /** AP ageing: open bills by days overdue; each total is what the company owes that supplier on accounts payable. */
@@ -157,8 +172,10 @@ final class LedgerController extends Controller
         [$asOf, $interval, $periods] = $this->ageingOptions($request);
         $company = $this->current->get();
 
+        $filter = ReportFilter::of($request, 'ap-ageing', (string) $company->getKey());
+
         return response()->json($report->ageing($company->getKey(), Account::system('accounts_payable')->getKey(), $company->base_currency, $asOf, 'bill', $interval, $periods,
-            \App\Domain\Reports\DimensionFilter::from($request)));
+            $filter->statementDims(), $filter));
     }
 
     /**
@@ -205,9 +222,14 @@ final class LedgerController extends Controller
         $company = $this->current->get();
         $asOf = $request->validate(['as_of' => ['nullable', 'date_format:Y-m-d']])['as_of'] ?? $this->current->today();
         $base = $company->base_currency;
+        // Step 12: one item, one warehouse (each loaded through the company). Narrowed, the stock is not set against the
+        // whole inventory account: there is no difference to show.
+        $filter = ReportFilter::of($request, 'inventory-valuation', (string) $company->getKey());
 
         $rows = DB::table('stock_moves as m')->join('items as i', 'i.id', '=', 'm.item_id')->join('warehouses as w', 'w.id', '=', 'm.warehouse_id')
             ->where('m.company_id', $company->getKey())->where('m.moved_on', '<=', $asOf)
+            ->when($filter->itemId, fn ($q, $id) => $q->where('m.item_id', $id))
+            ->when($filter->warehouseId, fn ($q, $id) => $q->where('m.warehouse_id', $id))
             ->groupBy('m.item_id', 'i.name', 'i.sku', 'i.unit', 'm.warehouse_id', 'w.name')
             ->orderBy('i.name')->orderBy('w.name')
             ->selectRaw('m.item_id, i.name, i.sku, i.unit, m.warehouse_id, w.name AS warehouse, sum(m.quantity)::numeric(18,2)::text AS quantity, sum(m.amount)::numeric(20,2)::text AS value')
@@ -216,8 +238,10 @@ final class LedgerController extends Controller
         $ledger = Money::of((string) DB::table('journal_lines')->where(['company_id' => $company->getKey(), 'account_id' => Account::system('inventory')->getKey()])
             ->where('entry_date', '<=', $asOf)->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS b')->value('b'), $base);
 
-        return response()->json(['as_of' => $asOf, 'rows' => $rows, 'stock_value' => $stock->toDecimalString(),
-            'inventory_account' => $ledger->toDecimalString(), 'difference' => $ledger->minus($stock)->toDecimalString()]);
+        $narrowed = $filter->any();
+
+        return response()->json(['as_of' => $asOf, 'rows' => $rows, 'stock_value' => $stock->toDecimalString(), 'filtered' => $narrowed,
+            'inventory_account' => $ledger->toDecimalString(), 'difference' => $narrowed ? null : $ledger->minus($stock)->toDecimalString()]);
     }
 
     public function binCard(Request $request, ReportService $reports): JsonResponse
@@ -267,8 +291,10 @@ final class LedgerController extends Controller
             }
         }
         try {
-            return response()->json(['from' => $q['from'], 'to' => $q['to'], 'by' => $q['by'], 'currency' => $this->current->get()->base_currency,
-                ...$report->run($this->current->id(), $q['from'], $q['to'], $q['by'], $starts, $this->statementFilter($request))]);
+            $filter = ReportFilter::of($request, 'profit-and-loss', $this->current->id());
+
+            return response()->json(['from' => $q['from'], 'to' => $q['to'], 'by' => $q['by'], 'currency' => $this->current->get()->base_currency, 'filtered' => $filter->any(),
+                ...$report->run($this->current->id(), $q['from'], $q['to'], $q['by'], $starts, $filter->statementDims(), $filter)]);
         } catch (\LengthException) {
             throw ValidationException::withMessages(['by' => ['More than 60 columns: choose a shorter period or fewer columns.']]);
         }
@@ -286,23 +312,13 @@ final class LedgerController extends Controller
         ]);
 
         $company = $this->current->get();
+        // The Filter (step 12, ReportFilter::TAKES): the accounts shown (a kind, a range of codes) and the lines counted
+        // (the kinds of entry, location, class, project: only the income and expense lines of those entries).
+        $filter = ReportFilter::of($request, 'profit-and-loss', (string) $company->getKey());
 
         return response()->json($reports->profitAndLoss(
             $company->getKey(), $company->base_currency, $q['from'], $q['to'], $q['compare_from'] ?? null, $q['compare_to'] ?? null, $q['basis'] ?? 'accrual',
-            $this->statementFilter($request),
+            $filter->statementDims(), $filter,
         ));
-    }
-
-    /**
-     * What narrows the profit and loss: a class, a location, and one kind of entry (only invoices, only expenses ...),
-     * a key of the one list of kinds. The income and expense lines of the entries of that kind are counted.
-     *
-     * @return array{class_id?: string, location_id?: string, source?: string}
-     */
-    private function statementFilter(Request $request): array
-    {
-        $source = $request->validate(['source' => ['nullable', Rule::in(JournalSources::filters())]])['source'] ?? null;
-
-        return [...\App\Domain\Reports\DimensionFilter::from($request), ...($source === null ? [] : ['source' => $source])];
     }
 }

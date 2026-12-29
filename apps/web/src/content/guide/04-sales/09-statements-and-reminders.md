@@ -28,6 +28,9 @@ balance, and ends with what the customer **Owes** at the end of the period. Clic
 - **Customize: columns** lets you add columns such as the journal number, the open balance, the foreign amount,
   currency and rate, or who created each line.
 - **Download CSV** and **Download Excel** export it.
+- **Filter** shows some lines only: a **Number**, a **Transaction type** (such as **Payments received**), **Words** or an
+  **Amount from** and **to**. Each line keeps its running balance from the whole statement, and the balance brought
+  forward and what is owed at the end stay the customer's own. A supplier's statement works the same way.
 
 ## Statements for many customers
 

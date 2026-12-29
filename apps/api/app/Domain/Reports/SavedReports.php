@@ -35,8 +35,8 @@ final class SavedReports
         'cash-flow' => ['method' => ['indirect', 'direct']] + self::COMPARE_RANGE,
         'balance-sheet' => ['pct' => ['1'], 'fx' => ['1'], 'rows' => ReportService::TB_ROWS, 'codes' => ['hide']] + self::COMPARE_AS_OF,
         'trial-balance' => ['fx' => ['1'], 'rows' => ReportService::TB_ROWS, 'codes' => ['hide']] + self::COMPARE_AS_OF,
-        'general-ledger' => ['account_id' => 'uuid', 'location_id' => 'uuid', 'class_id' => 'uuid', 'project_id' => 'uuid',
-            'cols' => ['columns' => ReportService::LEDGER_COLUMNS]],
+        // The general ledger keeps its columns; its account and the rest of its Filter are FILTERS'.
+        'general-ledger' => ['cols' => ['columns' => ReportService::LEDGER_COLUMNS]],
         // The ageing: summary or detail, the periods (days per period, how many), the detail's columns and grouping.
         'ar-ageing' => self::AGEING_OPTIONS + self::COMPARE_AS_OF, 'ap-ageing' => self::AGEING_OPTIONS + self::COMPARE_AS_OF,
         'profit-by-dimension' => ['kind' => ['location', 'class', 'project']] + self::COMPARE_RANGE,
@@ -44,16 +44,27 @@ final class SavedReports
         'inventory-valuation' => self::COMPARE_AS_OF,
         'sales' => ['group' => ['contact', 'item', 'month', 'salesperson']] + self::COMPARE_RANGE,
         'purchases' => ['group' => ['contact', 'item', 'month']] + self::COMPARE_RANGE,
-        'stock-movement' => ['warehouse_id' => 'uuid'],
-        'stock-ageing' => ['warehouse_id' => 'uuid'],
-        'custom' => ['rows' => CustomReport::ROWS, 'columns' => CustomReport::COLUMNS, 'measure' => CustomReport::MEASURES,
-            'account_type' => CustomReport::ACCOUNT_TYPES, 'project_id' => 'uuid', 'location_id' => 'uuid', 'class_id' => 'uuid'] + self::COMPARE_RANGE,
+        // The stock reports' item and warehouse, and the custom report's accounts, kind, dimensions and tag, are FILTERS'.
+        'custom' => ['rows' => CustomReport::ROWS, 'columns' => CustomReport::COLUMNS, 'measure' => CustomReport::MEASURES] + self::COMPARE_RANGE,
         // The transaction reports keep their Customize choices: columns (in order), sort, direction, grouping, status.
         'transaction-list' => self::TX_OPTIONS, 'open-invoices' => self::TX_OPTIONS, 'unpaid-bills' => self::TX_OPTIONS,
         'payments-received' => self::TX_OPTIONS, 'payments-made' => self::TX_OPTIONS,
         'invoice-list' => self::TX_OPTIONS + ['status' => ['open', 'overdue', 'paid', 'draft', 'void']],
         'bill-list' => self::TX_OPTIONS + ['status' => ['open', 'overdue', 'paid', 'draft', 'void']],
     ];
+
+    /**
+     * The reports whose Filter bar (ReportFilter, step 11) is saved with them, by the name ReportFilter::TAKES knows each by:
+     * every filter the report takes is kept, checked as the report itself checks it.
+     */
+    public const FILTERS = ['general-ledger' => 'general-ledger', 'transaction-list' => 'transactions', 'invoice-list' => 'invoices',
+        'open-invoices' => 'open_invoices', 'bill-list' => 'bills', 'unpaid-bills' => 'unpaid_bills',
+        'payments-received' => 'payments_received', 'payments-made' => 'payments_made',
+        // Step 12: every other report that can be saved keeps its Filter too.
+        'trial-balance' => 'trial-balance', 'balance-sheet' => 'balance-sheet', 'profit-and-loss' => 'profit-and-loss', 'cash-flow' => 'cash-flow',
+        'changes-in-equity' => 'changes-in-equity', 'ar-ageing' => 'ar-ageing', 'ap-ageing' => 'ap-ageing', 'sales' => 'sales', 'purchases' => 'purchases',
+        'stock-movement' => 'stock-movement', 'stock-ageing' => 'stock-ageing', 'inventory-valuation' => 'inventory-valuation',
+        'profit-by-dimension' => 'profit-by-dimension', 'custom' => 'custom'];
 
     private const RANGE_KINDS = ['none', 'previous_period', 'previous_year', 'two_years_ago', 'custom', ...ReportPeriods::PRESETS];
 

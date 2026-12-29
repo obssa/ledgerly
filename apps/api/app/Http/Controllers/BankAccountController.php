@@ -326,7 +326,7 @@ final class BankAccountController extends Controller
             // that come to nothing on one date, so the running balance is the same.
             ->where('e.status', '<>', Standing::REPLACED)
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')
-            ->select(['l.entry_date as date', 'e.id as entry_id', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
+            ->select(['l.id as line_id', 'l.entry_date as date', 'e.id as entry_id', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
                 'l.debit', 'l.credit', 'l.amount_txn']))->get();
         // What each line opens (`source`): the record that made its entry, looked up once for the page, within the company.
         $numbers = EntryNumbers::for($company->getKey(), $rows->pluck('entry_id'));
@@ -343,16 +343,26 @@ final class BankAccountController extends Controller
             $balanceBase = $balanceBase->plus($inBase);
             $rate = $foreign && ! $move->isZero() ? $inBase->amount->dividedBy($move->amount->abs(), 6, \App\Domain\Ledger\Rounding::halfUp())->abs() : null;
 
-            return ['date' => $r->date, 'entry_id' => $r->entry_id, 'entry' => $r->entry, 'source' => EntryNumbers::sourceOf($numbers, (string) $r->entry_id),
+            return ['line_id' => (string) $r->line_id, 'date' => $r->date, 'entry_id' => $r->entry_id, 'entry' => $r->entry, 'source' => EntryNumbers::sourceOf($numbers, (string) $r->entry_id),
                 'source_type' => $r->source_type, 'type' => $r->ref_type, 'number' => $r->ref_number,
                 'memo' => $r->memo, 'description' => $r->description,
                 'contact' => $r->contact, 'in' => $move->isNegative() ? '0.00' : $move->toDecimalString(),
                 'out' => $move->isNegative() ? $move->negated()->toDecimalString() : '0.00', 'balance' => $balance->toDecimalString(),
                 ...($foreign ? ['amount_base' => $inBase->toDecimalString(), 'rate' => $rate === null ? null : (string) $rate] : [])];
         });
+        // Step 12, the Filter: the lines of a number, a type, words, or an amount in or out as shown. Each keeps its running
+        // balance among all the lines; the balances at the start and the end are the account's own.
+        $filter = \App\Domain\Reports\ReportFilter::of($request, 'bank-register', (string) $company->getKey());
+        if ($filter->any()) {
+            $ids = $filter->lineIds(DB::table('journal_lines as l')->where(['l.company_id' => $company->getKey(), 'l.account_id' => $bankAccount->getKey()])
+                ->whereBetween('l.entry_date', [$from, $to]), (string) $company->getKey());
+            $keep = $ids === null ? null : array_flip(array_map('strval', $ids->pluck('id')->all()));
+            $lines = $lines->filter(fn (array $l) => ($keep === null || isset($keep[$l['line_id']]))
+                && (! $filter->narrowsAmount() || $filter->amountMatches($l['in'] !== '0.00' ? $l['in'] : $l['out'])))->values();
+        }
 
         return response()->json(['account' => $this->present($bankAccount, $this->balances([$bankAccount->getKey()])[$bankAccount->getKey()] ?? null), 'currency' => $foreign ? $bankAccount->currency : $base, 'from' => $from, 'to' => $to,
-            'opening' => $foreign ? (string) $opening->txn : (string) $opening->base, 'lines' => $lines, 'closing' => $balance->toDecimalString(),
+            'opening' => $foreign ? (string) $opening->txn : (string) $opening->base, 'lines' => $lines, 'closing' => $balance->toDecimalString(), 'filtered' => $filter->any(),
             // Both figures at the period's end (137): the foreign balance and its value in the company's currency.
             ...($foreign ? ['base_currency' => $base, 'opening_base' => (string) $opening->base, 'closing_base' => $balanceBase->toDecimalString()] : []),
             'can' => $this->can()]);

@@ -1056,7 +1056,10 @@
       "add columns to a customer's statement",
       "customer ledger with running balance",
       "customer account history for the last 90 days",
-      "where is the statement button for a customer"
+      "where is the statement button for a customer",
+      "filter a customer statement",
+      "statement showing payments only",
+      "statement lines over an amount"
     ],
     "statements-for-many-customers": [
       "email statements to all customers with a balance",

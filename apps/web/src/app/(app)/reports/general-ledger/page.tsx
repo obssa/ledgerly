@@ -1,16 +1,17 @@
 import { isDateKey, isMomentKey } from "@/lib/columns";
-import { ledgerChips, ledgerFilters, safeBack, withoutChip, NONE, type LedgerFilters } from "@/lib/drill";
+import { safeBack } from "@/lib/drill";
+import { ALL_FILTER_FIELDS, apiQuery, customizeKeep, filterChips, filterQuery, pickFilters, withFilters, type Filters } from "@/lib/reportFilters";
+import { FilterChips, FilterFields, filterNames } from "@/components/ReportFilters";
 import { BackToReport, DrillAmount } from "@/components/DrillAmount";
 import { Dt } from "@/components/Dt";
 import { rangeLabel } from "@/lib/periods";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
-import { sourceHref, sourceWord } from "@/lib/journal";
-import { SourceSelect } from "@/components/SourceSelect";
+import { sourceHref } from "@/lib/journal";
 import { exportPeriod, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { Card, PageTitle } from "@/components/ui";
-import { getChart, getDimensions, getGeneralLedger, getReportPeriod, getDateFormatter } from "@/lib/data";
+import { getChart, getFilterChoices, getGeneralLedger, getReportPeriod, getDateFormatter } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
 import { ExportLink } from "../ReportsNav";
@@ -20,7 +21,6 @@ import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns
 import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, glRow, type GlColumn, type GlRow } from "@/lib/ledgerColumns";
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
-import { AccountOptions } from "@/components/AccountOptions";
 import { MoneyPair } from "@/components/MoneyPair";
 
 export const metadata = { title: "General ledger" };
@@ -63,37 +63,39 @@ function cell(c: GlColumn, r: GlRow, base: string) {
  * Module 6: every posted line of a period, account by account, with the balance carried forward and a running balance,
  * in the columns (Date, Transaction type, No., Name, Memo, Split, Debit, Credit, Balance) or the ones the
  * reader picks under Customize: due date, journal number, foreign amount, currency and rate, location, class, project,
- * created and posted by.
+ * created and posted by. Narrowed by the Filter bar (lib/reportFilters.ts): number, their reference, accounts, names, types,
+ * words, amount, currency, method, location, class, project, tag and who entered it; and by what an amount's drill-down set.
  */
 export default async function GeneralLedgerPage({ searchParams }: PageProps<"/reports/general-ledger">) {
   const { date: fmtDate } = await getDateFormatter();
   const q = await searchParams;
   const period = await getReportPeriod(q);
-  // A report's amount opens its account by code (drill-down), with the report to come back to.
-  const chart = await getChart(true);
-  // A report's amount opens its lines: the account by its code, and whatever else the report was showing (lib/drill).
-  const asked = ledgerFilters(q);
-  const byCode = asked.account_code ? chart.data.find((a) => a.code === asked.account_code)?.id : undefined;
+  const [chart, choices] = await Promise.all([getChart(true), getFilterChoices()]);
+  // The Filter bar and what a report's amount narrowed the list by (lib/reportFilters.ts): an account named by its code
+  // (a report's amount, a line of the cash flow) is the Filter's Account, by its id.
+  const asked = pickFilters("general-ledger", q);
+  const idOf = (code: string) => chart.data.find((a) => a.code === code)?.id;
+  const codes = asked.account_code ? [asked.account_code] : (asked.account_codes ?? "").split(",").filter(Boolean);
+  const byCode = codes.map(idOf);
+  const filters: Filters = codes.length && byCode.every(Boolean)
+    ? Object.fromEntries(Object.entries({ ...asked, account_code: undefined, account_codes: undefined,
+      ...(byCode.length === 1 ? { account_id: byCode[0] } : { account_ids: byCode.join(",") }) }).filter(([, v]) => v)) as Filters
+    : asked;
   const back = safeBack(q.back);
-  const filters: LedgerFilters & { from: string; to: string } = {
-    from: period.from, to: period.to, ...asked, ...(byCode ? { account_id: byCode, account_code: undefined } : {}),
-  };
-  // One account with its sub-accounts (a parent's total on the trial balance opens this way).
-  const subs = filters.subs;
-  const send = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined)) as Record<string, string>;
-  const [gl, dimensions] = await Promise.all([getGeneralLedger(send), getDimensions()]);
-  const kinds = [["location", "location_id", "Location"], ["class", "class_id", "Class"], ["project", "project_id", "Project"]] as const;
+  const gl = await getGeneralLedger({ from: period.from, to: period.to, ...apiQuery("general-ledger", filters) });
   const lines = gl?.accounts.flatMap((a) => a.lines) ?? [];
   const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_SCREEN_DEFAULTS), lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
   const custom = Boolean(q.cols) || q.customize === "1";
-  const { from: _from, to: _to, ...own } = send;
-  void _from; void _to;
-  const keep: Record<string, string | undefined> = { ...periodQuery(period.picked), ...own, back: back ?? undefined };
-  // What a drill-down narrowed the list by, each one a link that takes it away.
-  const chips = ledgerChips(filters, { contact: gl?.filters?.contact?.name, tag: gl?.filters?.tag?.name, source: (t) => sourceWord({ source_type: t }) });
+  const own = filterQuery(filters);
+  const base: Record<string, string | undefined> = { ...periodQuery(period.picked), back: back ?? undefined };
+  const keep: Record<string, string | undefined> = { ...base, ...customizeKeep("general-ledger", filters) };
+  // Each filter in use, a link that takes it away; and Clear all.
+  const chips = filterChips(filters, filterNames(choices, { contact: gl?.filters?.contact?.name, tag: gl?.filters?.tag ?? null }));
+  const here = { ...base, cols: custom ? cols.join(",") : undefined };
   const many = (gl?.accounts.length ?? 0) > 1;
   const href = (extra: Record<string, string | undefined>) =>
     `/reports/general-ledger?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
+  const accountChosen = Boolean(filters.account_id || filters.account_ids || filters.account_codes || filters.account_type);
   const align = (c: GlColumn) => (rightAligned(def(c).kind) || c === "balance" ? "num text-right" : c === "date" || c === "due_date" || c === "number" ? "num" : "");
 
   return (
@@ -102,45 +104,16 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
         actions={<ExportLink report="general-ledger" params={{ ...exportPeriod(period.picked), ...own,
           cols: custom ? cols.join(",") : undefined }} />} />
       <BackToReport back={back} />
-      <DateRangeFilter picked={period.picked} keep={{ ...q, account_code: undefined, account_id: filters.account_id, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "subs", "location_id", "class_id", "project_id", "source"]}>
-        <div className="min-w-[220px]">
-          <label className="field-label" htmlFor="account_id">Account</label>
-          <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
-            <option value="">Every account</option>
-            <AccountOptions accounts={chart.data} />
-          </select>
-        </div>
-        <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="subs" value="1" defaultChecked={Boolean(subs)} className="size-4" /> With its sub-accounts</label>
-        {kinds.filter(([kind]) => dimensions.some((d) => d.kind === kind)).map(([kind, column, label]) => (
-          <div key={kind}>
-            <label className="field-label" htmlFor={column}>{label}</label>
-            <select className="field" id={column} name={column} defaultValue={filters[column] ?? ""}>
-              <option value="">All</option>
-              <option value={NONE}>With no {label.toLowerCase()}</option>
-              {dimensions.filter((d) => d.kind === kind).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-          </div>
-        ))}
-        <SourceSelect value={filters.source} />
+      <DateRangeFilter picked={period.picked} keep={{ ...q, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={[...ALL_FILTER_FIELDS]}>
+        <FilterFields report="general-ledger" filters={filters} choices={choices} accounts={chart.data.map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null }))} />
       </DateRangeFilter>
-      {chips.length > 0 && (
-        <ul className="mb-3 flex flex-wrap items-center gap-2 print:hidden" aria-label="Filters on this list">
-          {chips.map((chip) => (
-            <li key={chip.key} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13px]">
-              <span>{chip.label}</span>
-              <Link href={href({ ...Object.fromEntries(Object.keys(own).map((k) => [k, undefined])), ...withoutChip(own as LedgerFilters, chip) })}
-                className="font-bold text-muted hover:text-ink" aria-label={`Remove the filter: ${chip.label}`} title="Remove this filter">×</Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <FilterChips chips={chips} href={(f) => withFilters("/reports/general-ledger", here, f)} clear={withFilters("/reports/general-ledger", here, {})} />
       <ColumnCustomizer defs={GL_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
-      {!gl && <p className="text-[14px] text-muted">{chart.demo ? "Not available in the demo." : "Check the dates: the period ends on or after it starts."}</p>}
+      {!gl && <p className="text-[14px] text-muted">{chart.demo ? "Not available in the demo." : "Check the dates and the filter: the period ends on or after it starts, and the filter's choices are this company's."}</p>}
       {gl?.truncated && <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Only the first lines of a long period are shown: choose a shorter period or one account.</p>}
-      {gl && gl.accounts.length === 0 && <p className="text-[14px] text-muted">Nothing posted in this period.</p>}
+      {gl && gl.accounts.length === 0 && <p className="text-[14px] text-muted">{chips.length ? "Nothing in this period matches the filter." : "Nothing posted in this period."}</p>}
       {gl && gl.accounts.length > 0 && <ReportHeader title="General ledger" period={rangeLabel(period.picked, period.ctx)}
-        filters={[filters.account_id ? `${chart.data.find((c) => c.id === filters.account_id)?.name ?? ""}${subs ? " and its sub-accounts" : ""}` : filters.account_codes || filters.account_type ? null : "Every account",
-          ...chips.map((c) => c.label)]} />}
+        filters={[accountChosen ? null : "Every account", ...chips.map((c) => c.label)]} />}
       {gl?.accounts.map((a) => { const acols = a.currency ? cols : withoutUnusedForeign(cols, a.lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN); return (
         <Card key={a.account_id} className="mb-4 !p-2" label={`${a.code} ${a.name}`}>
           <div data-assist="ledger-account" className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">
