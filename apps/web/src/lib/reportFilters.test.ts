@@ -96,6 +96,7 @@ const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const SAMPLE: Record<Key, string> = {
   number: "INV-0012", ref: "R-100", account_ids: `${ID(1)},${ID(2)}`, subs: "1", account_type: "expense", names: `${ID(3)},none`, source: "invoice,bill",
   words: "50% rent", amount_min: "10000.00", amount_max: "20000.00", currency: "USD", payment_method: "bank_transfer",
+  payment_method_id: "a1b2c3d4-0000-4000-8000-00000000abcd",
   location_id: "none", class_id: ID(4), project_id: ID(5), tag_id: ID(6), created_by: ID(7),
   account_from: "6000", account_to: "6999", item_id: ID(10), warehouse_id: ID(11), salesperson_id: ID(12), side: "sales", rate: "VAT15", party: "Abebe",
   account_id: ID(8), account_code: "6100", account_codes: "6100,6110", contact_id: "none", leave_out: "closing,opening", moved_cash: "1",
@@ -294,6 +295,15 @@ describe("pickFilters", () => {
     expect(pickFilters("invoice-list", { payment_method: "cash", leave_out: "closing" })).toEqual({});
     expect(pickFilters("general-ledger", { account_ids: "not-an-id", names: `${ID(1)},anyone`, source: "invoice,nothing", tag_id: "x", currency: "usd",
       payment_method: "barter", amount_min: "1e3", amount_max: "-5", location_id: "' OR 1=1" })).toEqual({ names: ID(1), source: "invoice", currency: "USD" });
+  });
+
+  it("takes one of the company's payment methods by its id, and names it on its chip (173)", () => {
+    const telebirr = "a1b2c3d4-0000-4000-8000-00000000abcd";
+    expect(pickFilters("payments-made", { payment_method_id: telebirr.toUpperCase() })).toEqual({ payment_method_id: telebirr });
+    expect(pickFilters("general-ledger", { payment_method_id: "cash" })).toEqual({});
+    expect(pickFilters("invoice-list", { payment_method_id: telebirr })).toEqual({});
+    expect(filterChips({ payment_method_id: telebirr }, { methods: new Map([[telebirr, "Telebirr business"]]) }).map((c) => c.label)).toEqual(["Method: Telebirr business"]);
+    expect(filterChips({ payment_method_id: telebirr }).map((c) => c.label)).toEqual(["Method: one method"]);
   });
 
   it("reads an amount as typed, and a range typed the wrong way round", () => {

@@ -16,7 +16,7 @@ type Query = Record<string, string | string[] | undefined | null>;
 
 /** The Filter bar's fields, in the order the page shows them and an address lists them. */
 export const FILTER_KEYS = ["number", "ref", "account_ids", "subs", "account_type", "names", "source", "words", "amount_min", "amount_max",
-  "currency", "payment_method", "location_id", "class_id", "project_id", "tag_id", "created_by",
+  "currency", "payment_method", "payment_method_id", "location_id", "class_id", "project_id", "tag_id", "created_by",
   // Step 12: a range of account codes; one item, warehouse or salesperson; a tax worksheet's side, rate and name.
   "account_from", "account_to", "item_id", "warehouse_id", "salesperson_id", "side", "rate", "party"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
@@ -30,11 +30,12 @@ export type AnyFilterKey = FilterKey | DrillKey;
 export type Filters = Partial<Record<AnyFilterKey, string>>;
 
 const LEDGER: readonly FilterKey[] = ["number", "ref", "account_ids", "subs", "account_type", "names", "source", "words", "amount_min", "amount_max",
-  "currency", "payment_method", "location_id", "class_id", "project_id", "tag_id", "created_by"];
+  "currency", "payment_method", "payment_method_id", "location_id", "class_id", "project_id", "tag_id", "created_by"];
 const DOCUMENTS: readonly FilterKey[] = ["number", "ref", "account_ids", "subs", "names", "words", "amount_min", "amount_max", "currency",
   "location_id", "class_id", "project_id", "tag_id", "created_by"];
 /** A payment carries no memo, location, class, project or tag. */
-const PAYMENTS: readonly FilterKey[] = ["number", "ref", "account_ids", "subs", "names", "amount_min", "amount_max", "currency", "payment_method", "created_by"];
+const PAYMENTS: readonly FilterKey[] = ["number", "ref", "account_ids", "subs", "names", "amount_min", "amount_max", "currency", "payment_method",
+  "payment_method_id", "created_by"];
 
 // Step 12: the rest of the reports.
 /** The financial statements: which accounts are shown, which lines are counted. Never one document: Find a number. */
@@ -116,7 +117,7 @@ export const filterReport = (report: FilterReport): Required<FilterReportEntry> 
 export const fieldsOf = (report: FilterReport): AnyFilterKey[] => [...FILTER_REPORTS[report].takes, ...FILTER_REPORTS[report].drill];
 export const takes = (report: FilterReport, key: AnyFilterKey): boolean => fieldsOf(report).includes(key);
 
-/** The six built-in payment methods (step 10 adds a company's own). */
+/** The six kinds, as an older link names a method. The Filter names one of the company's methods, payment_method_id (173). */
 export const PAYMENT_METHODS = ["cash", "bank_transfer", "cheque", "card", "mobile_money", "other"] as const;
 
 export const MAX_IDS = 200;
@@ -178,6 +179,7 @@ export function pickFilters(report: FilterReport, q: Query): Filters {
     amount_max: () => amountOf(first(q, "amount_max")),
     currency: () => one("currency", (v) => /^[A-Za-z]{3}$/.test(v))?.toUpperCase(),
     payment_method: () => one("payment_method", (v) => (PAYMENT_METHODS as readonly string[]).includes(v)),
+    payment_method_id: () => one("payment_method_id", (v) => UUID.test(v))?.toLowerCase(),
     location_id: () => one("location_id", dim),
     class_id: () => one("class_id", dim),
     project_id: () => one("project_id", dim),
@@ -267,6 +269,8 @@ export interface FilterNames {
   dimensions?: ReadonlyMap<string, string>;
   items?: ReadonlyMap<string, string>;
   warehouses?: ReadonlyMap<string, string>;
+  /** 173: the company's payment methods. */
+  methods?: ReadonlyMap<string, string>;
   /** A tax worksheet's rates by their code. */
   rates?: ReadonlyMap<string, string>;
   /** The general ledger's own answer: the line's name a drill-down named, the tag. */
@@ -284,6 +288,7 @@ export function filterNames(choices: ReportFilterChoices, more: Pick<FilterNames
     dimensions: new Map(choices.dimensions.map((d) => [d.id, d.name])),
     items: new Map(choices.items.map((i) => [i.id, i.sku ? `${i.name} (${i.sku})` : i.name])),
     warehouses: new Map(choices.warehouses.map((w) => [w.id, w.name])),
+    methods: new Map(choices.paymentMethods.map((m) => [m.id, m.name])),
     contact: more.contact,
   };
 }
@@ -334,6 +339,7 @@ export function filterChips(f: Filters, n: FilterNames = {}): FilterChip[] {
   }
   if (f.currency) chips.push({ key: "currency", label: `Currency: ${f.currency}`, without: drop("currency") });
   if (f.payment_method) chips.push({ key: "payment_method", label: `Method: ${methodLabel(f.payment_method)}`, without: drop("payment_method") });
+  if (f.payment_method_id) chips.push({ key: "payment_method_id", label: `Method: ${n.methods?.get(f.payment_method_id) ?? "one method"}`, without: drop("payment_method_id") });
   for (const k of ["location_id", "class_id", "project_id"] as const) {
     const v = f[k];
     if (v) chips.push({ key: k, label: v === NONE ? `No ${LABEL[k]!.toLowerCase()}` : `${LABEL[k]}: ${n.dimensions?.get(v) ?? `one ${LABEL[k]!.toLowerCase()}`}`, without: drop(k) });

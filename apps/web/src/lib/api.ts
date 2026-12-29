@@ -2116,7 +2116,10 @@ export interface FilterChoices {
   tags: { id: string; name: string; active: boolean }[];
   people: { id: string; name: string }[];
   currencies: string[];
+  /** The six kinds, as older screens read them. */
   methods: string[];
+  /** 173: the company's payment methods, built-in first, switched off too (older answers have none). */
+  payment_methods?: { id: string; name: string; works_like: string; active: boolean }[];
   /** Step 12: the Item and Warehouse of the stock reports and the sales and purchases (older answers have none). */
   items?: { id: string; name: string; sku: string | null; active: boolean }[];
   warehouses?: { id: string; name: string; active: boolean }[];
