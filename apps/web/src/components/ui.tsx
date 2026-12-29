@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "@/components/Link";
 import { PageCrumbs } from "@/components/app-shell/PageCrumbs";
+import { EntryClose } from "@/components/entry/EntryShell";
 import { tabHref, type PageTab } from "@/lib/tabs";
 
 export function Card({ children, className = "", label, id }: { children: ReactNode; className?: string; label?: string; id?: string }) {
@@ -71,7 +72,8 @@ export function PageTabs({ label, path, query, tabs, open }: {
  *
  * On an entry page (a new or changed record, components/entry) the title is the form's title bar: it stays at the top
  * of the window under the header bar while the form scrolls, so the document and its number are always in sight
- * (data-page-title, app/globals.css). A new document's number goes in the title as it is typed (FormValue).
+ * (data-page-title, app/globals.css). A new document's number goes in the title as it is typed (FormValue). From a
+ * tablet up the form's Close is the last of its buttons (EntryClose; on a phone it is in the save bar).
  */
 export function PageTitle({ crumbs, kicker, title, actions, description }: {
   crumbs?: ReactNode | ReactNode[]; kicker?: ReactNode; title: ReactNode; actions?: ReactNode; description?: ReactNode;
@@ -83,7 +85,14 @@ export function PageTitle({ crumbs, kicker, title, actions, description }: {
         <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.02em]">{title}</h1>
         {description && <p className="mt-1.5 max-w-[68ch] text-sm text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {/* data-page-actions: hidden while it holds nothing to show (app/globals.css), so it adds no row under the title. */}
+      <div data-page-actions="" className="flex flex-wrap gap-2">
+        {actions}
+        {/* Close reads the address, so it comes after the page is drawn; it shows on an entry page only. */}
+        <Suspense fallback={null}>
+          <EntryClose />
+        </Suspense>
+      </div>
     </div>
   );
 }

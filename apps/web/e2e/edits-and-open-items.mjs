@@ -1071,8 +1071,9 @@ try {
 
   // ----- F. Closing a form -----
 
-  await step("F1", "a form closed from the top right goes back to where it was opened from, with the side menu at once", async () => {
+  await step("F1", "a form closed with its one Close goes back to where it was opened from, with the side menu at once", async () => {
     const rail = page.locator("[data-rail]").first();
+    // One Close a form (29 Dec 2026): at the right of its title bar from a tablet up, in the save bar on a phone.
     const close = $("[data-entry-close]");
     /** Opens the form from the link on this page, sees it fill the window, and leaves it by `leave`, back to `back`. */
     const roundTrip = async (link, form, leave, back, label, n = 0) => {
@@ -1080,15 +1081,28 @@ try {
       await page.waitForURL(at(form), { timeout: WAIT });
       await landed();
       check(!(await rail.isVisible()), `${label}: the side menu still shows on the form`);
-      check(await close.count() === 1 && /Close/.test(await textOf(close.first())), `${label}: no Close at the top right of the form`);
+      check(await close.count() === 1 && /Close/.test(await textOf(close.first())), `${label}: ${await close.count()} Close buttons show on the form, not one`);
+      check(await $("[data-page-title] [data-entry-close]").count() === 1, `${label}: Close is not in the form's title bar`);
+      check(!(await $("[data-entry-bar] [data-entry-close]").count()), `${label}: the save bar shows a Close as well as the title bar`);
+      check(!(await $("[data-entry-bar]").getByRole("link", { name: "Cancel", exact: true }).count()), `${label}: the save bar still has Cancel beside Close`);
       const box = await close.first().boundingBox();
-      check(box && box.y < 120 && box.x + box.width > 1366 - 200, `${label}: Close is not at the top right (${JSON.stringify(box)})`);
+      const bar = await $("[data-page-title]").first().boundingBox();
+      check(box && bar && box.y >= bar.y && box.y + box.height <= bar.y + bar.height + 1 && box.x + box.width > 1366 - 120,
+        `${label}: Close is not at the right of the title bar (${JSON.stringify(box)} in ${JSON.stringify(bar)})`);
+      // Red, to be found at a glance (--color-bad), and clear of Customize this form where the form has it.
+      const ink = await close.first().evaluate((el) => getComputedStyle(el).color);
+      check(ink === "rgb(180, 35, 24)", `${label}: Close is not red (${ink})`);
+      const customize = $('[data-page-title] a[href^="/settings/forms"]');
+      if (await customize.count()) {
+        const c = await customize.first().boundingBox();
+        check(c && box.x - (c.x + c.width) >= 16, `${label}: Close is not clear of Customize this form (${JSON.stringify(c)}, ${JSON.stringify(box)})`);
+      }
       await leave();
       await page.waitForURL(back, { timeout: WAIT });
       await rail.waitFor({ state: "visible", timeout: 3_000 }).catch(() => {});
       check(await rail.isVisible(), `${label}: back on ${pathOf()}, the side menu is not there`);
       check(!(await close.count()), `${label}: Close still shows on ${pathOf()}`);
-      // The menu comes back under a pointer that has not moved (Cancel is at the foot on the left): it opens no card by itself.
+      // The menu comes back under a pointer that has not moved: it opens no card by itself.
       await page.waitForTimeout(500);
       check(!(await page.locator("#rail-pages").isVisible()), `${label}: a card of the side menu opened by itself under the pointer on ${pathOf()}`);
       // The form just left is still in the document, hidden by the router (the cause of the bug): noted, not checked.
@@ -1103,8 +1117,26 @@ try {
     for (const n of [1, 2, 3]) {
       await roundTrip($('main a[href="/bills/new"]').first(), "/bills/new", () => close.first().click(), fromList, `from the list, round ${n}`, n);
     }
-    await roundTrip($('main a[href="/bills/new"]').first(), "/bills/new",
-      () => $("[data-entry-bar]").getByRole("link", { name: "Cancel", exact: true }).click(), fromList, "Cancel at the foot");
+
+    // On a phone the title scrolls away with the form, so Close is at the left of the save bar, always in view.
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await open("/bills?status=open");
+      await $('main a[href="/bills/new"]').first().click();
+      await page.waitForURL(at("/bills/new"), { timeout: WAIT });
+      await landed();
+      check(await close.count() === 1, `on a phone, ${await close.count()} Close buttons show on the form, not one`);
+      check(await $("[data-entry-bar] [data-entry-close]").count() === 1, "on a phone, Close is not in the save bar");
+      const box = await close.first().boundingBox();
+      check(box && box.y + box.height > 844 - 160 && box.x < 100, `on a phone, Close is not at the foot on the left (${JSON.stringify(box)})`);
+      await close.first().click();
+      await page.waitForURL(fromList, { timeout: WAIT });
+      await landed();
+      check(!(await close.count()), `on a phone, Close still shows on ${pathOf()}`);
+    } finally {
+      await page.setViewportSize(wide);
+    }
 
     await open("/customers");
     await page.getByRole("link", { name: CUSTOMER }).first().click();
@@ -1113,7 +1145,7 @@ try {
     const customer = pathOf();
     await roundTrip($('main a[href^="/invoices/new?customer="]').first(), "/invoices/new", () => close.first().click(),
       (u) => u.pathname === customer, "from a customer");
-    return `a bill from the list four times, an invoice from ${customer}`;
+    return `a bill from the list three times and once on a phone, an invoice from ${customer}`;
   });
 
   // ----- G. A phone nobody typed -----

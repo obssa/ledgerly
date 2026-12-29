@@ -101,6 +101,11 @@ fieldset {
   .btn-primary {
     @apply border-brand bg-brand text-white shadow-[0_1px_2px_rgba(15,118,110,0.25),inset_0_1px_0_rgba(255,255,255,0.12)] hover:border-brand-dark hover:bg-brand-dark;
   }
+  /* A form's Close (components/entry/EntryBar, CloseLink): red, to be found at a glance (29 Dec 2026), as an outline on
+     pale red. The solid red stays for a step that cannot be undone (Delete, Void); closing a form loses nothing. */
+  .btn-close {
+    @apply border-[#f3b5ae] bg-bad-tint/50 text-bad hover:border-bad hover:bg-bad-tint;
+  }
   .field-label {
     @apply mb-1.5 block text-[13px] font-semibold text-[#33433d];
   }
@@ -260,6 +265,20 @@ fieldset {
 }
 html[data-entry-bar] {
   scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+/* A form's one Close (components/entry: 29 Dec 2026, the owner's choice). From a tablet up it is the last button of the
+   form's title bar, after Customize this form, where it stays in view with the title, and the save bar has none. On a
+   phone the title scrolls away with the form, so Close is at the left of the save bar, which is always in view. A form
+   with no title keeps it in the save bar. data-title-close is set by a title's Close on the page on the screen; before
+   the app runs (the first paint of a page loaded directly), a title on the page decides. */
+@media (min-width: 768px) {
+  :is(html[data-title-close], html:not([data-marks-ready]):has([data-page-title])) [data-entry-close="foot"] { display: none; }
+}
+/* A title's buttons take no room while they have nothing to show: none at all, or only the Close kept for a tablet
+   and up, on a phone. Otherwise the empty box could wrap to a row of its own under the title. */
+[data-page-actions]:empty { display: none; }
+@media (max-width: 767.98px) {
+  [data-page-actions]:not(:has(> :not([data-entry-close]))) { display: none; }
 }
 @media print {
   :is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) [data-page-title] { position: static; margin: 0 0 1rem; padding: 0; border: 0; }

@@ -103,7 +103,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             />
           </div>
         </div>
-        {/* This tab's last page that is not a form, for an entry page's Close and Cancel to go back to. */}
+        {/* This tab's last page that is not a form, for an entry page's Close to go back to. */}
         <Suspense fallback={null}>
           <PageMemory />
         </Suspense>
