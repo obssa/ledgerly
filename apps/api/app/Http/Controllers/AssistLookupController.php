@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Assist\AssistantSetting;
 use App\Domain\Sales\Models\Document;
+use App\Domain\Search\FindByNumber;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,20 +16,16 @@ use Illuminate\Validation\Rule;
  * What the assistant looks up for a person. One route: the documents that carry a number ("open invoice INV-0012",
  * "bill 45"), so the assistant can offer the document's own page. It reads and writes nothing else, keeps nothing of
  * what was asked, and shows no more than the lists of those documents already show: only the kinds the person's role
- * may open, and only this company's (the model's company scope, and row-level security behind it).
+ * may open, and only this company's (the model's company scope, and row-level security behind it). The matching is
+ * FindByNumber's, the same as Ctrl+K's (SearchController), which does not need the assistant.
  */
 final class AssistLookupController extends Controller
 {
-    /** The most documents one answer names. A number is unique within its kind, so more than a few is rare. */
-    public const LIMIT = 10;
+    /** The most documents one answer names (as many as Ctrl+K names). */
+    public const LIMIT = FindByNumber::LIMIT;
 
     /** Every kind of document that has a page of its own, and the permission that page asks for. */
-    private const KINDS = [
-        'invoice' => 'invoices.view', 'credit_note' => 'invoices.view', 'quote' => 'invoices.view',
-        'sales_order' => 'invoices.view', 'sales_receipt' => 'invoices.view',
-        'bill' => 'bills.view', 'vendor_credit' => 'bills.view', 'purchase_order' => 'bills.view',
-        'expense' => 'expenses.view',
-    ];
+    private const KINDS = FindByNumber::DOCUMENTS;
 
     public function __construct(private readonly CurrentCompany $current)
     {
@@ -42,7 +39,7 @@ final class AssistLookupController extends Controller
         }
         $data = $request->validate([
             // A document number as the app writes them (INV-2026-0012) or as people say them (12): no spaces, no wildcards.
-            'number' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9][A-Za-z0-9\/_.-]*$/'],
+            'number' => FindByNumber::RULE,
             'type' => ['nullable', 'string', Rule::in(array_keys(self::KINDS))],
         ]);
 
@@ -52,35 +49,14 @@ final class AssistLookupController extends Controller
         if ($named !== null) {
             $this->authorizeCompany(self::KINDS[$named]);
         }
-        $membership = $this->current->membership();
-        $kinds = array_keys(array_filter(self::KINDS, static fn (string $permission): bool => $membership->can($permission)));
+        $kinds = FindByNumber::kindsFor($this->current->membership(), self::KINDS);
         $kinds = $named !== null ? array_values(array_intersect($kinds, [$named])) : $kinds;
         if ($kinds === []) {
             return response()->json(['data' => [], 'more' => false]);
         }
 
-        $typed = (string) $data['number'];
-        $same = addcslashes($typed, '%_\\');   // the whole number, capitals or not: nothing in it is a wildcard
-        // Only a figure was typed ("12", "0045"): also the numbers whose last run of digits is that figure, so 12 is
-        // INV-2026-0012 and not INV-2026-0112. The pattern is made of the typed digits alone and is a bound value.
-        $figure = ctype_digit($typed) ? '(^|[^0-9])0*' . (ltrim($typed, '0') === '' ? '0' : ltrim($typed, '0')) . '$' : null;
-
-        $found = Document::query()
-            ->whereIn('type', $kinds)
-            ->where(function ($w) use ($same, $figure, $kinds): void {
-                $w->where('number', 'ilike', $same);
-                if ($figure !== null) {
-                    $w->orWhere('number', '~', $figure);
-                }
-                if (in_array('bill', $kinds, true)) {
-                    // A bill is also known by the supplier's own invoice number, as on the list of bills.
-                    $w->orWhere(fn ($b) => $b->where('type', 'bill')->where('reference', 'ilike', $same));
-                }
-            })
-            ->with('contact:id,name')
-            ->orderByDesc('issue_date')->orderBy('id')
-            ->limit(self::LIMIT + 1)
-            ->get(['id', 'type', 'number', 'reference', 'issue_date', 'status', 'contact_id']);
+        // The whole number, capitals or not, or only its figure; a bill also by the supplier's own number (FindByNumber).
+        $found = FindByNumber::documents($kinds, (string) $data['number'], self::LIMIT + 1);
 
         return response()->json([
             'data' => $found->take(self::LIMIT)->map(static fn (Document $d): array => [

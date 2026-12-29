@@ -2069,9 +2069,11 @@ export async function getQuote(kind: QuoteKind, id: string): Promise<QuoteDetail
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
 export async function getInvoices(q: ListQuery = {}): Promise<Paged<Invoice>> {
   await connection();
-  // The demo narrows its own rows as the API would (one customer's, in one currency, open only).
+  // The demo narrows its own rows as the API would (one customer's, in one currency, open only, by number or name).
+  const found = (q.search ?? "").toLowerCase();
   const demo = () => demoInvoices.filter((i) => (!q.contact_id || i.contact.id === q.contact_id) && (!q.currency || i.currency === q.currency)
-    && (!q.open || i.status === "posted" || i.status === "part_paid"));
+    && (!q.open || i.status === "posted" || i.status === "part_paid")
+    && (!found || [i.number, i.contact.name].some((v) => typeof v === "string" && v.toLowerCase().includes(found))));
   return paged(isDemoMode() ? { data: demo() } : await withApi((ctx) => ledgerly.invoices(ctx, q)));
 }
 

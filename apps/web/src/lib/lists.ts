@@ -19,10 +19,18 @@ export const emptyPage = <T>(rows: T[] = []): Paged<T> => Object.assign([...rows
 
 type Query = Record<string, string | string[] | undefined>;
 
-/** The API query for a list: the period's ends (none for an open end) and the page's cursor when it is one. */
+/**
+ * What a list's search box asks for (?search=, step 13): the text typed, trimmed, at most 60 characters (the API's
+ * limit); "" when nothing is. It is only text: the API escapes it, so % and _ find themselves.
+ */
+export function listSearch(q: Query): string {
+  return typeof q.search === "string" ? q.search.trim().slice(0, 60).trim() : "";
+}
+
+/** The API query for a list: the period's ends (none for an open end), the page's cursor when it is one, and the search when there is one. */
 export function listQuery(q: Query, picked: PickedRange): ListQuery {
   const cursor = typeof q.cursor === "string" && /^[A-Za-z0-9_=-]{1,1000}$/.test(q.cursor) ? q.cursor : undefined;
-  const search = typeof q.search === "string" ? q.search.trim().slice(0, 60) : "";
+  const search = listSearch(q);
   return { from: picked.from ?? undefined, to: picked.to ?? undefined, ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) };
 }
 

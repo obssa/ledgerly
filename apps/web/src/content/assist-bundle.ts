@@ -347,6 +347,23 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "global search",
    "quick find"
   ],
+  "find-by-number": [
+   "find an invoice by its number",
+   "look up a document by number",
+   "search for an invoice number",
+   "find a bill by the supplier's invoice number",
+   "where is invoice inv-0012",
+   "find a payment by its reference",
+   "search the invoice list",
+   "search box on the bills list",
+   "find a quote or sales order by number",
+   "find deposit dep-3 or transfer trf-2",
+   "type a number in ctrl k",
+   "find a record from a number on a statement",
+   "search payments by transfer reference",
+   "find all invoices of one customer by name",
+   "clear the search on a list"
+  ],
   "create-anything-with-new": [
    "how do i make a new invoice quickly",
    "what is the green new button",

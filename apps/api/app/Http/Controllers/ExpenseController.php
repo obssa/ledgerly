@@ -13,6 +13,7 @@ use App\Domain\Sales\Actions\EditPostedInvoice;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
 use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\Models\Document;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -87,10 +88,13 @@ final class ExpenseController extends Controller
     {
         $this->authorizeCompany('expenses.view');
         $range = $this->dateRange($request);
-        $q = $request->validate(['contact_id' => ['nullable', 'uuid'], 'status' => ['nullable', 'in:draft,posted,paid,void']]);
+        $q = $request->validate(['contact_id' => ['nullable', 'uuid'], 'status' => ['nullable', 'in:draft,posted,paid,void'],
+            'search' => ['nullable', 'string', 'max:60']]);   // the number, the receipt's number, or the supplier's name
+        $search = ListSearch::text($q['search'] ?? null);
 
         return response()->json(Document::query()->where('type', 'expense')
             ->with(['contact:id,name', 'paidFrom:id,code,name'])
+            ->when($search !== '', fn ($b) => ListSearch::apply($b, $search, ['number', 'reference'], ['contact' => ['name']]))
             ->when($q['contact_id'] ?? null, fn ($b, $id) => $b->where('contact_id', $id))
             ->when($q['status'] ?? null, fn ($b, $status) => $b->where('status', $status))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)

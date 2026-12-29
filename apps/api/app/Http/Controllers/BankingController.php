@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Audit\RecordHistory;
 use App\Domain\Banking\Models\Transfer;
 use App\Domain\Banking\Transfers;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,10 +39,10 @@ final class BankingController extends Controller
             'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ]);
         $page = (int) ($q['page'] ?? 1);
-        $search = isset($q['search']) ? mb_strtolower(trim($q['search'])) : '';
-        // "TRF-12" and "12" both find transfer 12; anything else is looked for in the memo.
-        $digits = str_starts_with($search, 'trf-') ? substr($search, 4) : $search;
-        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $search = ListSearch::text($q['search'] ?? null);
+        // "TRF-12" and "12" both find transfer 12 (and a memo that holds it); anything else is looked for in the memo and
+        // the two accounts' names.
+        $number = ListSearch::numbered($search, 'TRF-');
         $rows = DB::table('transfers as t')->where('t.company_id', $this->current->id())
             ->join('accounts as fa', 'fa.id', '=', 't.from_account_id')
             ->join('accounts as ta', 'ta.id', '=', 't.to_account_id')
@@ -50,9 +51,8 @@ final class BankingController extends Controller
             ->when(isset($q['to']), fn ($w) => $w->where('t.transfer_date', '<=', $q['to']))
             ->when(isset($q['account_id']), fn ($w) => $w->where(fn ($s) => $s->where('t.from_account_id', $q['account_id'])->orWhere('t.to_account_id', $q['account_id'])))
             ->when(isset($q['status']), fn ($w) => $w->where('t.status', $q['status']))
-            ->when($search !== '', fn ($w) => $w->where(fn ($s) => $digits !== '' && ctype_digit($digits) && strlen($digits) <= 9
-                ? $s->where('t.number', (int) $digits)->orWhere('t.memo', 'ilike', $like)
-                : $s->where('t.memo', 'ilike', $like)->orWhere('fa.name', 'ilike', $like)->orWhere('ta.name', 'ilike', $like)))
+            ->when($search !== '', fn ($w) => ListSearch::apply($w, $search, $number !== null ? ['t.memo'] : ['t.memo', 'fa.name', 'ta.name'],
+                exact: $number === null ? [] : ['t.number' => $number]))
             ->orderByDesc('t.transfer_date')->orderByDesc('t.number')->offset(($page - 1) * 50)->limit(51)
             ->get(['t.id', 't.number', 't.version', 't.transfer_date', 't.status', 't.memo', 't.amount', 't.currency', 't.amount_received',
                 't.received_currency', 't.fee', 't.from_account_id', 'fa.code as from_code', 'fa.name as from_name',
