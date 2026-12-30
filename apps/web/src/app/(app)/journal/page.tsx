@@ -31,6 +31,8 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
   const top = <>
     <PageTitle title="Journal entries" actions={<>
       {journal.can.create && <Link href="/journal/reclassify" className="btn">Reclassify lines</Link>}
+      {/* Several journals from one file, posted at once (the Import page's Journals); one journal's lines are imported on its form. */}
+      {journal.can.create && <Link href="/import?kind=journals" className="btn">Import journals</Link>}
       {journal.can.create && <Link href="/journal/new" className="btn btn-primary">New journal entry</Link>}
     </>} />
     <PageTabs label="Journal entries" path="/journal" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />

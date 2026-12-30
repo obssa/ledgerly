@@ -157,7 +157,9 @@ monthly depreciation starts from the month after the conversion date, so no mont
 ## Journals
 
 Entries dated after the conversion date that you would rather import than type, for example a month of adjustments
-your accountant prepared.
+your accountant prepared. You can also open this from **Import journals** at the top of **Accounting › Journal
+entries**. To bring one journal's lines into the form and check them before posting, use **Import lines** on the new
+journal instead: see [Import lines from a spreadsheet](guide:accounting/journal-entries#import-lines-from-a-spreadsheet).
 
 | Column | Required | What to enter |
 | --- | --- | --- |

@@ -10,6 +10,10 @@ import { acknowledgeOf } from "@/lib/editWarnings";
 import { draftStep } from "@/lib/draftStep";
 import { savedDraftHref } from "@/lib/transactionDrafts";
 import { preparedWithAssistant } from "@/lib/assist/logged";
+import { JOURNAL_FILE_WORDS } from "@/lib/imports";
+import { parseDelimited } from "@/lib/journalImport";
+import { textFrom } from "@/lib/statements";
+import { readXlsx, XlsxError } from "@/lib/xlsxRead";
 
 /* Server Functions behind manual journals. The API checks who may post (journals.create) and every rule. */
 
@@ -78,6 +82,31 @@ export async function checkJournalReference(reference: string, entryId?: string)
     if (error instanceof ApiError) return null;
     throw error;
   }
+}
+
+/**
+ * Import lines (30 Dec 2026): the file chosen, or the rows pasted, in the journal form's pop-up, as rows of cells for
+ * the form to read (lib/journalImport.ts). An Excel workbook's first sheet is read here, as the Import page reads it;
+ * a CSV file or pasted rows as text. Nothing is sent to the API and nothing is kept: the form puts the lines in, and
+ * they are checked and posted as typed lines are. Signed in only.
+ */
+export async function readJournalFile(form: FormData): Promise<{ rows: string[][]; fileName?: string } | { error: string }> {
+  await context();
+  const file = form.get("file");
+  if (file instanceof File && file.size > 0) {
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
+      try {
+        return { rows: readXlsx(new Uint8Array(await file.arrayBuffer())), fileName: file.name.slice(0, 200) };
+      } catch (error) {
+        if (error instanceof XlsxError) return { error: error.message };
+        throw error;
+      }
+    }
+  }
+  const read = await textFrom(form, JOURNAL_FILE_WORDS);
+  if ("error" in read) return read;
+  return { rows: parseDelimited(read.csv), ...(read.fileName ? { fileName: read.fileName } : {}) };
 }
 
 export async function reverseJournal(_: FormState | undefined, form: FormData): Promise<FormState> {

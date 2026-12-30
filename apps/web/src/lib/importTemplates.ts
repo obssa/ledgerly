@@ -18,7 +18,7 @@ const written = (type: string, prefs?: DatePrefs): string => ({
   number: "Whole number",
 } as Record<string, string>)[type] ?? "Text";
 
-const label = (kind: TemplateKind) => (kind === "statement" ? "Bank statement" : IMPORT_KINDS[kind].label);
+const label = (kind: TemplateKind) => (kind === "statement" ? "Bank statement" : kind === "journal-lines" ? "Journal lines" : IMPORT_KINDS[kind].label);
 
 export const templateFileName = (kind: TemplateKind, format: "xlsx" | "csv") => `evenbooks-${kind}-template.${format}`;
 
@@ -47,6 +47,10 @@ function importedHow(kind: TemplateKind): string {
     return "Then import it in Evenbooks: Banking, Bank and cash, open the account, the Statement lines tab, Import a statement. "
       + "If a row's date or amount cannot be read, nothing is imported and Evenbooks names the rows to correct. "
       + "Rows without an amount (a balance brought forward, a total) are skipped, and lines already imported into the account are not added again.";
+  }
+  if (kind === "journal-lines") {
+    return "Then bring it into a journal in Evenbooks: Accounting, Journal entries, New journal entry, Import lines. "
+      + "The rows become the journal's lines on the form, for you to check; nothing is posted until you save. Rows without an amount are skipped.";
   }
   return `Then import the file in Evenbooks (Import, ${label(kind)}): Check first, nothing is kept until every row is fine.`;
 }

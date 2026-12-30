@@ -32,6 +32,8 @@ import { LineBalance } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { NamedAccount } from "@/lib/accountTree";
 import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reviewEntry, saveRecurring } from "./actions";
+import { ImportLinesDialog, type ImportAnswer } from "./ImportLines";
+import { readJournalRows } from "@/lib/journalImport";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -411,6 +413,44 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fill]);
+  // Import lines (30 Dec 2026): a file's rows put on the lines (ImportLines.tsx, lib/journalImport.ts), then the
+  // journal's own fields the file gives, filled in as typing would once the lines and the currency are on the form;
+  // above the lines, how many came in and what is left to finish on them.
+  const [imported, setImported] = useState<{ count: number; fileName?: string; notes: string[]; ignored: string[] } | null>(null);
+  const [importFields, setImportFields] = useState<{ fields: [string, string][] } | null>(null);
+  useEffect(() => {
+    if (!importFields) return;
+    const t = setTimeout(() => {
+      const f = formEl.current;
+      if (!f) return;
+      const memo = f.elements.namedItem("memo");
+      // A memo already written is kept.
+      apply(f, importFields.fields.filter(([n]) => n !== "memo" || (memo instanceof HTMLTextAreaElement && memo.value.trim() === "")));
+    }, 0);
+    return () => clearTimeout(t);
+  }, [importFields]);
+  const importRows = (rows: string[][], fileName: string | undefined, keep: boolean): ImportAnswer => {
+    const before = keep ? lines.filter((l) => !blankLine(l)) : [];
+    const read = readJournalRows(rows, {
+      accounts: options.accounts, base, currency, currencies: options.currencies, names: options.names, dimensions: options.dimensions,
+      taxRates: options.taxRates ?? [], date, prefs, firstLine: before.length + 1,
+    });
+    if (!read.ok) return { error: read.error, several: read.several };
+    const j = read.journal;
+    if (j.currency) setCurrency(j.currency);
+    const all = [...before, ...j.lines];
+    setLines([...all, ...blankRows(Math.max(2, START_ROWS - all.length))]);
+    keptLines.touch();
+    setChanged(true);
+    setImported({ count: j.lines.length, fileName, notes: j.notes, ignored: j.ignored });
+    const fields: [string, string][] = [];
+    if (j.date) fields.push([`date${TYPED}`, formatDate(j.date, prefs, "")]);
+    if (j.reference) fields.push(["reference", j.reference]);
+    if (j.memo) fields.push(["memo", j.memo]);
+    if (j.fxRate) fields.push(["fx_rate", j.fxRate]);
+    setImportFields(fields.length > 0 ? { fields } : null);
+    return null;
+  };
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   // Accounts receivable and payable are offered here: a line on one names its customer or supplier.
   const accounts = journalAccounts(options.accounts, base, currency, true);
@@ -456,6 +496,17 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
           </div>
         )}
       </div>
+      {imported && (
+        <div role="status" data-import-notice="" className={`rounded-lg border px-3 py-2 text-[13px] text-ink ${imported.notes.length > 0 ? "border-[#f5d58a] bg-warn-tint/60" : "border-[#cfe3dc] bg-[#f0faf7]"}`}>
+          <p>
+            <b>{imported.count === 1 ? "1 line" : `${imported.count} lines`} imported{imported.fileName ? ` from ${imported.fileName}` : ""}.</b>{" "}
+            {imported.notes.length > 0 ? "Finish what is listed here on the lines, check the rest, then save." : "Check them, then save."}
+          </p>
+          {imported.notes.length > 0 && <ul className="mt-1 list-disc pl-5">{imported.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+          {imported.ignored.length > 0 && <p className="mt-1 text-muted">Columns not read: {imported.ignored.join(", ")}.</p>}
+        </div>
+      )}
+      {!editing && <ImportLinesDialog hasLines={lines.some((l) => !blankLine(l))} onRows={importRows} />}
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date} taxRates={options.taxRates}
         currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount
         fill={fill} onNote={(text) => setFillNotes((n) => (n.includes(text) ? n : [...n, text]))} />

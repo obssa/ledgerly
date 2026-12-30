@@ -6409,6 +6409,19 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "record an entry with debits and credits",
    "post a general journal entry"
   ],
+  "import-lines-from-a-spreadsheet": [
+   "import journal lines from excel",
+   "import a manual journal",
+   "upload a journal entry from a spreadsheet",
+   "paste journal lines copied from excel",
+   "bring a payroll journal in from a csv file",
+   "can i import a journal instead of typing every line",
+   "journal with a hundred lines from a spreadsheet",
+   "template for importing journal lines",
+   "where is the import lines button on a journal",
+   "imported journal line says no account in the chart",
+   "file has several journals when importing lines"
+  ],
   "entries-on-accounts-payable-or-receivable": [
    "journal on accounts payable asks for a name",
    "move an amount from one customer to another",

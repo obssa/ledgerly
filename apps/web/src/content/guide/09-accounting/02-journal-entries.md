@@ -1,6 +1,6 @@
 ---
 title: Journal entries
-summary: See every entry in your books, post a manual journal with its own number and currency, edit it with its history kept, have large journals approved, reverse an entry and move lines to the right account.
+summary: See every entry in your books, post a manual journal with its own number and currency or import its lines from a spreadsheet, edit it with its history kept, have large journals approved, reverse an entry and move lines to the right account.
 ---
 
 Every transaction in Evenbooks becomes a journal entry: an invoice, a bill, a payment, a stock adjustment. The
@@ -153,6 +153,45 @@ your chart (as a sub-account, if you choose one) and put on the line.
 > [!NOTE]
 > Nothing can be posted on or before the date the books are closed through.
 
+## Import lines from a spreadsheet
+
+A journal with many lines, such as a month's payroll or a cost allocation worked out in Excel, can be brought into the
+form instead of typed line by line.
+
+1. Click **New journal entry**.
+2. Click **Import lines** in the title bar, beside **Close**.
+3. Choose the file under **Excel or CSV file**: an Excel workbook (its first sheet is read) or a CSV file. Or select
+   the rows in your spreadsheet, heading row included, copy them, and paste them into the box below it.
+4. If the form already has lines, choose whether the imported lines **replace** them or come **after** them.
+5. Click **Import lines**.
+
+The lines go on the form. Nothing is posted yet. A note above the lines says how many came in and lists anything left
+to finish, with its line on the form and its row in the file, for example: Line 3 (row 4 of the file): no account
+"6950" in the chart: choose it, or add it with + Add new. What could not be placed is left blank on its line. Finish
+those, check the lines and the total at the foot, fill in the **Memo**, and save as usual.
+
+The first row of the file names the columns. Only **Account** and **Debit** or **Credit** are needed:
+
+| Column | What to enter |
+| --- | --- |
+| **Account** | The account's code or its name, or both, such as `6200 Utilities` |
+| **Debit**, **Credit** | The amount, on one of them. An amount below zero, such as -300 or (300), goes on the other side |
+| **Description** | The line's own words |
+| **Name** | A customer or supplier. Needed on a line on Accounts receivable or payable |
+| **Tax code** | The rate's code, such as `VAT15`, in effect on the journal's date. The amount is then before tax |
+| **Class**, **Location**, **Project** | By name or code |
+| **Due date** | On a line on Accounts receivable or payable: the day it falls due. Empty: aged from the journal's date |
+| **Journal date**, **Journal number**, **Memo** | Fill in the journal's own fields. A memo you already typed is kept |
+| **Currency**, **Exchange rate** | The journal's currency (one your company uses) and its rate |
+
+Rows without an amount, such as a title or a blank row, are skipped, and so is anything above the heading row. A column
+not in the table is left out and named in the note. For a file to start from, click **Download Excel template** or
+**Download CSV template** in the pop-up. A file made for the Journals import works too, when it holds one journal.
+
+One file brings in one journal, up to 500 lines. A file with several journal numbers (or, without numbers, several
+dates) is refused here: bring it in with **Import journals** at the top of **Journal entries**, which posts every journal
+in the file at once. See [Journals](guide:moving-your-books/import-balances-and-open-items#journals).
+
 ## Entries on Accounts payable or receivable
 
 Invoices, bills and payments are the usual way to change what a customer owes you or what you owe a supplier. Now and
@@ -200,8 +239,8 @@ Reversing the journal closes its open items, and editing it replaces them (a lin
 the same name keeps its due date). An open item that has been applied to an invoice, a bill or a payment must be
 un-applied first; the message says so.
 
-A recurring journal and an imported journal cannot post to Accounts receivable or Accounts payable: enter such a
-journal by hand.
+A recurring journal cannot post to Accounts receivable or Accounts payable: enter such a journal by hand, or import
+its lines (see [Import lines from a spreadsheet](#import-lines-from-a-spreadsheet)).
 
 ## Use a credit
 
@@ -416,6 +455,7 @@ the next journal number. Like any manual journal, it may wait for approval.
 ## Related
 
 - [Recurring journals](guide:accounting/recurring-journals)
+- [Import journals](guide:moving-your-books/import-balances-and-open-items#journals)
 - [Review queue](guide:accounting/review-queue)
 - [Chart of accounts](guide:accounting/chart-of-accounts)
 - [Ledger reports](guide:reports/ledger-reports)
