@@ -119,7 +119,7 @@ Choose the dollar account in **Account**. The form then:
 - lists the payments waiting in dollars. Each goes in at what it was booked at when it was received, so taking it to
   the bank makes no exchange gain or loss;
 - takes other money and cash back in dollars, at the deposit's rate. Their accounts are in dollars or in your company's
-  currency. An account in a third currency is greyed: point at it to see why;
+  currency. An account in a third currency is greyed, with why under it;
 - shows the totals in dollars, with what they come to in birr under them;
 - says under the payments what is waiting in other currencies, for example "Also waiting in other currencies: ETB
   1,500.00 (3 payments)". Those go on a deposit into an account in their own currency.

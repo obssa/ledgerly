@@ -14,6 +14,7 @@ import type { FormState } from "@/lib/forms";
 import { reconcileTotals } from "@/lib/reconcile";
 import { discardReconciliation, saveReconciliation, startReconciliation, undoReconciliation } from "./actions";
 import { LineText } from "@/components/LineText";
+import { FieldButton } from "@/components/FieldButton";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -31,7 +32,7 @@ const grouped = (v: string) => {
 export function StartReconciliation({ accountId, opening, today }: { accountId: string; opening: string; today: string }) {
   const [state, action, pending] = useActionState(startReconciliation, undefined);
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-end gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-start gap-4">
       <div className="col-span-full"><Message state={state} /></div>
       <input type="hidden" name="account_id" value={accountId} />
       <div>
@@ -42,7 +43,7 @@ export function StartReconciliation({ accountId, opening, today }: { accountId: 
         <label className="field-label" htmlFor="ending_balance">Ending balance on the statement</label>
         <input className="field num" id="ending_balance" name="ending_balance" inputMode="decimal" required placeholder="0.00" aria-describedby="opening-hint" />
       </div>
-      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Starting…" : "Start reconciling"}</button></div>
+      <FieldButton><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Starting…" : "Start reconciling"}</button></FieldButton>
       <p id="opening-hint" className="col-span-full text-[13px] text-muted">Starts from <span className="num">{grouped(opening)}</span>, where the last reconciliation ended. Entries already matched to statement lines are ticked for you.</p>
     </ActionForm>
   );

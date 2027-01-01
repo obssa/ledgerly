@@ -72,12 +72,13 @@ export function paymentAccounts<T extends { currency?: string | null }>(accounts
 
 /**
  * Why a money account kept in `kept` cannot take a payment in `currency` (owner's decision, 27 Dec 2026): a payment's
- * account is in the payment's currency or the company's, and money moves between currencies with a transfer.
+ * account is in the payment's currency or the company's. Said under the account in the list; how to pay from it all the
+ * same is the transfer beside it (components/TransferFirst).
  */
 export function paymentAccountRefusal(kept: string, currency: string, base: string): string {
   return currency === base
-    ? `Kept in ${kept}: a payment in ${base} goes through an account in ${base}. Move money between currencies with a transfer.`
-    : `Kept in ${kept}: a payment in ${currency} goes through an account in ${currency} or ${base}. Move money between currencies with a transfer.`;
+    ? `Kept in ${kept}: a payment in ${base} goes through an account in ${base}.`
+    : `Kept in ${kept}: a payment in ${currency} goes through an account in ${currency} or ${base}.`;
 }
 
 /**

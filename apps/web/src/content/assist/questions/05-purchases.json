@@ -624,7 +624,16 @@
       "keep the rest as an advance to the supplier",
       "allocated more than i paid the supplier",
       "record payment is off on pay bills",
-      "bill owes only less than what i typed"
+      "bill owes only less than what i typed",
+      "why can i not pay from my usd account",
+      "pay a birr bill from a dollar account",
+      "pay from my euro account",
+      "the usd account is greyed in paid from",
+      "account is grey and cannot be chosen when paying",
+      "use dollars to pay an etb bill",
+      "why is my foreign currency account not available for payment",
+      "transfer the money first when paying a supplier",
+      "convert dollars to birr before paying a supplier"
     ],
     "payment-methods-of-your-own": [
       "add dashen cheque as a payment method",

@@ -19,6 +19,8 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
   resetOnSuccess?: boolean;
   /** Keep what is typed in this browser until it is saved (default), or not (false). */
   draft?: boolean;
+  /** Names the kept draft, for a form that opens in more than one way on the same page (a transfer from a given account). */
+  draftId?: string;
   /** Drafts of the form's own state (useStateDraft, such as its lines): one note, one discard, gone when saved. */
   drafts?: Draft[];
   /** What the form does, for the pop-up when the save must be confirmed first (reconciled, matched, closed books). */
@@ -64,12 +66,12 @@ export function clearTyped(form: HTMLFormElement): void {
  * A save the API wants confirmed first (FormState.confirm) is not a refusal and not a save: the pop-up opens over
  * the form, "Yes" sends the same data again with what was confirmed, and Cancel leaves everything typed where it is.
  */
-export function ActionForm({ action, state, pending, resetOnSuccess = true, draft = true, drafts = [], confirmVerb = "edit", onSubmit, ref, children, ...rest }: Props) {
+export function ActionForm({ action, state, pending, resetOnSuccess = true, draft = true, draftId, drafts = [], confirmVerb = "edit", onSubmit, ref, children, ...rest }: Props) {
   const form = useRef<HTMLFormElement | null>(null);
   const sent = useRef(false);
   const latest = useRef<unknown>(state);
   const wasPending = useRef(false);
-  const fields = useFormDraft(form, { enabled: draft });
+  const fields = useFormDraft(form, { enabled: draft, id: draftId });
   const all = [fields, ...drafts];
   const kept = {
     restoredAt: all.find((d) => d.restoredAt !== null)?.restoredAt ?? null,

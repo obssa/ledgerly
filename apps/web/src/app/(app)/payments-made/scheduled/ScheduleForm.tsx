@@ -14,6 +14,7 @@ import type { PaymentMethodList } from "@/lib/api";
 import { AccountOptions } from "@/components/AccountOptions";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
 import { LineText } from "@/components/LineText";
+import { TransferFirst } from "@/components/TransferFirst";
 
 export interface ScheduleBill { id: string; number: string | null; reference: string | null; due_date: string | null; amount_due: string; currency: string }
 
@@ -141,8 +142,9 @@ export function ScheduleForm({ supplier, currency, bills, accounts, refused = {}
           <div>
             <label className="field-label" htmlFor="account_id">Pay from</label>
             <select key={currency} className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" defaultValue={initial?.account_id}>
-              <AccountOptions accounts={accounts} refused={refused} />
+              <AccountOptions accounts={accounts} refused={refused} transfers />
             </select>
+            <TransferFirst accounts={accounts} refused={refused} base={currency} />
           </div>
           <PaymentMethodSelect id="method" methods={paymentMethods?.data ?? []} defaultId={initial?.payment_method_id} defaultKind={initial?.method ?? "bank_transfer"}
             canAdd={Boolean(paymentMethods?.can.add) && !demo} invalid={bad("method") || bad("payment_method_id")} />

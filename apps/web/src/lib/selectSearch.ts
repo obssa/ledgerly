@@ -9,8 +9,10 @@ export interface ChoiceOption {
   label: string;
   group?: string;
   disabled?: boolean;
-  /** Said on hover: why a choice cannot be chosen (a main account no sub-account goes under). */
+  /** Why a choice cannot be chosen (a main account no sub-account goes under): said under it, and on hover. */
   title?: string;
+  /** An account money cannot go out of here: its row offers a transfer from it. */
+  transfer?: boolean;
   /** "+ Add new" and the empty "Choose…" choice: kept at the top of the list whatever is typed. */
   pinned?: boolean;
   /** In an account list: the value of the choice it sits under (its main account), and how many steps in it is. */

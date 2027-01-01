@@ -31,7 +31,7 @@ export default async function TransfersPage({ searchParams }: PageProps<"/bankin
 
   return (
     <>
-      <PageTitle crumbs={[<Link key="b" href="/banking" className="hover:underline">Banking and cash</Link>]} title="Transfers"
+      <PageTitle title="Transfers"
         actions={transfers?.can.create ? <>
           <Link href="/banking?tab=transfer" className="btn">Transfer drafts</Link>
           <Link href="/banking/transfers/new" className="btn btn-primary">New transfer</Link>

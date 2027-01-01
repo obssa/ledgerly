@@ -27,7 +27,6 @@ export default async function EditTransferPage({ params, searchParams }: PagePro
   return (
     <>
       <PageTitle crumbs={[
-        <Link key="l" href="/banking/transfers" className="hover:underline">Transfers</Link>,
         <Link key="t" href={`/banking/transfers/${encodeURIComponent(id)}`} className="hover:underline">Transfer {transfer.number}</Link>]}
         title={`Edit transfer ${transfer.number}`} />
       <Card label="Edit transfer">

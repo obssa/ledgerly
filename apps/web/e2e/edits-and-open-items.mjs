@@ -38,6 +38,9 @@
 //      form with their accounts (by code, and by code and name), amounts, a supplier on Accounts payable and the memo;
 //      an account not in the chart is left blank and said, with its line and row; then rows pasted from a spreadsheet
 //      (tabs) are added after the lines kept. On a phone the button is there too. Nothing is saved.
+//   L. Paying from an account in another currency (1 Jan 2027). A USD account opened, then a payment in ETB: the
+//      account is greyed with the reason and a transfer link in the list, and a link under it; the transfer opens in a
+//      new tab from that account, with its fields level with one another. No money moves.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1285,6 +1288,67 @@ try {
       await page.setViewportSize({ width: 1366, height: 860 });
     }
     return "4 lines from a CSV file (one account left to choose), 2 pasted rows added after them, balanced; not saved";
+  });
+
+  // ----- L. Paying from an account in another currency -----
+
+  await step("L1", "a payment in ETB with a USD account in the company: greyed with why, and a transfer from it opens with its fields level", async () => {
+    const openUsd = async (name) => {
+      await open("/banking?tab=new");
+      await $("#currency").selectOption("USD");
+      await $("#name").fill(name);
+      await send(page.getByRole("button", { name: "Open account" }), at(`/banking/${UUID}`));
+      return pathOf().split("/").pop();
+    };
+    const usd = await openUsd(`E2E L1 ${stamp} dollars`);
+    const payPage = async () => {
+      await open("/payments-made/new");
+      await choose("#supplier", new RegExp(`^${OPEN_ITEM_SUPPLIER}$`));
+      await page.getByRole("button", { name: "Show open bills" }).click();
+      await $("#account_id").waitFor();
+      await landed();
+    };
+    await payPage();
+    const option = page.locator(`#account_id option[value="${usd}"]`).first();   // a closed list shows none of its choices
+    check((await option.count()) === 1, "the USD account is not in the Paid from list");
+    check(await option.evaluate((o) => o.disabled), "the USD account can be chosen for a payment in ETB");
+    const why = (await option.getAttribute("title")) ?? "";
+    check(/^Kept in USD: a payment in ETB goes through an account in ETB\.$/.test(why), `the greyed account's reason reads "${why}"`);
+    const under = $("[data-transfer-note]");
+    check((await under.count()) === 1 && /Transfer the money first/.test(await textOf(under.first())), "there is no transfer link under Paid from");
+
+    // The search box opens on a list of eight choices or more: enough accounts for it.
+    for (let n = 2; n < 9 && (await $("#account_id").evaluate((el) => el.options.length)) < 8; n++) {
+      await openUsd(`E2E L1 ${stamp} dollars ${n}`);
+      await payPage();
+    }
+    await $("#account_id").click();
+    const list = $("[data-select-search]");
+    await list.waitFor();
+    const row = list.locator("[role=option]", { hasText: `E2E L1 ${stamp} dollars` }).first();
+    await row.scrollIntoViewIfNeeded();
+    check((await textOf(row.locator("[data-why]"))) === why, `the list does not say why under the greyed account: "${await textOf(row)}"`);
+    const paidFrom = await $("#account_id").inputValue();
+    const opened = page.context().waitForEvent("page");
+    await row.locator("a[data-transfer-first]").click();
+    const tab = await opened;
+    try {
+      await tab.locator("#from_account_id").waitFor();
+      check((await tab.locator("#from_account_id").inputValue()) === usd, "the transfer does not open from the USD account");
+      const into = await tab.locator("#to_account_id").inputValue();
+      check(into !== "" && into !== usd, "the transfer opens with no other account to go to");
+      if (await tab.locator(`#to_account_id option[value="${paidFrom}"]`).count()) check(into === paidFrom, "the transfer does not go to the account the payment is from");
+      await tab.locator("#fx_rate").waitFor();
+      const tops = await tab.evaluate(() => ["from_account_id", "to_account_id", "amount", "amount_received", "fx_rate", "fee"].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().top)));
+      // Six fields fit one row at 1366 px; were they to wrap, each row is level on its own.
+      const rows = new Set(tops);
+      check(rows.size <= 2 && [...rows].every((t, i, all) => i === 0 || Math.abs(t - all[i - 1]) > 50), `the transfer's fields are not level: ${JSON.stringify(tops)}`);
+      const trail = tidy(await tab.locator('nav[aria-label="Breadcrumb"]').first().innerText());
+      check((trail.match(/Transfers/g) ?? []).length === 1, `the breadcrumb repeats Transfers: "${trail}"`);
+    } finally {
+      await tab.close();
+    }
+    return "the USD account greyed with why, its transfer opened from it in a new tab, the fields level; nothing posted";
   });
 
 } catch (error) {

@@ -19,6 +19,7 @@ import type { PaymentEditing } from "@/lib/paymentEdit";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountBalanceHint } from "@/components/AccountBalanceHint";
+import { TransferFirst } from "@/components/TransferFirst";
 import { PayingAccountOptions } from "@/components/PayingAccountOptions";
 import { ADD_NEW, AddBankAccount, PaymentMethodSelect, moneyLine, withBank } from "@/components/QuickAdd";
 import { KINDS, methodKey, offeredMethods, startingMethod } from "@/lib/paymentMethods";
@@ -292,6 +293,7 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
             </select>
             {!noBank && <AccountBalanceHint accounts={accounts} selectId="account_id" amount={amount} currency={currency} direction="out" />}
             {noBank && <p id="account_id-hint" className="mt-1.5 text-[13px] text-muted">No money leaves your bank: the bill is settled and the amount goes to {account.code} {account.name}.</p>}
+            <TransferFirst accounts={listing.listed} refused={listing.refused} base={options.baseCurrency} to={account?.id} />
           </div>
           {method === "cheque" && <Field name="cheque_number" label="Cheque number" hint="From the cheque book; each number once per account" invalid={bad("cheque_number")} defaultValue={kept("cheque_number")} />}
           <Field name="reference" label={method === "cheque" ? "Reference" : "Reference (transfer number)"} defaultValue={kept("reference")} />

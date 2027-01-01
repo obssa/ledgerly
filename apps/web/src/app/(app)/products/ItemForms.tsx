@@ -15,6 +15,7 @@ import type { Item } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { adjustStock, changeWarehouse, createItem, createWarehouse, saveItem, setItemActive, transferStock, issueStock } from "./actions";
 import { todayIn } from "@/lib/dates";
+import { FieldButton } from "@/components/FieldButton";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -245,7 +246,7 @@ export function TransferStock({ items, warehouses, from = warehouses }: {
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-start gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="t_item">Product</label>
@@ -266,7 +267,7 @@ export function TransferStock({ items, warehouses, from = warehouses }: {
       {tracking === "batch" && <Field name="batch" label="Batch" invalid={bad("batch")} hint="Empty moves the first to expire" />}
       {tracking === "serial" && <Field name="batch" label="Serial numbers" invalid={bad("batch")} hint="One per unit, separated by commas. Empty moves the oldest" />}
       <Field name="reference" label="Reference" invalid={bad("reference")} hint="Such as a delivery note number. Empty: Transfer to the warehouse" />
-      <button type="submit" className="btn" disabled={pending}>{pending ? "Moving…" : "Move stock"}</button>
+      <FieldButton><button type="submit" className="btn" disabled={pending}>{pending ? "Moving…" : "Move stock"}</button></FieldButton>
     </ActionForm>
   );
 }
@@ -282,7 +283,7 @@ export function IssueToProject({ items, warehouses, projects, costAccounts, abov
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-start gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="i_item">Product</label>
@@ -302,7 +303,7 @@ export function IssueToProject({ items, warehouses, projects, costAccounts, abov
       </div>
       <Field name="quantity" label="Quantity" required invalid={bad("quantity")} />
       <Field name="date" label="Date" type="date" defaultValue={today} required />
-      <button type="submit" className="btn" disabled={pending}>{pending ? "Issuing…" : "Issue to project"}</button>
+      <FieldButton><button type="submit" className="btn" disabled={pending}>{pending ? "Issuing…" : "Issue to project"}</button></FieldButton>
     </ActionForm>
   );
 }

@@ -64,6 +64,7 @@ import { ATTACH_ACCEPT, ATTACH_HINT, fileSize, firstRefusal, flagText, problemFl
 import { uploadAttachment } from "@/lib/attachUpload";
 import { paymentAccountRefusal } from "@/lib/payments";
 import { treeLabel } from "@/lib/accountTree";
+import { TransferFirst } from "@/components/TransferFirst";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -1028,9 +1029,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     }}>
                     {paidFromList.length === 0 && <option value="">Choose an account</option>}
                     {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-                    <AccountOptions accounts={moneyAccounts} refused={paidFromRefused} all={options.accountsAbove} label={inOther} />
+                    <AccountOptions accounts={moneyAccounts} refused={paidFromRefused} transfers={kind === "expense"} all={options.accountsAbove} label={inOther} />
                   </select>
                   <AccountBalanceHint accounts={paidFromList} selectId="paid_from_account_id" amount={toString(totals.total - withheldNow)} currency={currency} direction={kind === "expense" ? "out" : "in"} />
+                  {kind === "expense" && <TransferFirst accounts={moneyAccounts} refused={paidFromRefused} base={options.baseCurrency} />}
                 </div>
                 {/* 173: one of the company's payment methods ("Telebirr business"), sent with the kind it works like. */}
                 <PaymentMethodSelect id="payment_method" kindName="payment_method" methods={options.paymentMethods?.data ?? []} canAdd={Boolean(options.paymentMethods?.can.add) && !options.demo}

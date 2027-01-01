@@ -61,6 +61,9 @@ When you move dollars from a USD account into birr, type the **Amount sent** in 
 birr. Both sides are valued at the day's rate; what the bank kept in its rate is booked as an exchange gain or loss.
 For dollars to euros, both currencies get their own **Rate**.
 
+To pay an ETB bill with dollars, transfer them to an ETB account first, then pay from it: see
+[Pay from an account in another currency](guide:purchases/pay-suppliers#pay-from-an-account-in-another-currency).
+
 ### What a transfer posts
 
 | Account | Debit | Credit |
