@@ -10,6 +10,7 @@ import { addAccount, addIndustryAccounts, addStandardAccounts, changeAccount, ma
 import { AccountOptions } from "@/components/AccountOptions";
 import { treeLabel } from "@/lib/accountTree";
 import { canBeMarked } from "@/lib/payingAccounts";
+import { FieldButton } from "@/components/FieldButton";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -170,7 +171,7 @@ export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base
   // A top-level General asset named like a bank account: said as it is typed, with Banking offered instead.
   const bankLike = type === "asset" && !money && !parentId && !kind && looksLikeBankAccount(name, bankNames);
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-start gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="type">Type</label>
@@ -230,7 +231,7 @@ export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base
         </div>
       )}
       {paysBillsKinds && canBeMarked(type, parent?.kind ?? kind, paysBillsKinds) && <PaysBillsField invalid={bad("pays_bills")} />}
-      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add account"}</button></div>
+      <FieldButton><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add account"}</button></FieldButton>
       </>}
       <p className="col-span-full text-[13px] text-muted">
         A sub-account takes the type, kind and currency of the main account it sits under. Bank, wallet and cash accounts are opened
@@ -283,7 +284,7 @@ export function EditAccount({ account, accounts, kinds, kindNotes = {}, refused 
     : undefined;
   return (
     <div className="grid gap-5">
-      <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+      <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-start gap-3">
         <div className="col-span-full"><Message state={state} /></div>
         <input type="hidden" name="id" value={account.id} />
         <div>
@@ -313,7 +314,7 @@ export function EditAccount({ account, accounts, kinds, kindNotes = {}, refused 
         {paysBillsKinds && !account.is_system && canBeMarked(account.type, chosen?.kind ?? kind, paysBillsKinds) && (
           <PaysBillsField key={String(account.pays_bills)} value={account.pays_bills} invalid={bad("pays_bills")} />
         )}
-        <div><button type="submit" className="btn btn-primary" disabled={pending}>Save</button></div>
+        <FieldButton><button type="submit" className="btn btn-primary" disabled={pending}>Save</button></FieldButton>
       </ActionForm>
       {!account.is_system && (
         <ActionForm action={archive} state={archiveState} pending={archiving} className="flex flex-wrap items-center gap-3">
@@ -342,7 +343,7 @@ export function MakeMoneyAccount({ account, banks, base }: { account: ChartAccou
   // Main accounts of the kind chosen, in this account's currency; never Undeposited funds.
   const parents = banks.filter((b) => b.kind === kind && b.is_active && b.id !== account.id && (!mine || b.currency === mine));
   return (
-    <ActionForm action={action} state={state} pending={pending} draft={false} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} draft={false} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-start gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={account.id} />
       <div>
@@ -361,7 +362,7 @@ export function MakeMoneyAccount({ account, banks, base }: { account: ChartAccou
           {parents.length === 0 ? `No ${MONEY_KINDS[kind].toLowerCase()} in ${mine ?? "its currency"} to put it under.` : "Only accounts of this kind, in its currency."}
         </p>
       </div>
-      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : `Make it a ${MONEY_KINDS[kind].toLowerCase()}`}</button></div>
+      <FieldButton><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : `Make it a ${MONEY_KINDS[kind].toLowerCase()}`}</button></FieldButton>
       <p className="col-span-full text-[13px] text-muted">
         It keeps its code, its balance and every entry made on it, and its General sub-accounts become of its kind too. From then on it is
         offered wherever money is paid from or into and can be reconciled; add its bank details under Banking and cash. This cannot be

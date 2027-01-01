@@ -17,6 +17,7 @@ import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { afterCurrencyChange, currencyChoices, currencyInName, currencyNote, mainAccountsFor, movedNote } from "@/lib/bankAccountForm";
 import { LineText } from "@/components/LineText";
+import { transferStart } from "@/lib/transferFirst";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -169,11 +170,13 @@ export function ArchiveBankAccount({ account }: { account: BankAccount }) {
  * Save draft keeps it to finish later (E2); a draft opens here again (`draft`) with what was saved. With `editing`, a
  * posted transfer is edited (148): the form opens as the transfer stands, asks why, and saves it under its number.
  */
-export function TransferMoney({ accounts, base, draft, editing, acknowledged = [], entry = false }: {
+export function TransferMoney({ accounts, base, draft, editing, acknowledged = [], asked, entry = false }: {
   /** Without balances for someone who may not see them (160): the lines under From and To then say nothing. */
   accounts: (Omit<BankAccount, "balance" | "balance_base"> & { balance?: string; balance_base?: string })[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null;
   /** What the person confirmed in the pop-up on the transfer's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
+  /** The accounts a new transfer opens with, from the address. */
+  asked?: { from: string | null; to: string | null };
   /** On its own page (new or edit): an entry page, with the save bar (components/entry). Not in the Banking page's panel. */
   entry?: boolean;
 }) {
@@ -183,8 +186,9 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
   const stands = editing ? transferFields(editing) : null;
   const saved = (n: string) => (stands ? stands[n] : field(draft?.payload, n));
   const has = (id: string | undefined) => (id && accounts.some((a) => a.id === id) ? id : undefined);
-  const [fromId, setFromId] = useState(has(saved("from_account_id")) ?? accounts[0]?.id ?? "");
-  const [toId, setToId] = useState(has(saved("to_account_id")) ?? accounts[1]?.id ?? "");
+  const start = transferStart(accounts, asked ?? {}, base);
+  const [fromId, setFromId] = useState(has(saved("from_account_id")) ?? start.from);
+  const [toId, setToId] = useState(has(saved("to_account_id")) ?? start.to);
   const from = accounts.find((a) => a.id === fromId);
   const to = accounts.find((a) => a.id === toId);
   const across = Boolean(from && to && from.currency !== to.currency);
@@ -194,7 +198,9 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
   const label = (a: Pick<BankAccount, "currency"> & Parameters<typeof treeLabel>[0]) => `${treeLabel(a)}${a.currency !== base ? ` (${a.currency})` : ""}`;
   return (
     // A reopened draft shows what was saved, not what this browser kept of an unfinished transfer.
-    <ActionForm action={action} state={state} pending={pending} draft={!draft && !editing} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} draft={!draft && !editing}
+      // Opened for these accounts: an unfinished transfer between others is kept apart, not put back over them.
+      draftId={asked?.from || asked?.to ? `${asked.from ?? ""}>${asked.to ?? ""}` : undefined} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-start gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       {editing && <>
         <input type="hidden" name="transfer_id" value={editing.id} />
@@ -240,7 +246,7 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
           <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
           <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
         </>;
-        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="flex flex-wrap gap-2">{buttons}</div>;
+        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="col-span-full flex flex-wrap gap-2">{buttons}</div>;
       })()}
     </ActionForm>
   );

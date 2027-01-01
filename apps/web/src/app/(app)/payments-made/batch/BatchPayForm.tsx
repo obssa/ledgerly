@@ -17,6 +17,7 @@ import type { PaidElsewhere } from "@/lib/batchPayments";
 import { NOTE_CLASS } from "@/components/OtherCurrencies";
 import { PaymentMethodSelect } from "@/components/QuickAdd";
 import type { PaymentMethodList } from "@/lib/api";
+import { TransferFirst } from "@/components/TransferFirst";
 
 /** A run pays no cheque: each carries its own number from the cheque book, so cheques are paid one supplier at a time. */
 const BATCH_KINDS = ["bank_transfer", "mobile_money", "cash", "card", "other"];
@@ -77,6 +78,7 @@ export function BatchPayForm({ bills, accounts: all, above, currency, advice = {
             <PayingAccountOptions accounts={listed} refused={refused} above={above}
               label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
           </select>
+          <TransferFirst accounts={listed} refused={refused} base={currency} />
         </div>
         <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>
         <PaymentMethodSelect id="method" methods={paymentMethods?.data ?? []} kinds={BATCH_KINDS} defaultKind="bank_transfer" canAdd={Boolean(paymentMethods?.can.add)}

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "@/components/Link";
 import { filterOptions, highlight, SEARCH_FROM, splitIndent, type ChoiceOption } from "@/lib/selectSearch";
+import { transferHref } from "@/lib/transferFirst";
 
 /**
  * A search box on every dropdown list in the app: open a list (click it, press Space or
@@ -36,7 +38,7 @@ function optionsOf(select: HTMLSelectElement): ChoiceOption[] {
     // The option's own words, indented: not the label ClosedSelects gives a closed account list (data-closed-label).
     const label = o.dataset.closedLabel === undefined ? o.label || o.text : o.text;
     out.push({ value: o.value, label, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW,
-      ...(o.title ? { title: o.title } : {}), ...(o.dataset.note ? { note: o.dataset.note } : {}), ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
+      ...(o.title ? { title: o.title } : {}), ...(o.dataset.transfer === undefined ? {} : { transfer: true }), ...(o.dataset.note ? { note: o.dataset.note } : {}), ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
   }
   return out;
 }
@@ -222,6 +224,8 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
   };
 
   const listId = `${id}-list`;
+  // Where a transfer from a greyed account goes: the account chosen now, when it is one.
+  const chosenAccount = select.value === ADD_NEW ? "" : select.value;
   return (
     <div ref={box} data-select-search="" role="dialog" aria-label={`Search ${label}`}
       style={place ? { position: "fixed", top: place.top, left: place.left, width: place.width, zIndex: 1000 } : { position: "fixed", visibility: "hidden" }}
@@ -247,11 +251,20 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
               onMouseDown={(e) => e.preventDefault()}
               onMouseMove={() => { if (!o.disabled && i !== active) setActive(i); }}
               onClick={() => pick(o, "stay")}
-              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13.5px] ${o.disabled ? "cursor-default text-faint" : ""} ${i === active ? "bg-brand-tint" : ""} ${o.value === ADD_NEW ? "font-semibold text-brand" : ""} ${o.value === "" ? "text-muted" : ""}`}>
+              className={`flex cursor-pointer gap-2 px-3 py-1.5 text-[13.5px] ${o.disabled && o.title ? "items-start" : "items-center"} ${o.disabled ? "cursor-default text-faint" : ""} ${i === active ? "bg-brand-tint" : ""} ${o.value === ADD_NEW ? "font-semibold text-brand" : ""} ${o.value === "" ? "text-muted" : ""}`}>
               {/* A long name wraps onto a second line (then ends in …) under its own words, the tree's indent kept. */}
               {indent && <span aria-hidden="true" className="shrink-0 whitespace-pre">{indent}</span>}
-              <span className="line-clamp-2 min-w-0 flex-1 break-words">
-                {highlight(text, o.pinned ? "" : query).map((p, k) => p.hit ? <strong key={k} className="font-bold text-ink">{p.text}</strong> : <span key={k}>{p.text}</span>)}
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 break-words">
+                  {highlight(text, o.pinned ? "" : query).map((p, k) => p.hit ? <strong key={k} className="font-bold text-ink">{p.text}</strong> : <span key={k}>{p.text}</span>)}
+                </span>
+                {/* Why it is greyed, in the list itself (1 Jan 2027: it was said on hover only). */}
+                {o.disabled && o.title && <span data-why="" className="mt-0.5 block break-words text-[12px] leading-snug text-muted">{o.title}</span>}
+                {/* For the pointer only: a choice holds no link for the keyboard, which has the one under the list (TransferFirst). */}
+                {o.transfer && (
+                  <Link href={transferHref(o.value, chosenAccount)} target="_blank" tabIndex={-1} aria-hidden="true" data-transfer-first="" onClick={onClose}
+                    className="text-[12px] font-semibold text-brand hover:underline">Transfer from this account</Link>
+                )}
               </span>
               {o.note && <span className="num shrink-0 text-[12px] text-muted">{o.note}</span>}
               {chosen && <span aria-hidden="true" className="text-brand">✓</span>}

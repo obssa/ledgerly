@@ -128,8 +128,8 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 ### Foreign-currency bills
 
 If the supplier bills you in another currency, choose it in **Currency**. **Paid from** offers the accounts in that
-currency and in your company's; one in a third currency is greyed, and pointing at it says why (money moves between
-currencies with a [transfer](guide:banking/transfers-and-cash-counts)). The **Rate** is filled in for the payment's
+currency and in your company's; one in a third currency is greyed, with the reason under it: see
+[Pay from an account in another currency](#pay-from-an-account-in-another-currency). The **Rate** is filled in for the payment's
 date and says whose it is: your company's own rate of that day, otherwise the official rate with its source and day.
 It follows the date until you type your own.
 
@@ -145,6 +145,21 @@ currency, fill in the rate the same way.
 A bill paid in parts clears to the cent. Each part comes off at the bill's rate, and the payment that pays it off takes
 exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The payment's
 page can show that cent where the form did not.
+
+### Pay from an account in another currency
+
+A bill in ETB is paid from an ETB account. Your USD and EUR accounts are in the **Paid from** list, greyed, with the
+reason under each. To use that money, move it to an ETB account first:
+
+1. Under the greyed account, click **Transfer from this account**, or **Transfer the money first** under the list. A new
+   transfer opens in another tab with the accounts already chosen where they are known. What you typed in the payment
+   stays as it is.
+2. Type the **Amount sent** and the **Amount received** in ETB, as on the bank's advice, and click **Transfer**. See
+   [Transfers between currencies](guide:banking/transfers-and-cash-counts#transfers-between-currencies).
+3. Go back to the payment's tab. The balances are up to date: choose the ETB account and click **Record payment**.
+
+The exchange and the payment are two entries, so the books show the bank's rate and any exchange gain or loss apart from
+what the supplier was paid. Expenses, batch payments and scheduled payments work the same way.
 
 ### Open in more than one currency
 
@@ -341,7 +356,7 @@ the change.
 
 1. Go to **Purchases › Pay many bills**.
 2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
-   **Pay from** offers the accounts in your company's currency; one in another currency is greyed.
+   **Pay from** offers the accounts in your company's currency; one in another currency is greyed, with why.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills
