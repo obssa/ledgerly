@@ -15,7 +15,8 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
 ## Make a deposit
 
 1. Go to **Banking › Bank deposits** and click **Make a deposit** (or click **Make a deposit** on **Banking › Bank and
-   cash**).
+   cash**). You can also click **New** at the top of any page, or press <kbd>N</kbd>, and choose
+   **Bank deposit**.
 2. In **Account**, choose where the money is banked. Each account shows its kind and its currency, and its balance
    shows under it. If the account is missing, choose **+ Add new**: give its name, kind and currency, tick **Is a
    sub-account** to put it under another account of the same kind (a savings account under its current account), and

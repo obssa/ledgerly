@@ -13,7 +13,7 @@ import type { Period, PeriodMode } from "./when";
 export type FormId =
   | "invoice" | "quote" | "sales_order" | "cash_sale" | "payment_in" | "customer"
   | "bill" | "expense" | "payment_out" | "purchase_order" | "expense_claim" | "supplier"
-  | "journal" | "transfer" | "product" | "fixed_asset" | "project";
+  | "journal" | "transfer" | "bank_deposit" | "product" | "fixed_asset" | "project";
 
 /**
  * How much of a form the assistant fills in: a document's party, date and lines; a journal's lines; a contact's or
@@ -51,6 +51,7 @@ export const FORMS: FormSpec[] = [
   { id: "supplier", href: "/suppliers/new", label: "supplier", may: "contacts.create", fill: "contact", names: ["supplier", "vendor", "creditor"] },
   { id: "journal", href: "/journal/new", label: "journal entry", may: "journals.create", fill: "journal", names: ["journal entry", "journal", "manual journal", "general journal", "je"] },
   { id: "transfer", href: "/banking/transfers/new", label: "transfer", may: "banking.transfer", fill: "open", names: ["transfer", "bank transfer", "money transfer"] },
+  { id: "bank_deposit", href: "/banking/deposits/new", label: "bank deposit", may: "banking.deposit", fill: "open", names: ["bank deposit"] },
   { id: "product", href: "/products/new", label: "product or service", may: "inventory.items", fill: "product", names: ["product", "service", "item", "stock item", "inventory item"] },
   { id: "fixed_asset", href: "/fixed-assets/new", label: "fixed asset", may: "assets.manage", fill: "open", names: ["fixed asset", "asset"] },
   { id: "project", href: "/projects/new", label: "project", may: "projects.manage", fill: "open", names: ["project"] },
