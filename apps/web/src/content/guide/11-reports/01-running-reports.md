@@ -105,8 +105,8 @@ way. They are printed under the report's title, written at the top of the CSV an
 
 | Filter | What it finds |
 | --- | --- |
-| **Number** | The whole number, in capitals or not: **inv-0012** finds INV-0012 but not INV-00120. On the general ledger, journal report and transaction list it also finds a payment's reference, a journal's number (such as **JE-14**), a deposit (**DEP-3**) or a transfer (**TRF-2**), and the entries that reverse them. On a tax worksheet, the document's number or their reference. |
-| **Their reference** | The customer's or supplier's own number, anywhere in it: **R-10** finds R-100. On the payments lists, the payments applied to a document with that reference. |
+| **Number** | The whole number, in capitals or not, yours or theirs: **inv-0012** finds INV-0012 but not INV-00120, and **R-100** finds the bill the supplier numbered R-100, or the expense with that receipt number. On the general ledger, journal report and transaction list it also finds a payment's reference or cheque number, a journal's number (such as **JE-14**), a deposit (**DEP-3**, or the number of its slip) or a transfer (**TRF-2**), and the entries that reverse them. On a tax worksheet, the document's number or their reference. |
+| **Their reference** | The customer's or supplier's own number, anywhere in it: **R-10** finds R-100. Use it when you have only part of their number. On the payments lists, the payments applied to a document with that reference. |
 | **Account** | One or more accounts. Tick **With their sub-accounts** to add the accounts under them. On the invoice and bill lists: the documents with a line on the account. On the payments lists: the account the money went into or came out of. |
 | **Account codes from** and **to** | On the financial statements: the accounts whose codes fall in the range, the two codes included. **6000** to **6999** shows the accounts from 6000 up to 6999. Leave one empty for "from" or "up to". |
 | **Kind of account** | Accounts of one kind, such as **Expense accounts**. |

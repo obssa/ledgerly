@@ -245,7 +245,7 @@ export function FilterFields({ report, filters, choices, accounts, rates, hide =
             </select></div>
         )}
       </div>
-      <p id="filter-several" className="mt-2 text-[12px] text-muted">{SEVERAL} Number finds the whole number in any case; their reference and words are found anywhere.</p>
+      <p id="filter-several" className="mt-2 text-[12px] text-muted">{SEVERAL} Number finds the whole number in any case, ours or theirs (the number on a supplier invoice, a receipt or a cheque); their reference and words are found anywhere.</p>
     </details>
   );
 }

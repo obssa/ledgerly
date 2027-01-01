@@ -47,8 +47,9 @@ The statement starts with **Balance brought forward**, lists every bill, credit 
 
 ![Ethio Telecom's statement, with bills, a credit and a payment](shot:purchases-supplier-statement)
 
-The default columns are **Date**, **Transaction type**, **No.**, **Supplier inv. no.**, **Memo**, **Due date**,
-**Billed**, **Paid** and **We owe**, plus **Foreign amount** and **Currency** when there are foreign-currency bills.
+The default columns are **Date**, **Transaction type**, **No.**, **Supplier inv. no.** (when a bill has one), **Memo**,
+**Due date**, **Billed**, **Paid** and **We owe**, plus **Foreign amount** and **Currency** when there are
+foreign-currency bills.
 Open **Customize: columns** to add **Journal no.**, **Open balance**, **Exchange rate** or **Created by**, or to take
 columns away.
 

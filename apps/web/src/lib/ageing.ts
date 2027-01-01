@@ -60,8 +60,12 @@ export const AGE_COLUMNS: ColumnDef<AgeColumn>[] = [
   { key: "created_by", label: "Created by", group: "People", kind: "text" },
   { key: "posted_by", label: "Posted by", group: "People", kind: "text" },
 ];
-/** The ageing detail: date, type, number, name, due date, past due, amount, open balance (and the foreign ones). */
-export const AGE_DEFAULTS: AgeColumn[] = ["date", "type", "number", "name", "due_date", "days_past_due", "amount", "open_balance", "foreign_open_balance", "currency"];
+/**
+ * The ageing detail: date, type, number, their number when an item carries one (AGE_THEIRS), name, due date, past due,
+ * amount, open balance (and the foreign ones).
+ */
+export const AGE_DEFAULTS: AgeColumn[] = ["date", "type", "number", "reference", "name", "due_date", "days_past_due", "amount", "open_balance", "foreign_open_balance", "currency"];
+export const AGE_THEIRS: AgeColumn[] = ["reference"];
 export const AGE_FOREIGN: AgeColumn[] = ["foreign_amount", "foreign_open_balance", "currency", "exchange_rate"];
 export const AGE_GROUPS = [["age", "Ageing period"], ["name", "Customer or supplier"]] as const;
 export type AgeGroup = (typeof AGE_GROUPS)[number][0];
@@ -100,7 +104,7 @@ export function ageRows(ageing: ArAgeing): AgeRow[] {
   const credits = (ageing.not_applied ?? []).map((c): AgeRow => {
     const foreign = c.currency !== base;
     return {
-      id: c.id, contact_id: c.contact_id, date: c.date, type: c.type, number: c.number, reference: c.reference, memo: c.memo ?? null,
+      id: c.id, contact_id: c.contact_id, date: c.date, type: c.type, number: c.number, reference: c.reference && c.reference !== c.number ? c.reference : null, memo: c.memo ?? null,
       name: names.get(c.contact_id) ?? "", due_date: null, days_past_due: null, age: "not_applied",
       amount: neg(c.base_total), open_balance: c.amount,
       foreign_amount: foreign ? neg(c.total) : null, foreign_open_balance: foreign ? neg(c.open) : null,

@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { listQuery, listSearch } from "@/lib/lists";
 import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -17,16 +18,20 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/pur
   const period = await getReportPeriod(q, "all");
   const list = await getRequisitions(listQuery(q, period.picked));
   if (!list) redirect("/no-access");
+  // Find by number, what it is for, supplier or who asked (step 13's search box), kept in the address with the period.
+  const search = listSearch(q);
+  const keep = { search: search || undefined };
   return (
     <>
       <PageTitle title="Purchase requisitions" actions={<Link href="/purchase-requisitions/new" className="btn btn-primary">+ New requisition</Link>} />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={keep} />
+      <ListSearch path="/purchase-requisitions" picked={period.picked} keep={keep} search={search} label="Number, what it is for, supplier or who asked" name="Find a requisition" />
       <Card className="max-w-[1100px]" label="Purchase requisitions">
         <p className="mb-3 text-sm text-muted">
           Ask for something to be bought; someone who approves bills decides, and an approved requisition becomes a purchase order to a supplier.
           {list.can.see_all ? " You see every submitted requisition, and your own drafts." : " You see your own requisitions."}
         </p>
-        {list.data.length === 0 ? <p className="text-sm text-muted">No requisitions yet.</p> : (
+        {list.data.length === 0 ? <p className="text-sm text-muted">{search ? `No requisition found for "${search}" in this period.` : "No requisitions yet."}</p> : (
           <div className="relative overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">Date</th><th scope="col">No.</th><th scope="col">Requested by</th><th scope="col">What it is for</th><th scope="col">Supplier</th>

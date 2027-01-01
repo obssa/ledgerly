@@ -15,9 +15,11 @@ use Tests\TestCase;
 
 /**
  * Step 13: Ctrl+K's lookup by number (GET search/documents). A number typed anywhere in the app finds the document,
- * payment, refund, deposit, transfer or manual journal that carries it: the whole number, capitals or not, or only its
- * figure, the same matching as the assistant's lookup. Each kind is named only to a role that may open its own list,
- * so a role that may not see bills finds no bill. It does not need the assistant, and it only reads.
+ * payment, refund, deposit, transfer, manual journal or purchase requisition that carries it: the whole number,
+ * capitals or not, or only its figure, the same matching as the assistant's lookup. Their number finds it too, as a
+ * whole: the supplier's invoice number, a receipt's, a cheque's, a deposit slip's. Each kind is named only to a role
+ * that may open its own list, so a role that may not see bills finds no bill. It does not need the assistant, and it
+ * only reads.
  */
 final class DocumentSearchTest extends TestCase
 {
@@ -34,7 +36,7 @@ final class DocumentSearchTest extends TestCase
         'invoice' => 'invoices.view', 'credit_note' => 'invoices.view', 'quote' => 'invoices.view', 'sales_order' => 'invoices.view',
         'sales_receipt' => 'invoices.view', 'bill' => 'bills.view', 'vendor_credit' => 'bills.view', 'purchase_order' => 'bills.view',
         'expense' => 'expenses.view', 'payment_received' => 'payments.view', 'payment_made' => 'payments.view', 'refund' => 'payments.view',
-        'deposit' => 'banking.view', 'transfer' => 'banking.view', 'journal' => 'accounting.view',
+        'deposit' => 'banking.view', 'transfer' => 'banking.view', 'journal' => 'accounting.view', 'requisition' => 'bills.request',
     ];
 
     /** @var array<string, string> */
@@ -136,6 +138,77 @@ final class DocumentSearchTest extends TestCase
 
         // It only read: nothing was written anywhere it could have been.
         $this->assertSame($before, $this->written());
+    }
+
+    public function test_their_number_finds_the_record_as_our_number_does(): void
+    {
+        $c = $this->c;
+        $owner = $this->lastUser;
+        // A payment made by cheque, with no reference of its own; and a requisition a salesperson is still writing.
+        $cheque = $this->postJson('/api/v1/payments-made', ['contact_id' => $c['supplier'], 'account_id' => $c['bank'], 'payment_date' => '2026-11-09',
+            'method' => 'cheque', 'cheque_number' => 'CQ-4410', 'currency' => 'ETB', 'amount' => '10',
+            'allocations' => [['bill_id' => $c['posted_bill'], 'amount' => '10']]], $this->h)->assertCreated()->json('id');
+        $asker = $this->member('sales');
+        $this->actingAs($asker, 'sanctum');
+        $requisition = $this->postJson('/api/v1/purchase-requisitions', ['number' => 'REQ-4410', 'reason' => 'Cups for the counter', 'currency' => 'ETB',
+            'lines' => [['description' => 'Paper cups', 'quantity' => '4', 'unit_price' => '350', 'account_id' => $c['rent']]]], $this->h)->assertCreated()->json('id');
+
+        // A draft requisition is its requester's alone: not another person who may ask, not the owner.
+        $this->assertSame([['requisition', $requisition]], $this->found('req-4410'));
+        $this->actingAs($this->member('sales'), 'sanctum');
+        $this->assertSame([], $this->found('REQ-4410'));
+        $this->actingAs($owner, 'sanctum');
+        $this->assertSame([], $this->found('REQ-4410'));
+        // Submitted: whoever approves or orders finds it; someone who may only ask still finds their own alone.
+        $this->actingAs($asker, 'sanctum');
+        $this->postJson("/api/v1/purchase-requisitions/{$requisition}/submit", [], $this->h)->assertOk();
+        $this->actingAs($this->member('sales'), 'sanctum');
+        $this->assertSame([], $this->found('REQ-4410'));
+        $this->actingAs($this->member('viewer'), 'sanctum');
+        $this->assertSame([], $this->found('REQ-4410'), 'a viewer may not ask for purchases');
+        $this->actingAs($owner, 'sanctum');
+        $before = $this->written();
+        $asked = $this->getJson(self::ROUTE . '?number=REQ-4410', $this->h)->assertOk();
+        $this->assertSame([['requisition', $requisition, 'REQ-4410', null, 'requested', 'Cups for the counter']],
+            array_map(fn (array $r): array => [$r['kind'], $r['id'], $r['number'], $r['reference'], $r['status'], $r['name']], $asked->json('data')));
+
+        // An expense by the number on its receipt, capitals or not: named with both numbers.
+        $expense = $this->getJson(self::ROUTE . '?number=r-7781', $this->h)->assertOk();
+        $this->assertSame([['expense', $c['expense'], 'R-7781']], array_map(fn (array $r): array => [$r['kind'], $r['id'], $r['reference']], $expense->json('data')));
+        $this->assertSame((string) $this->owner()->table('documents')->where('id', $c['expense'])->value('number'), $expense->json('data.0.number'));
+        // A purchase order by the supplier's reference, a supplier credit by the supplier's own credit number.
+        $this->assertSame([['purchase_order', $c['purchase_order']]], $this->found('po-ref'));
+        $this->assertSame([['vendor_credit', $c['supplier_credit']]], $this->found('RC-1'));
+        // A deposit by the number of its slip, a payment by its cheque's.
+        $slip = $this->getJson(self::ROUTE . '?number=slip-31', $this->h)->assertOk();
+        $this->assertSame([['deposit', $c['deposit'], 'DEP-' . $c['deposit_number'], 'SLIP-31']],
+            array_map(fn (array $r): array => [$r['kind'], $r['id'], $r['number'], $r['reference']], $slip->json('data')));
+        $paid = $this->getJson(self::ROUTE . '?number=cq-4410', $this->h)->assertOk();
+        $this->assertSame([['payment_made', $cheque, 'CQ-4410']], array_map(fn (array $r): array => [$r['kind'], $r['id'], $r['reference']], $paid->json('data')));
+
+        // Their number is matched as a whole, never by its figure or a part, and nothing typed is a wildcard.
+        foreach (['R-778', '7781', 'R_7781', 'SLIP-3', '31', 'CQ-441', 'PO-RE'] as $typed) {
+            $this->assertSame([], $this->found($typed), $typed);
+        }
+        // A figure finds our own numbers alone: the requisition REQ-4410, never the cheque CQ-4410.
+        $this->assertSame([['requisition', $requisition]], $this->found('4410'));
+
+        // It only read.
+        $this->assertSame($before, $this->written());
+
+        // Another company has the same receipt number on an expense of its own, and none of the rest: it finds its own alone.
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
+        $hb = ['X-Company-Id' => $b['company'], 'Accept' => 'application/json'];
+        $theirs = fn (string $typed): array => array_map(fn (array $r): array => [$r['kind'], $r['id']],
+            $this->getJson(self::ROUTE . '?' . http_build_query(['number' => $typed]), $hb)->assertOk()->json('data'));
+        $this->assertSame([['expense', $b['expense']]], $theirs('R-7781'));
+        foreach (['CQ-4410', 'REQ-4410', 'SLIP-31'] as $typed) {
+            $this->assertSame([], $theirs($typed), "company B for {$typed}");
+        }
+        // And B, asking in company A, is refused.
+        $this->getJson(self::ROUTE . '?number=R-7781', $this->h)->assertForbidden();
     }
 
     public function test_each_kind_is_named_only_to_a_role_that_may_open_its_list(): void

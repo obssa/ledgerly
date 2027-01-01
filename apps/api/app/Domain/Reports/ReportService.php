@@ -634,7 +634,7 @@ final class ReportService
     public const GL_MAX_LINES = 5000;
 
     /** The fields of each general ledger line (Customize, Columns); also the list a saved report may keep. */
-    public const LEDGER_COLUMNS = ['date', 'type', 'number', 'entry', 'name', 'memo', 'split', 'due_date', 'debit', 'credit', 'amount', 'balance',
+    public const LEDGER_COLUMNS = ['date', 'type', 'number', 'their_reference', 'entry', 'name', 'memo', 'split', 'due_date', 'debit', 'credit', 'amount', 'balance',
         'foreign_amount', 'foreign_balance', 'currency', 'exchange_rate', 'location', 'class', 'project', 'created_by', 'created_at', 'posted_by',
         'modified_by', 'modified_at'];
 
@@ -776,6 +776,7 @@ final class ReportService
             ->join('accounts as la', fn ($j) => $j->on('la.company_id', '=', 'l.company_id')->on('la.id', '=', 'l.account_id'))
             ->select(['l.id as line_id', 'l.account_id', 'l.amount_txn', 'l.entry_date as date', 'e.id as entry_id', 'e.number as entry', 'e.source_type', 'e.status', 'e.memo', 'l.description',
                 'c.name as contact', 'l.debit', 'l.credit', 'd.id as document_id', 'p.id as payment_id', 'd.due_date', 'cu.name as created_by', 'pu.name as posted_by',
+                'd.reference as their_reference',   // their number on the document: the supplier's, the receipt's, the customer's
                 'loc.name as location', 'cls.name as class', 'prj.name as project'])
             // A refund is a payment of kind 'refund': told apart here, so it reads and opens as a refund.
             ->selectRaw("coalesce(d.type, CASE WHEN p.kind = 'refund' THEN 'refund' WHEN p.direction = 'in' THEN 'payment_received' WHEN p.direction = 'out' THEN 'payment_made' END, e.source_type) AS type")
@@ -828,7 +829,8 @@ final class ReportService
             'source_type' => $l->source_type, 'status' => $l->status, 'memo' => $l->memo,
             'description' => $l->description, 'contact' => $l->contact, 'debit' => $d->toDecimalString(), 'credit' => $c->toDecimalString(),
             'amount' => $d->minus($c)->toDecimalString(),
-            'type' => $l->type, 'number' => $l->number, 'document_id' => $l->document_id, 'payment_id' => $l->payment_id, 'due_date' => $l->due_date,
+            'type' => $l->type, 'number' => $l->number, 'their_reference' => $l->their_reference ?? null,
+            'document_id' => $l->document_id, 'payment_id' => $l->payment_id, 'due_date' => $l->due_date,
             'split' => $l->split, 'foreign_amount' => $l->foreign_amount, 'currency' => $l->currency, 'exchange_rate' => $l->exchange_rate,
             'location' => $l->location, 'class' => $l->class, 'project' => $l->project, 'created_by' => $l->created_by, 'posted_by' => $l->posted_by,
             'created_at' => $created,

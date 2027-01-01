@@ -22,7 +22,7 @@ export function numberToFind(typed: string): string | null {
 }
 
 export type FoundKind = "invoice" | "credit_note" | "quote" | "sales_order" | "sales_receipt" | "bill" | "vendor_credit" | "purchase_order"
-  | "expense" | "payment_received" | "payment_made" | "refund" | "deposit" | "transfer" | "journal";
+  | "expense" | "payment_received" | "payment_made" | "refund" | "deposit" | "transfer" | "journal" | "requisition";
 
 /** The part of the menu a kind belongs to, for its icon. */
 export type FoundIcon = "sales" | "purchases" | "bank" | "books";
@@ -44,7 +44,15 @@ const FOUND: Record<FoundKind, { label: string; path: string; icon: FoundIcon }>
   deposit: { label: "Deposit", path: "/banking/deposits", icon: "bank" },
   transfer: { label: "Transfer", path: "/banking/transfers", icon: "bank" },
   journal: { label: "Journal entry", path: "/journal", icon: "books" },
+  requisition: { label: "Purchase requisition", path: "/purchase-requisitions", icon: "purchases" },
 };
+
+/**
+ * What their number on a record is called (`reference` in the API's answer): the cheque's number on a payment or a
+ * refund, the slip's on a deposit, and on a document the number its supplier or customer gave it.
+ */
+const theirs = (kind: FoundKind): string =>
+  kind === "payment_received" || kind === "payment_made" || kind === "refund" ? "cheque" : kind === "deposit" ? "slip" : "their no.";
 
 const isFoundKind = (v: unknown): v is FoundKind => typeof v === "string" && Object.hasOwn(FOUND, v);
 
@@ -52,16 +60,20 @@ const isFoundKind = (v: unknown): v is FoundKind => typeof v === "string" && Obj
 export interface FoundRow { key: string; href: string; label: string; context: string; icon: FoundIcon }
 
 /**
- * The rows for what the API found, in its order (newest first). A bill found by the supplier's own number shows that
- * number with ours beside it; a draft without a number yet says so. A kind this app does not know is left out.
+ * The rows for what the API found, in its order (newest first). A bill shows the supplier's own number with ours beside
+ * it; any other record shows our number, and their number after its name ("their no. R-7781", "cheque 000123",
+ * "slip SLIP-31"), so a record found by either number says both. A payment with no reference is named by its cheque;
+ * a draft without a number yet says so. A kind this app does not know is left out.
  * `date` writes a date the company's way (lib/dates), as the record's own list shows it.
  */
 export function foundRows(found: FoundRecord[], date: (iso: string) => string = (iso) => iso): FoundRow[] {
   return found.flatMap((r): FoundRow[] => {
     if (!isFoundKind(r.kind) || typeof r.id !== "string" || r.id === "") return [];
-    const own = r.number ?? "Draft";
-    const label = r.kind === "bill" && r.reference ? `${r.reference}${r.number ? ` (our ${r.number})` : ""}` : own;
-    const context = [FOUND[r.kind].label, r.name, r.date ? date(r.date) : null].filter(Boolean).join(" · ");
+    const word = theirs(r.kind);
+    // Their number is the label of a bill, and of a payment that has no reference of its own: not said again beside it.
+    const named = Boolean(r.reference) && (r.kind === "bill" || (word === "cheque" && !r.number));
+    const label = !named ? r.number ?? "Draft" : r.kind === "bill" ? `${r.reference}${r.number ? ` (our ${r.number})` : ""}` : `Cheque ${r.reference}`;
+    const context = [FOUND[r.kind].label, r.name, r.reference && !named ? `${word} ${r.reference}` : null, r.date ? date(r.date) : null].filter(Boolean).join(" · ");
     return [{ key: `found:${r.kind}:${r.id}`, href: `${FOUND[r.kind].path}/${encodeURIComponent(r.id)}`, label, context, icon: FOUND[r.kind].icon }];
   });
 }

@@ -9,6 +9,7 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Purchases\PurchaseRequisitions;
 use App\Domain\Sales\DocumentNumbers;
 use App\Domain\Sales\Models\Contact;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
 use Illuminate\Contracts\Database\Query\Builder;
@@ -36,12 +37,15 @@ final class PurchaseRequisitionController extends Controller
     {
         $this->authorizeCompany('bills.request');
         $range = $this->dateRange($request);
+        // The search box: the number, what is wanted, the supplier asked for, or who asked (ListSearch).
+        $search = ListSearch::text($request->validate(['search' => ['nullable', 'string', 'max:60']])['search'] ?? null);
         $all = $this->seesAll();
         $me = $request->user()->getKey();
         $rows = DB::table('purchase_requisitions as r')->join('users as u', 'u.id', '=', 'r.requested_by')->leftJoin('contacts as c', 'c.id', '=', 'r.contact_id')
             ->when(! $all, fn ($q) => $q->where('r.requested_by', $me))
             // A draft is its requester's until it is submitted.
             ->where(fn ($q) => $q->where('r.status', '<>', 'draft')->orWhere('r.requested_by', $me))
+            ->when($search !== '', fn ($q) => ListSearch::apply($q, $search, ['r.number', 'r.reason', 'c.name', 'u.name']))
             ->when(true, fn ($q) => $this->withinDates($q, 'r.created_at', $range, timestamp: true))   // the period asked for (FiltersByDate)
             ->orderByRaw("CASE r.status WHEN 'requested' THEN 0 WHEN 'approved' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END")->orderByDesc('r.created_at')->limit(500)
             ->select(['r.id', 'r.number', 'r.status', 'r.reason', 'r.needed_by', 'r.created_at', 'r.purchase_order_id', 'u.name as requested_by_name', 'r.requested_by',

@@ -120,6 +120,10 @@ Each account opens with its balance at the start of the period, then one row per
 **No.**, **Name**, **Memo/Description**, **Split** (the other account of the entry), **Debit**, **Credit** and
 **Balance**. Click the account's name to open it in the chart of accounts.
 
+An account with a line from a bill, an expense or another document that carries the supplier's or customer's own number
+also shows **Supplier or customer ref.** beside **No.**: your number and theirs side by side. It is the same on the
+journal report, the transaction list and a statement.
+
 An invoice, bill, deposit or journal that was edited shows once, under its number, with the figures as they stand: an
 edit adds no reversal line here or in any other report. The version before each edit is in the transaction's
 **History**. A line marked as a reversal is there only because someone clicked **Reverse** or **Void**.
@@ -152,7 +156,7 @@ Every journal entry of a period with all its lines: the books as a list of debit
 4. Click **Run report**.
 
 Each entry shows its lines with **Date**, **Transaction type**, **No.**, **Name**, **Memo/Description**, **Account**,
-**Debit** and **Credit**. Up to 5,000 lines are shown; for more, choose a shorter period or one transaction type.
+**Debit** and **Credit**, and **Supplier or customer ref.** when a line's document has their number. Up to 5,000 lines are shown; for more, choose a shorter period or one transaction type.
 **Reversals** lists the entries made by **Reverse** and **Void**. An edited entry is listed once, as it stands; to see
 the versions before, tick **Show earlier versions of edited entries** on **Accounting › Journal entries**.
 
@@ -170,7 +174,10 @@ Every transaction of a period, in date order, one row each.
    **Amount** is what **Amount from** and **to** compare.
 4. Click **Run report**.
 
-The columns are **Date**, **Transaction type**, **No.**, **Name**, **Memo**, **Account**, **Amount** and **Posted by**.
+The columns are **Date**, **Transaction type**, **No.**, **Name**, **Memo**, **Account**, **Amount** and **Posted by**,
+and **Supplier or customer ref.** when a transaction has their number. **No.** is the number you know the transaction
+by: a document's number, a payment's reference, a manual journal's own journal number, **DEP-** or **TRF-** and a
+number for a deposit or a transfer, and **JE-** and a number for an entry with none of its own.
 Click a number to open the document or entry. Open **Customize: columns, sort and grouping** to add columns (such as
 **TIN**, **Tax**, **Location** or **Last modified by**), sort, or group by **Transaction type** or **Month**. See
 [Customize, sort and group the lists](guide:reports/receivables-and-payables#customize-sort-and-group-the-lists).

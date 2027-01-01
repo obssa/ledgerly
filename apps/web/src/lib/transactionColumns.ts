@@ -52,13 +52,15 @@ export const COLUMNS: ColumnDef<TxColumn>[] = [
 ];
 const KEYS = new Set<string>(COLUMNS.map((c) => c.key));
 export const FOREIGN: readonly TxColumn[] = ["foreign_amount", "foreign_open_balance", "currency", "exchange_rate"];
+/** Their numbers: standard on the lists that can carry one, and left out when no row does (lib/columns withoutEmpty). */
+export const THEIR_NUMBERS: readonly TxColumn[] = ["reference", "applied_to_reference"];
 export const column = (key: TxColumn) => COLUMNS.find((c) => c.key === key)!;
 export const isMoney = (key: TxColumn) => column(key).kind === "money";
 
 /** The reports, each with the default columns, sort and grouping, and what it lists. */
 export const TX_REPORTS = {
   "transaction-list": { api: "transactions", title: "Transaction list by date", fallback: "this_month",
-    columns: ["date", "type", "number", "name", "memo", "account", "amount", "posted_by"], group: "none", statuses: false },
+    columns: ["date", "type", "number", "reference", "name", "memo", "account", "amount", "posted_by"], group: "none", statuses: false },
   "invoice-list": { api: "invoices", title: "Invoice list", fallback: "this_fiscal_year_to_date",
     columns: ["date", "number", "name", "due_date", "amount", "open_balance", "status", "created_by"], group: "none", statuses: true },
   "open-invoices": { api: "open_invoices", title: "Open invoices", fallback: "all",

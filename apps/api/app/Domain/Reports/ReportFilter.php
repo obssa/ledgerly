@@ -21,10 +21,12 @@ use Illuminate\Validation\ValidationException;
  * and bill lists, open invoices, unpaid bills, and payments received and made. Grown from the general ledger's own
  * filter, so an amount on any report still opens exactly the lines it is made of.
  *
- *   Number           the transaction's own number, as the No. column shows it: an invoice's, bill's, credit's, cash
- *                    sale's or expense's number, an order's (the deposits taken against it), a payment's reference, a
- *                    journal's number or reference, DEP- and a deposit's number, TRF- and a transfer's, JE- and an
- *                    entry's (EntryNumbers). The whole number, in any case; the entries that reverse it come with it.
+ *   Number           the transaction's number, ours or theirs. Ours, as the No. column shows it: an invoice's, bill's,
+ *                    credit's, cash sale's or expense's number, an order's (the deposits taken against it), a payment's
+ *                    reference, a journal's number or reference, DEP- and a deposit's number, TRF- and a transfer's,
+ *                    JE- and an entry's (EntryNumbers). Theirs, as someone else wrote it on the record: the supplier's
+ *                    invoice number, a receipt's, the customer's order number, a cheque's number, a deposit slip's.
+ *                    The whole number, in any case; the entries that reverse it come with it.
  *   Their reference  the supplier's or customer's own number on the document (a payment: on what it paid), anywhere in it.
  *   Account          one or several, each with its sub-accounts when asked; or a kind of account.
  *   Name             customers and suppliers, several, or "none": matched the way the Name column is worked out (the
@@ -591,8 +593,8 @@ final class ReportFilter
     }
 
     /**
-     * Whether an open item of the ageing (OpenItems) is in the filter: its customer or supplier, its own number (whole,
-     * any case), their reference (anywhere in it), its currency.
+     * Whether an open item of the ageing (OpenItems) is in the filter: its customer or supplier, its number (ours or
+     * theirs, whole, any case), their reference (anywhere in it), its currency.
      *
      * @param  array<string, mixed>  $item
      */
@@ -601,7 +603,8 @@ final class ReportFilter
         if ($this->names !== null && ! in_array(strtolower((string) ($item['contact_id'] ?? '')), $this->names, true)) {
             return false;
         }
-        if ($this->number !== null && mb_strtolower((string) ($item['number'] ?? '')) !== mb_strtolower($this->number)) {
+        if ($this->number !== null && ! in_array(mb_strtolower($this->number),
+            [mb_strtolower((string) ($item['number'] ?? '')), mb_strtolower((string) ($item['reference'] ?? ''))], true)) {
             return false;
         }
         if ($this->reference !== null && ! str_contains(mb_strtolower((string) ($item['reference'] ?? '')), mb_strtolower($this->reference))) {
@@ -855,7 +858,7 @@ final class ReportFilter
         $q = DB::table('documents as fd')->where('fd.company_id', $companyId)->select('fd.id');
         $lines = fn (Builder $s) => $s->from('document_lines as fl')->whereColumn('fl.company_id', 'fd.company_id')->whereColumn('fl.document_id', 'fd.id');
         if ($this->number !== null) {
-            $q->whereRaw('lower(fd.number) = ?', [mb_strtolower($this->number)]);
+            self::documentNumbered($q, 'fd', $this->number);
         }
         if ($this->reference !== null) {
             $q->where('fd.reference', 'ilike', self::contains($this->reference));
@@ -930,7 +933,9 @@ final class ReportFilter
     {
         $q = DB::table('payments as fp')->where('fp.company_id', $companyId)->select('fp.id');
         if ($this->number !== null) {
-            $q->whereRaw('lower(fp.reference) = ?', [mb_strtolower($this->number)]);
+            // A payment's reference, or its cheque's number (174 and 178 index them).
+            $n = mb_strtolower($this->number);
+            $q->where(fn (Builder $w) => $w->whereRaw('lower(fp.reference) = ?', [$n])->orWhereRaw('lower(fp.cheque_number) = ?', [$n]));
         }
         if ($this->reference !== null) {
             // Their reference: on what the payment paid (Applied to (their nos.)).
@@ -1021,17 +1026,34 @@ final class ReportFilter
             ->select('re.id');
     }
 
+    /**
+     * Number, on a document under $alias (fixed, never from a request): our number or their number on it, each as a whole
+     * and in any case. Fixed expressions with the value bound, as the indexes of 108 and 178 are written.
+     */
+    public static function documentNumbered(Builder $q, string $alias, string $number): Builder
+    {
+        if (! in_array($alias, ['fd', 'nd', 'd'], true)) {
+            throw new \InvalidArgumentException('alias');
+        }
+        $n = mb_strtolower($number);
+
+        return $q->where(fn (Builder $w) => $w->whereRaw("lower({$alias}.number) = ?", [$n])->orWhereRaw("lower({$alias}.reference) = ?", [$n]));
+    }
+
     /** The entries with the number asked for (Number), and the entries that reverse them. */
     private function entriesNumbered(string $companyId): Builder
     {
         $n = mb_strtolower($this->number ?? '');
-        $documents = fn (string $column) => DB::table('documents as nd')->where('nd.company_id', $companyId)->whereRaw('lower(nd.number) = ?', [$n])->select("nd.{$column}");
+        $documents = fn (string $column) => self::documentNumbered(DB::table('documents as nd')->where('nd.company_id', $companyId), 'nd', $n)->select("nd.{$column}");
         $own = fn () => DB::table('journal_entries as ne')->where('ne.company_id', $companyId)
             ->where(function (Builder $w) use ($companyId, $n, $documents) {
-                // An invoice's, bill's, credit's, cash sale's or expense's own number.
+                // An invoice's, bill's, credit's, cash sale's or expense's number: ours, or theirs on it.
                 $w->whereIn('ne.id', self::entriesOfDocuments($companyId, $documents))
-                    // A payment's reference.
-                    ->orWhereIn('ne.id', DB::table('payments as np')->where('np.company_id', $companyId)->whereRaw('lower(np.reference) = ?', [$n])->select('np.journal_entry_id'))
+                    // A payment's reference, or its cheque's number.
+                    ->orWhereIn('ne.id', DB::table('payments as np')->where('np.company_id', $companyId)
+                        ->where(fn (Builder $p) => $p->whereRaw('lower(np.reference) = ?', [$n])->orWhereRaw('lower(np.cheque_number) = ?', [$n]))->select('np.journal_entry_id'))
+                    // A deposit's slip number.
+                    ->orWhereIn('ne.id', DB::table('bank_deposits as ns')->where('ns.company_id', $companyId)->whereRaw('lower(ns.slip_number) = ?', [$n])->select('ns.journal_entry_id'))
                     // A deposit taken against a sales order (161), by the order's number.
                     ->orWhereIn('ne.id', DB::table('payments as op')->where('op.company_id', $companyId)->whereIn('op.deposit_document_id', $documents('id'))->select('op.journal_entry_id'))
                     // A journal's number or reference.

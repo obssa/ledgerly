@@ -23,6 +23,62 @@ final class PurchaseRequisitionTest extends TestCase
     use CompanyFixtures;
     use RefreshLedgerDatabase;
 
+    public function test_the_list_is_searched_by_number_what_it_is_for_supplier_or_who_asked(): void
+    {
+        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $owner = $this->lastUser;
+        $h = ['X-Company-Id' => $c['company']];
+        $expense = (string) $this->owner()->table('accounts')->where(['company_id' => $c['company'], 'code' => '6800'])->value('id');
+        $member = function (string $name) use ($c) {
+            $user = $this->createUser($name, strtolower(str_replace(' ', '.', $name)) . '@example.test');
+            $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $c['company'], 'user_id' => $user->getKey(), 'role' => 'sales']);
+
+            return $user;
+        };
+        $ask = fn (string $number, string $reason, ?string $supplier, array $headers): string => $this->postJson('/api/v1/purchase-requisitions', ['number' => $number,
+            'reason' => $reason, 'contact_id' => $supplier, 'currency' => 'ETB', 'submit' => true,
+            'lines' => [['description' => 'Paper cups', 'quantity' => '4', 'unit_price' => '350', 'account_id' => $expense]]], $headers)->assertCreated()->json('id');
+        $cups = $ask('REQ-CUPS-1', 'Cups for the counter', $c['supplier'], $h);
+        [$selam, $dawit] = [$member('Selam Tesfaye'), $member('Dawit Bekele')];
+        $this->actingAs($selam, 'sanctum');
+        $ink = $ask('REQ-INK-2', 'Printer ink: 50% more', null, $h);
+
+        // The owner sees every submitted requisition, and finds them by any of the four, capitals or not, part of it.
+        $this->actingAs($owner, 'sanctum');
+        $found = fn (string $search): array => array_column($this->getJson('/api/v1/purchase-requisitions?' . http_build_query(['search' => $search]), $h)->assertOk()->json('data'), 'id');
+        $this->assertSame([$cups], $found('req-cups'));
+        $this->assertSame([$ink], $found('printer INK'));
+        $this->assertSame([$cups], $found('coffee supplier'));
+        $this->assertSame([$ink], $found('selam'));
+        $this->assertEqualsCanonicalizing([$cups, $ink], $found('REQ-'));
+        // What is typed is only text: "50%" is itself, an underscore is itself; nothing found is said plainly.
+        $this->assertSame([$ink], $found('50%'));
+        $this->assertSame([], $found('5_%'));
+        $this->assertSame([], $found('REQ_'));
+        $this->getJson('/api/v1/purchase-requisitions?search=' . str_repeat('x', 61), $h)->assertUnprocessable()->assertJsonValidationErrors('search');
+        // Nothing typed: the list as it was, the fixture's withdrawn requisition with them.
+        $this->assertEqualsCanonicalizing([$cups, $ink, $c['requisition']], array_column($this->getJson('/api/v1/purchase-requisitions', $h)->assertOk()->json('data'), 'id'));
+
+        // Someone who may only ask searches their own: Selam finds hers, Dawit finds nothing.
+        $this->actingAs($selam, 'sanctum');
+        $this->assertSame([$ink], $found('REQ-'));
+        $this->actingAs($dawit, 'sanctum');
+        $this->assertSame([], $found('REQ-'));
+        // A viewer may not list them at all, searched or not.
+        $viewer = $this->createUser('Vera Viewer', 'vera.viewer@example.test');
+        $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $c['company'], 'user_id' => $viewer->getKey(), 'role' => 'viewer']);
+        $this->actingAs($viewer, 'sanctum');
+        $this->getJson('/api/v1/purchase-requisitions?search=REQ-', $h)->assertForbidden();
+
+        // Another company's owner finds none of them, in their own company or asking in this one.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
+        $this->assertSame([], array_column($this->getJson('/api/v1/purchase-requisitions?search=REQ-', ['X-Company-Id' => $b['company']])->assertOk()->json('data'), 'id'));
+        $this->getJson('/api/v1/purchase-requisitions?search=REQ-', $h)->assertForbidden();
+    }
+
     public function test_a_requisition_is_drafted_submitted_approved_and_ordered_as_asked(): void
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);

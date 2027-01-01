@@ -104,6 +104,12 @@ final class TransactionReport
             $row['source'] = $def['source'] === 'ledger'
                 ? EntryNumbers::sourceOf($numbers, (string) $row['entry_id'])
                 : EntryNumbers::sourceFor((string) $row['type'], (string) $row['subject_id'], $row['number']);
+            // On the list of entries, the number people see (EntryNumbers): a manual journal's own Journal no., DEP- and a
+            // deposit's number, TRF- and a transfer's; an entry with none of its own shows JE- and the entry's number.
+            $shown = $def['source'] === 'ledger' ? ($numbers[(string) $row['entry_id']]['display_number'] ?? null) : null;
+            if ($shown !== null && $shown !== '') {
+                $row['number'] = $shown;
+            }
             $row['created_at'] = RecordHistory::iso($row['created_at']);
             $row['modified_by'] = $change !== null ? ($change['by'] ?? ($change['system'] ? 'Evenbooks' : null)) : $row['created_by'];
             $row['modified_at'] = $change['at'] ?? $row['created_at'];
@@ -130,7 +136,7 @@ final class TransactionReport
         return "
             SELECT je.id AS row_id, je.id::text AS id, je.entry_date::text AS date,
                 coalesce(d.type, CASE WHEN p.kind = 'refund' THEN 'refund' WHEN p.direction = 'in' THEN 'payment_received' WHEN p.direction = 'out' THEN 'payment_made' END, je.source_type) AS type,
-                coalesce(d.number, p.reference, je.number::text) AS number,
+                coalesce(d.number, p.reference, 'JE-' || je.number::text) AS number,
                 c.name, c.tax_id AS tin, coalesce(je.memo, d.notes) AS memo, d.due_date::text AS due_date,
                 coalesce(d.status, p.status, je.status) AS status,
                 t.base::numeric(20,2)::text AS amount,
