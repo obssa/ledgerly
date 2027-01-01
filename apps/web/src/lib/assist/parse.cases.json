@@ -246,6 +246,8 @@
   {"say": "show Selam Trading in suppliers", "calendar": "gregorian", "expect": {"kind": "find", "list": "suppliers", "text": "Selam Trading", "period": null}},
   {"say": "new transfer", "calendar": "gregorian", "expect": {"kind": "create", "form": "transfer", "said": {}, "unused": []}},
   {"say": "make a transfer of 5000 from cash to bank", "calendar": "gregorian", "expect": {"kind": "create", "form": "transfer", "said": {}, "unused": ["of 5000 from cash to bank"]}},
+  {"say": "new bank deposit", "calendar": "gregorian", "expect": {"kind": "create", "form": "bank_deposit", "said": {}, "unused": []}},
+  {"say": "make a bank deposit", "calendar": "gregorian", "expect": {"kind": "create", "form": "bank_deposit", "said": {}, "unused": []}},
   {"say": "new purchase order for Blue Nile", "calendar": "gregorian", "expect": {"kind": "create", "form": "purchase_order", "said": {}, "unused": ["for Blue Nile"]}},
   {"say": "record a cash sale", "calendar": "gregorian", "expect": {"kind": "create", "form": "cash_sale", "said": {}, "unused": []}},
   {"say": "add a fixed asset", "calendar": "gregorian", "expect": {"kind": "create", "form": "fixed_asset", "said": {}, "unused": []}},

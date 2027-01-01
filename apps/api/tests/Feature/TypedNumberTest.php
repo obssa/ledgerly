@@ -168,11 +168,12 @@ final class TypedNumberTest extends TestCase
         // Saving is not refused for it.
         $this->postJson('/api/v1/expenses', $this->expense(['reference' => 'R-0092']), $this->h)->assertCreated();
 
-        // Another company: its supplier is not one of ours, and our numbers are not its own.
+        // Another company: our numbers are not its own, and our supplier's documents are not among its documents.
         $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');   // signs its owner in
         $hb = ['X-Company-Id' => $b['company']];
         $check(['type' => 'expense', 'number' => 'PV-0042'], $hb)->assertOk()->assertJsonPath('free', true);
-        $theirs(['type' => 'expense', 'contact_id' => $this->c['supplier'], 'reference' => 'R-0092'], $hb)->assertUnprocessable()->assertJsonValidationErrors('contact_id');
+        $theirs(['type' => 'expense', 'contact_id' => $this->c['supplier'], 'reference' => 'R-0092'], $hb)->assertOk()->assertJsonPath('clash', null)->assertJsonPath('message', null);
+        $theirs(['type' => 'expense', 'contact_id' => 'not-an-id', 'reference' => 'R-0092'], $hb)->assertUnprocessable()->assertJsonValidationErrors('contact_id');
         $theirs(['type' => 'expense', 'contact_id' => $b['supplier'], 'reference' => 'R-0092'], $hb)->assertOk()->assertJsonPath('clash', null);
         $this->assertContains($check(['type' => 'expense'], $this->h)->status(), [403, 404]);   // and it is not a member of ours
     }

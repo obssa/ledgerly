@@ -216,6 +216,7 @@ export const CREATE: CreateAction[] = [
   { group: "Purchases", href: "/suppliers/new", label: "Supplier", keywords: "vendor" },
   { group: "Accounting", href: "/journal/new", label: "Journal entry", keywords: "manual journal" },
   { group: "Accounting", href: "/banking/transfers/new", label: "Transfer", keywords: "move money between accounts bank cash wallet" },
+  { group: "Accounting", href: "/banking/deposits/new", label: "Bank deposit", keywords: "deposit slip banked cash cheques payments received undeposited" },
   { group: "Accounting", href: "/products/new", label: "Product or service", keywords: "item" },
   { group: "Accounting", href: "/fixed-assets/new", label: "Fixed asset" },
   { group: "Accounting", href: "/projects/new", label: "Project" },
