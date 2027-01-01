@@ -1329,9 +1329,8 @@ try {
     await row.scrollIntoViewIfNeeded();
     check((await textOf(row.locator("[data-why]"))) === why, `the list does not say why under the greyed account: "${await textOf(row)}"`);
     const paidFrom = await $("#account_id").inputValue();
-    const opened = page.context().waitForEvent("page");
-    await row.locator("a[data-transfer-first]").click();
-    const tab = await opened;
+    // force: the link sits in a greyed choice, and Playwright waits for ever for anything in a disabled one.
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), row.locator("a[data-transfer-first]").click({ force: true })]);
     try {
       await tab.locator("#from_account_id").waitFor();
       check((await tab.locator("#from_account_id").inputValue()) === usd, "the transfer does not open from the USD account");

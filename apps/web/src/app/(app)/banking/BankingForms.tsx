@@ -246,7 +246,7 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
           <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
           <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
         </>;
-        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="flex flex-wrap gap-2">{buttons}</div>;
+        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="col-span-full flex flex-wrap gap-2">{buttons}</div>;
       })()}
     </ActionForm>
   );
