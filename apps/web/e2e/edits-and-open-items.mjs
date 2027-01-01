@@ -1076,7 +1076,8 @@ try {
     const found = await cellsOf("main table tbody tr");
     check(found.length === 1 && found[0].some((c) => c.includes(third)), `the expense list does not find ${third}: ${JSON.stringify(found.slice(0, 3))}`);
     await open(`/expenses?search=${encodeURIComponent(voucher.own)}`);
-    const old = await cellsOf("main table tbody tr");
+    // The list's own "No expense found for …" line names what was searched: only rows of expenses count.
+    const old = (await cellsOf("main table tbody tr")).filter((r) => r.length > 1);
     check(!old.some((r) => r.some((c) => c.includes(voucher.own))), `the expense list still shows ${voucher.own}: ${JSON.stringify(old.slice(0, 3))}`);
     return `${voucher.own} became ${second} from Change number, then ${third} on its edit form; its Activity keeps both`;
   });
