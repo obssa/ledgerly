@@ -37,7 +37,9 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * and why, and shows what an edit never changes: its customer, its currency, the invoice it corrects, and whether the
  * goods came back into stock.
  */
-export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [], numbers }: {
+export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [], numbers, canApprove }: {
+  /** False for a role that saves credits but does not post them: the main button then sends it for approval. */
+  canApprove?: boolean;
   /** How credit notes and supplier credits are numbered (108): the next number shown, and whether a person may type their own. */
   numbers?: Numbering[];
   /** A posted credit note edited after the pop-up on its page: what was confirmed there, sent with the save. */
@@ -275,7 +277,17 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </dl>
       </Card>
       <EntryBar info={<p><span className="text-muted">Credit</span> <strong className="num text-[18px]">{formatMoney(totals.total, invoice.currency)}</strong></p>}>
-        <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button>
+        {posted ? (
+          <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>{pending ? "Saving…" : "Save changes"}</button>
+        ) : (
+          <>
+            {/* As on an invoice or a bill: kept as a draft, or saved and posted in one step (sent for approval by a role that cannot post). */}
+            <button type="submit" name="intent" value="draft" className="btn" disabled={pending || anyNegative}>Save draft</button>
+            <button type="submit" name="intent" value={canApprove === false ? "submit" : "approve"} data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>
+              {pending ? "Saving…" : canApprove === false ? "Save and send for approval" : "Save and post"}
+            </button>
+          </>
+        )}
       </EntryBar>
     </ActionForm>
   );

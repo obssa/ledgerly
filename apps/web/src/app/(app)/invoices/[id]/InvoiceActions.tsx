@@ -107,8 +107,11 @@ export function InvoiceWorkflow({ id, flow, warnings, children }: {
   );
 }
 
-/** The header's main button for a draft: approve and post it, or (a role that cannot post) send it for approval. */
-export function WorkflowButton({ id, step }: { id: string; step: "approve" | "submit" }) {
+/**
+ * The header's main button: Post for a draft, Approve and post for one that waits for approval (someone else's), or,
+ * for a role that cannot post, Send for approval.
+ */
+export function WorkflowButton({ id, step, waiting = false }: { id: string; step: "approve" | "submit"; waiting?: boolean }) {
   const go = useContext(WorkflowContext);
   if (!go) return null;
   return (
@@ -116,7 +119,7 @@ export function WorkflowButton({ id, step }: { id: string; step: "approve" | "su
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="action" value={step} />
       <button type="submit" className="btn btn-primary" disabled={go.pending}>
-        {step === "approve" ? (go.pending ? "Posting…" : "Approve and post") : go.pending ? "Sending…" : "Send for approval"}
+        {step === "approve" ? (go.pending ? "Posting…" : waiting ? "Approve and post" : "Post") : go.pending ? "Sending…" : "Send for approval"}
       </button>
     </ActionForm>
   );

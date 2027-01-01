@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
+import { postSaved } from "@/lib/postSaved";
 import { numberShown, withQuery } from "@/lib/numbering";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
@@ -38,8 +39,10 @@ function refusal(error: unknown): FormState {
 }
 
 /**
- * Records and posts the cash sale at once (the money is already in), or keeps it as a draft (Save draft, E1). The draft
- * being changed (id, with the version it was read at) is saved, and posted too with Save and post.
+ * Saves the cash sale, then posts it (the money is already in), or keeps it as a draft (Save draft, E1). The two are
+ * separate steps, as for an invoice: a posting a rule of the books refuses (a closed period, for example) leaves
+ * the draft, and its page says why. The draft being changed (id, with the version it was read at) is saved, and posted
+ * too with Save and post.
  * A posted cash sale is edited in place with a reason (intent=correct, 155): it keeps its number and shows the new
  * figures, and the API keeps the version before in its history.
  */
@@ -47,7 +50,7 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
   const ctx = await context();
   const existing = text(form, "id");
   const correcting = Boolean(existing) && form.get("intent") === "correct";
-  const intent = form.get("intent") === "draft" ? "draft" : "post";
+  const posting = !correcting && form.get("intent") !== "draft";
   let id: string;
   let was = "";   // the number the form showed, when it was saved under another
   try {
@@ -56,7 +59,7 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     // An edit of a posted cash sale has no draft-or-post choice: it stays posted.
-    const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent };
+    const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent: "draft" };
     const version = Number(text(form, "lock_version"));
     if (existing) {
       id = (await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
@@ -68,7 +71,8 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
   } catch (error) {
     return refusal(error);
   }
-  redirect(withQuery(`/sales-receipts/${encodeURIComponent(id)}`, correcting ? "corrected=1" : "", was));
+  const flag = posting ? await postSaved(id, () => ledgerly.postSalesReceipt(id, ctx)) : "";
+  redirect(withQuery(`/sales-receipts/${encodeURIComponent(id)}`, correcting ? "corrected=1" : "", was, flag));
 }
 
 /** A draft posted from its page: the entry (and any goods out) is made as recording it would have, under its number. */

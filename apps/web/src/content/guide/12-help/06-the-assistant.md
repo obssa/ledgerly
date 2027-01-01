@@ -296,8 +296,8 @@ button, or open WhatsApp and send from there. See
 ## See what a draft will post
 
 On a saved draft invoice, credit note, bill, supplier credit, expense or cash sale, click **What will this do to my
-books?** above the document. The assistant works out the entry with the same steps as **Approve and post** (or
-**Post**), then throws it away, and shows it two ways:
+books?** above the document. The assistant works out the entry with the same steps as **Post** (or **Approve and
+post**, on one awaiting approval), then throws it away, and shows it two ways:
 
 - **In plain words**, for example "Customers owe you 2,645.00 more. Income goes up by 2,300.00, in Sales. VAT you owe
   goes up by 345.00. Stock on hand goes down by 100.00."

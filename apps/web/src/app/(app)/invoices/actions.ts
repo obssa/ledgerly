@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
+import { postSaved } from "@/lib/postSaved";
+import { aboveApprovalLimit, SENT_NOTICE } from "@/lib/refusedPosting";
 import { numberShown, withQuery } from "@/lib/numbering";
 import { invoiceBody } from "@/lib/invoice";
 import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
@@ -48,7 +50,8 @@ function refusal(error: unknown): FormState {
 /**
  * Saves the draft (a new one, or the draft being edited: the form then carries its id and the version it was read at, so
  * a save over someone else's is refused); with intent=approve also posts it, with intent=submit (a role that cannot
- * approve) sends it for approval. Either way the invoice page opens.
+ * approve) sends it for approval. Either way the invoice page opens. A posting that is refused leaves the draft, and
+ * the page says why; one above its maker's approval limit goes for approval in the same step.
  */
 export async function createInvoice(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -79,16 +82,8 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
   const page = withQuery(`/invoices/${encodeURIComponent(id)}`, was);
   const pending = await afterSave("invoice", id, form, ctx, page);
-  if (form.get("intent") === "approve") {
-    try {
-      await ledgerly.approveInvoice(id, ctx);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-      // The draft is saved. A fixed flag, never text in the URL: the invoice page says so, and Approve there says why.
-      if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, "posted=0") } };
-      redirect(withQuery(page, "posted=0"));
-    }
-  }
+  // The draft is saved. A fixed flag, never text in the URL: the invoice page says what became of the posting.
+  const flag = form.get("intent") === "approve" ? await postSaved(id, () => ledgerly.approveInvoice(id, ctx), () => ledgerly.submitInvoice(id, ctx)) : "";
   if (form.get("intent") === "submit") {
     try {
       await ledgerly.submitInvoice(id, ctx);
@@ -97,11 +92,15 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
       // The draft is saved all the same; its page offers Send for approval again.
     }
   }
+  if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, flag) } };
   if (pending) return pending;
-  redirect(page);
+  redirect(withQuery(page, flag));
 }
 
-/** A draft credit note for a posted invoice; it opens on its own page, where it is approved like an invoice. */
+/**
+ * A credit note for a posted invoice: saved, then posted as an invoice is (Save and post), sent for approval by a role
+ * that cannot post, or kept as a draft (Save draft). It opens on its own page, which says what became of the posting.
+ */
 export async function createCreditNote(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const invoiceId = text(form, "invoice_id") ?? "";
@@ -117,7 +116,16 @@ export async function createCreditNote(_: FormState | undefined, form: FormData)
   } catch (error) {
     return refusal(error);
   }
-  redirect(withQuery(`/invoices/${encodeURIComponent(id)}`, was));
+  const flag = form.get("intent") === "approve" ? await postSaved(id, () => ledgerly.approveInvoice(id, ctx), () => ledgerly.submitInvoice(id, ctx)) : "";
+  if (form.get("intent") === "submit") {
+    try {
+      await ledgerly.submitInvoice(id, ctx);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+      // The draft is saved all the same; its page offers Send for approval again.
+    }
+  }
+  redirect(withQuery(`/invoices/${encodeURIComponent(id)}`, was, flag));
 }
 
 /**
@@ -298,8 +306,22 @@ export async function invoiceAction(_: FormState | undefined, form: FormData): P
   const id = text(form, "id") ?? "";
   const action = form.get("action");
   try {
-    if (action === "approve") await ledgerly.approveInvoice(id, ctx);
-    else if (action === "submit") await ledgerly.submitInvoice(id, ctx);
+    if (action === "approve") {
+      try {
+        await ledgerly.approveInvoice(id, ctx);
+      } catch (error) {
+        // Above its maker's limit: a draft goes for approval in the same step. One already waiting cannot be sent
+        // again, so the person is told who has to approve it.
+        if (!aboveApprovalLimit(error)) throw error;
+        try {
+          await ledgerly.submitInvoice(id, ctx);
+        } catch {
+          throw error;
+        }
+        refresh();
+        return { notice: SENT_NOTICE };
+      }
+    } else if (action === "submit") await ledgerly.submitInvoice(id, ctx);
     else if (action === "void") await ledgerly.voidInvoice(id, text(form, "reason") ?? "", ctx, acknowledgeOf(form));
     else if (action === "reject") await ledgerly.rejectInvoice(id, text(form, "reason") ?? "", ctx);
     else return { error: "Unknown action." };

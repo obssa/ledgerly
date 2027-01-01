@@ -25,6 +25,8 @@ import { pdfHref } from "@/lib/documentPdf";
 import { PostingPreview } from "@/components/assist/PostingPreview";
 import { ChangeNumber } from "@/components/ChangeNumber";
 import { postSalesReceipt, voidSalesReceipt } from "../actions";
+import { notPostedLine } from "@/lib/refusedPosting";
+import { refusalFor } from "@/lib/session";
 
 export const metadata = { title: "Cash sale" };
 
@@ -34,7 +36,7 @@ export const metadata = { title: "Cash sale" };
  * posted one is edited in place with a reason (155), credited, printed as a delivery note, or voided from More.
  */
 export default async function SalesReceiptPage({ params, searchParams }: PageProps<"/sales-receipts/[id]">) {
-  const [{ id }, { attachment, corrected, was }] = await Promise.all([params, searchParams]);
+  const [{ id }, { attachment, corrected, was, posted: flag }] = await Promise.all([params, searchParams]);
   const [receipt, history, files, dims, rateNames, methods] = await Promise.all([getSalesReceipt(id), getRecordHistory("sales_receipt", id), getAttachments("sales_receipt", id),
     getLineDimensions(), getTaxRateNames(), getPaymentMethods()]);
   if (!receipt) notFound();
@@ -46,6 +48,8 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
   // Registered with the tax authority, a cash sale is corrected with a credit note, never voided.
   const registered = posted && (submission?.status === "cleared" || submission?.status === "submitted");
   const base = `/sales-receipts/${encodeURIComponent(receipt.id)}`;
+  // A posting refused as the form was saved: the draft's page says why (kept five minutes for this document only).
+  const notPosted = flag === "0" && draft ? notPostedLine(await refusalFor(receipt.id)) : null;
   const canVoid = !voided && Boolean(receipt.can?.void) && submission?.status !== "cleared";
   const canCorrect = posted && Boolean(receipt.can?.correct);
   const canRenumber = posted && Boolean(receipt.can?.renumber);
@@ -86,7 +90,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
         crumbs={<>Cash sale</>}
         title={<>Cash sale <span className="num">{receipt.number}</span></>}
         status={voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}
-        primary={draft && receipt.can?.post ? <PageActionButton name="post" fields={{ id: receipt.id }} label="Post cash sale" busy="Posting…" /> : undefined}
+        primary={draft && receipt.can?.post ? <PageActionButton name="post" fields={{ id: receipt.id }} label="Post" busy="Posting…" /> : undefined}
         edit={draft && receipt.can?.edit ? { href: `${base}/edit`, label: "Edit draft" } : canCorrect ? { href: `${base}/edit`, label: "Edit", warnings: receipt.edit_warnings } : null}
         menus={groups}
       />
@@ -97,7 +101,8 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
           Changes saved. Activity shows what changed, and the version before.
         </p>
       )}
-      {draft && (
+      {notPosted && <p role="status" data-not-posted="" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{notPosted}</p>}
+      {draft && !notPosted && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">
           A draft: nothing is in the books yet and no stock has left. Post it when it is ready, or edit it first.
         </p>

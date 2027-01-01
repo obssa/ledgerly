@@ -62,7 +62,7 @@ wants you to know something. Two common warnings:
 | "… was changed by someone else. Reload it and try again." | Someone saved the same document after you opened it. Reload the page, check their change, and make yours again. |
 | "Someone else changed these settings after you opened them. Reload and try again." | The same, for settings. |
 | "… is already used by another …: every … number is different." | Document numbers are unique. Choose another number, or leave it empty to take the next one. |
-| "… is above the approval limit; someone other than its creator must approve it." | Ask a colleague who can approve to post it. The limit is in **Settings › Accounting**. |
+| "… is above the approval limit; someone other than its creator must approve it." (for an expense, "must post it") | Ask a colleague who can approve to post it. An invoice or bill is sent to them for approval in the same step; an expense stays a draft for them to post. The limit is in **Settings › Accounting**. |
 | "Your role cannot post invoices: make drafts for someone who can to approve." | Save it as a draft and send it for approval. |
 | "The company is not registered for VAT, so this sale cannot carry a VAT rate. …" | Choose no tax on the lines, or turn on VAT registration in **Settings › Accounting**. See [VAT](guide:tax/vat). |
 | "Journal entry … is unbalanced: debits … <> credits …" | A manual journal's debits and credits must be equal. Check the amounts. |

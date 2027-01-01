@@ -15,7 +15,7 @@ import { useAssist } from "./store";
  * (lib/assist/narrative/posting) and as the debit and credit lines. Nothing is asked until it is pressed. The page shows
  * it only on a draft the person may approve or post; here it also waits for the assistant to be offered.
  */
-export function PostingPreview({ kind, id, action }: { kind: PreviewedKind; id: string; action: "approve" | "post" }) {
+export function PostingPreview({ kind, id, action, waiting = false }: { kind: PreviewedKind; id: string; action: "approve" | "post"; /** It waits for approval: the button reads Approve and post. */ waiting?: boolean }) {
   const { offered } = useAssist();
   const { date: written } = useDates();
   const [got, setGot] = useState<Preview | { problem: string } | null | "asking" | undefined>(undefined);
@@ -36,7 +36,7 @@ export function PostingPreview({ kind, id, action }: { kind: PreviewedKind; id: 
     if ("percent" in p) return <span key={i} className="num">{p.percent}%</span>;
     return <span key={i} className="num font-semibold">{formatAmount(p.amount)}</span>;
   };
-  const verb = action === "approve" ? "Approve and post" : "Post";
+  const verb = waiting ? "Approve and post" : "Post";
 
   return (
     <div className="mb-4 print:hidden" data-assist="posting-preview">
