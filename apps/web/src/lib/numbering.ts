@@ -39,3 +39,20 @@ export function suggestedNumber(options: { manualNumbers: boolean; numbers?: { d
   const manual = numbering ? numbering.mode === "manual" : options.manualNumbers;
   return manual ? "" : numbering?.next_number ?? "";
 }
+
+/**
+ * For the page a form's action opens once a new document is saved: "was=<the number the form showed>" when the form
+ * kept the number it was shown and the document was saved under another (that one was taken meanwhile, or the date
+ * moved the sequence), else "". The page says it once (components/entry/NumberField.tsx, NumberSavedNote).
+ */
+export function numberShown(form: FormData, saved: string | null | undefined): string {
+  const shown = form.get("number_suggested");
+  if (typeof shown !== "string" || shown === "" || form.get("number") !== shown || !saved || saved === shown) return "";
+  return `was=${encodeURIComponent(shown)}`;
+}
+
+/** `href` with these "key=value" pairs added to its query; empty ones are left out. */
+export function withQuery(href: string, ...pairs: string[]): string {
+  const add = pairs.filter((p) => p !== "");
+  return add.length === 0 ? href : `${href}${href.includes("?") ? "&" : "?"}${add.join("&")}`;
+}

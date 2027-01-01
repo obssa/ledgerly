@@ -147,6 +147,7 @@ final class ExpenseController extends Controller
             }
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
             $data = $this->validated($request, keep: $expense->payment_method_id);
+            unset($data['number']);   // a posted expense keeps its number: one sent with an edit is not read
 
             return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
@@ -205,6 +206,9 @@ final class ExpenseController extends Controller
                 ->where(fn (Builder $q) => $q->where('is_active', true)->whereIn('subtype', ['bank', 'cash', 'mobile_money']))],
             ...PaymentMethods::rules('payment_method'),
             'reference' => ['nullable', 'string', 'max:60'],   // the receipt's number
+            // The expense's own number: the next in the sequence when none is typed, or the person's own, each once
+            // (SaveInvoiceDraft::draftNumber). Without this rule a number typed on the form never reached it.
+            'number' => ['nullable', 'string', 'max:40'],
             'issue_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'currency' => ['required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],

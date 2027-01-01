@@ -8,6 +8,7 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
 import { StampLine } from "@/components/RecordStamp";
+import { NumberSavedNote } from "@/components/entry/NumberField";
 import { menu, menus } from "@/lib/documentActions";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
@@ -138,7 +139,7 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
   );
 }
 
-export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: string; saved?: boolean }) {
+export async function QuoteView({ kind, id, saved, was }: { kind: QuoteKind; id: string; saved?: boolean; was?: string | string[] }) {
   const [doc, history, files, company, dims, rateNames] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id), getCompanySettings(),
     getLineDimensions(), getTaxRateNames()]);
   if (!doc) notFound();
@@ -210,6 +211,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
         menus={groups}
       />
       <StampLine history={history} />
+      <NumberSavedNote was={was} number={doc.number} />
       {saved && doc.status === "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">
           Saved as a draft. {quote ? "Choose Mark as sent in More to see why it could not be sent." : "Choose Confirm the order to see why it could not be confirmed."}

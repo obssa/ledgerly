@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly, type WithholdingAdvice } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
+import { numberShown, withQuery } from "@/lib/numbering";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
@@ -49,6 +50,7 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
   const correcting = Boolean(existing) && form.get("intent") === "correct";
   const intent = form.get("intent") === "draft" ? "draft" : "post";
   let id: string;
+  let was = "";   // the number the form showed, when it was saved under another
   try {
     const reason = text(form, "reason");
     if (correcting && (!reason || reason.trim().length < 3)) {
@@ -57,9 +59,13 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
     // An edit of a posted expense has no draft-or-post choice: it stays posted.
     const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent };
     const version = Number(text(form, "lock_version"));
-    id = existing
-      ? (await ledgerly.updateExpense(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id
-      : (await ledgerly.createExpense(body, ctx)).id;
+    if (existing) {
+      id = (await ledgerly.updateExpense(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
+    } else {
+      const made = await ledgerly.createExpense(body, ctx);
+      id = made.id;
+      was = numberShown(form, made.number);
+    }
   } catch (error) {
     return refusal(error);
   }
@@ -67,9 +73,10 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
   // A new one saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
   if (!existing) await preparedWithAssistant(form, "expense", id, ctx);
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
-  const pending = await afterSave("expense", id, form, ctx, `/expenses/${encodeURIComponent(id)}`);
+  const page = withQuery(`/expenses/${encodeURIComponent(id)}`, was);
+  const pending = await afterSave("expense", id, form, ctx, page);
   if (pending) return pending;
-  redirect(`/expenses/${encodeURIComponent(id)}`);
+  redirect(page);
 }
 
 /** A draft posted from its page: the entry is made as recording it would have made it, under its number. */

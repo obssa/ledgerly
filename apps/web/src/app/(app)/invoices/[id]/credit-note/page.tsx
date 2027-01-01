@@ -19,7 +19,7 @@ export default async function NewCreditNotePage({ params }: PageProps<"/invoices
       />
       {["posted", "part_paid", "paid"].includes(invoice.status) ? (
         <CreditNoteForm invoice={invoice} taxRates={options.taxRates} projects={options.projects ?? []} tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
-          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} />
+          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} numbers={options.numbers} />
       ) : (
         <p className="text-sm text-muted">Only a posted invoice is credited. Change the draft instead.</p>
       )}

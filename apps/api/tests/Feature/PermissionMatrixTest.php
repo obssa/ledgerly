@@ -93,6 +93,9 @@ final class PermissionMatrixTest extends TestCase
         'PUT api/v1/dimensions/{dimension}' => 'accounting.dimensions',
         'GET api/v1/numbering' => 'company.view',
         'PUT api/v1/numbering' => 'company.manage',
+        // Read-only checks while a form is filled in. The other party's number is read only for a role that may enter that kind.
+        'GET api/v1/numbering/check' => 'company.view',
+        'GET api/v1/numbering/reference-check' => 'company.view&expenses.create',   // the fixture asks about an expense
         'GET api/v1/payment-terms' => 'company.view',
         'GET api/v1/customer-statements' => 'contacts.view',
         'GET api/v1/supplier-statements' => 'contacts.view',

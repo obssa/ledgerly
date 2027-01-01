@@ -121,6 +121,7 @@ accounts, a bill or an expense can add an **Accrued expense**, a **Loan** or a *
 | --- | --- |
 | **Supplier** | Who sent the invoice. Required. |
 | **Bill no.** | The supplier's invoice number. Required, and used only once per supplier. |
+| **Our no.** | Your own number for the bill, for your records: the next in the sequence for the **Bill date**, for example `BILL-0031`. Keep it, or type your own when your company allows custom numbers. Each is used once, and one already used is said as you type. |
 | **Bill date** | The date on the invoice. It decides the VAT period and the exchange rate. |
 | **Terms**, **Due date** | When it must be paid. They come from the supplier; the due date can be changed. |
 | **Currency**, **Exchange rate** | The invoice's currency, and its rate to your company's currency. |

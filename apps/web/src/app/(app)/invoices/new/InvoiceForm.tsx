@@ -36,6 +36,7 @@ import { isSignedDecimal, lineSignProblem, negativeLineNote, totalProblem, type 
 import { DocumentTotals, taxShares } from "@/components/DocumentTotals";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { checkBillNumber, createBill } from "../../bills/actions";
+import { NumberField, TheirNumberField } from "@/components/entry/NumberField";
 import { createExpense, expenseWithholding } from "../../expenses/actions";
 import { createSalesReceipt } from "../../sales-receipts/actions";
 import { createInvoice } from "../actions";
@@ -253,7 +254,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const term = terms.find((t) => t.id === termId);
   // This kind's numbering (108): the next number shown, editable when custom numbers are allowed; a book is typed.
   const numbering = options.numbers?.find((n) => n.doc_type === kind);
-  const manual = numbering ? numbering.mode === "manual" : options.manualNumbers;
+  // A bill's own number is always from the sequence (its Bill no. is the supplier's), so it is never "from a book".
+  const manual = kind !== "bill" && (numbering ? numbering.mode === "manual" : options.manualNumbers);
+  // Discarding a kept draft puts the number field back as the form opened (it holds its own state).
+  const [numberKey, setNumberKey] = useState(0);
   const custom = numbering?.allow_custom ?? true;
   const suggested = manual ? "" : numbering?.next_number ?? "";
   const [currency, setCurrency] = useState(draft?.currency ?? options.baseCurrency);
@@ -908,7 +912,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       {quote && <input type="hidden" name="doc_kind" value={kind} />}
       <div className="flex min-w-0 flex-col gap-4">
         {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
-        <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); }} />
+        <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); setNumberKey((k) => k + 1); }} />
         <AssistNotice fill={fill} notes={fillNotes} />
         {kind === "bill" && !draft && offered && !sending && <ReadBill onRead={readBillIn} />}
         {readFrom?.total && (
@@ -1012,11 +1016,16 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             {(kind === "invoice" || kind === "quote" || kind === "sales_order") && (
               <Field name="reference" label="Customer's PO number" hint="Their own order number, printed on the document" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />
             )}
+            {/* The supplier's own number for the order (their quotation or confirmation): found by it, never carried to the bill. */}
+            {kind === "purchase_order" && (
+              <Field name="reference" label="Supplier's reference" hint="Their quotation or order confirmation number" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />
+            )}
             {onTheSpot && (
               <>
+                {/* Their number: said while it is typed when another of theirs already carries it (a warning, it still saves). */}
                 {kind === "expense"
-                  ? <Field name="reference" label="Receipt number" hint="As printed on the receipt" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />
-                  : <Field name="reference" label="Till slip or transaction number" hint="Optional: the card or wallet transaction" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
+                  ? <TheirNumberField type="expense" contactId={customerId} exceptId={draft?.id} label="Receipt number" hint="As printed on the receipt" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />
+                  : <TheirNumberField type="sales_receipt" contactId={customerId} exceptId={draft?.id} label="Till slip or transaction number" hint="Optional: the card or wallet transaction" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
                 <div>
                   <label className="field-label" htmlFor="paid_from_account_id">{kind === "expense" ? "Paid from" : "Received into"}</label>
                   <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required
@@ -1039,19 +1048,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                   defaultId={draft?.payment_method_id} defaultKind={draft?.payment_method ?? "cash"} invalid={bad("payment_method") || bad("payment_method_id")} />
               </>
             )}
-            {/* A bill shows the supplier's number only: ours (BILL-…) is given in the background, for the records. */}
-            {!revision && !correcting && kind !== "bill" && (
-              <div>
-                <label className="field-label" htmlFor="number">{words.numberLabel}</label>
-                {/* The next number in the sequence, or the person's own (Custom transaction numbers); unique. */}
-                <input className={`field num ${bad("number") ? "!border-bad" : ""}`} id="number" name="number" defaultValue={draft?.number ?? suggested}
-                  readOnly={(!manual && !custom) || (requisition && draft !== undefined)} aria-describedby="number-hint" />
-                {!draft?.number && suggested && <input type="hidden" name="number_suggested" value={suggested} />}
-                <p id="number-hint" className="mt-1.5 text-[12.5px] text-muted">
-                  {requisition && draft ? "A requisition keeps the number it was given."
-                    : manual ? "From your book: each number once." : custom ? "Next in the sequence; type your own if you like (each number once)." : "Next in the sequence."}
-                </p>
-              </div>
+            {/* Our own number: the next in the sequence for the document's date, or the person's own, checked as it is
+                typed (Custom transaction numbers; each once). A bill has two: the supplier's (Bill no.) and ours. */}
+            {!revision && !correcting && (
+              <NumberField key={numberKey} type={kind} label={kind === "bill" ? "Our no." : words.numberLabel} date={requisition ? undefined : issueDate}
+                saved={draft?.number ?? ""} suggested={suggested} suggestedFor={today} manual={manual} custom={custom} exceptId={draft?.id}
+                locked={requisition && draft ? "A requisition keeps the number it was given." : undefined} invalid={bad("number")}
+                what={kind === "bill" ? "Ours, for your records." : undefined} />
             )}
             {!requisition && <div>
               <label className="field-label" htmlFor="issue_date">{({ invoice: "Invoice date", bill: "Bill date", expense: "Payment date", sales_receipt: "Sale date", quote: "Quote date",
@@ -1451,7 +1454,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                   </>
                 )}
                 <p className="mt-3 text-[13px] text-muted">
-                  {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
+                  {kind === "bill" ? "The Bill no. is the supplier's; Our no. is the next in the sequence, or your own."
                     : kind === "expense" && correcting ? "The expense keeps its number."
                     : kind === "sales_receipt" && correcting ? "The cash sale keeps its number."
                     : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}

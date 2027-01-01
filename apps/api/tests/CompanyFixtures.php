@@ -334,6 +334,8 @@ trait CompanyFixtures
             'api/v1/exchange-rates' => ['currency' => 'USD', 'from' => '2026-07-08', 'to' => '2027-07-07'],
             'api/v1/exchange-rates/for-date' => ['currency' => 'USD', 'date' => '2026-11-05'],
             'api/v1/bills/reference-check' => ['contact_id' => $ids['supplier'], 'reference' => 'R-100'],   // the fixture's posted bill (118)
+            'api/v1/numbering/check' => ['type' => 'expense', 'number' => 'EXP-1'],
+            'api/v1/numbering/reference-check' => ['type' => 'expense', 'contact_id' => $ids['supplier'], 'reference' => 'R-100'],
             'api/v1/payments-received/{payment}/reverse', 'api/v1/payments-made/{paymentMade}/reverse', 'api/v1/refunds/{refund}/reverse' => [],
             'api/v1/reports/transactions' => ['report' => 'transactions'],   // every posted entry: the widest of the transaction reports
             'api/v1/stock/on-hand' => ['warehouse_id' => $ids['store'], 'item_ids' => [$ids['stock_item']]],

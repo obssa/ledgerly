@@ -20,12 +20,14 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
 1. Go to **Sales › Cash sales** and click **+ Record a cash sale**. You can also click **New** at the top of any page
    and choose **Cash sale**.
 2. In **Customer**, choose the customer.
-3. In **Till slip or transaction number**, enter the card or wallet transaction number if you have one (optional).
+3. In **Till slip or transaction number**, enter the card or wallet transaction number if you have one (optional). If
+   another cash sale to the same customer already has it, a note says so as you type; you can still save.
 4. In **Received into**, choose the account the money went into, for example the cash box or the bank account.
 5. In **Payment method**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money**, **Cheque**,
    **Other**, or one of your company's own, such as **Telebirr**. **+ Add new** adds another: see
    [Payment methods of your own](guide:sales/payments-received#payment-methods-of-your-own).
-6. Check the **Sales receipt no.** and the **Sale date**.
+6. Check the **Sales receipt no.** and the **Sale date**. The number is the next in the sequence for that date; keep
+   it, or type your own. One already used is said as you type, with the next free number to take instead.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
    For a customer exempt from VAT, new lines start on **VAT exempt**.
 8. If the customer withheld tax, enter it under the totals in **Tax withheld by the customer**, with **Their

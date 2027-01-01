@@ -29,7 +29,8 @@ the money.
 
 1. Open the posted invoice from **Sales › Invoices**.
 2. Click **More**, then **Issue a credit note**.
-3. Check the **Date** (the invoice's date or later).
+3. Check the **Credit note no.** (the next in the sequence; type your own if your company allows it, each number
+   once) and the **Date** (the invoice's date or later).
 4. In **Reason (printed on the credit note)**, say why, for example "Two bags returned, damaged in transit". Required.
 5. The **Lines credited** start as a copy of the invoice's lines. Keep the lines being credited and change their
    **Qty** or **Unit price**; remove the others with **×**.

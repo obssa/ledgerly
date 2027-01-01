@@ -6,6 +6,7 @@ import { acknowledgeOf } from "@/lib/editWarnings";
 import { ApiError, ledgerly, type QuoteKind } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
+import { numberShown, withQuery } from "@/lib/numbering";
 import { deliveries } from "@/lib/orders";
 import { getSession } from "@/lib/session";
 import { preparedWithAssistant } from "@/lib/assist/logged";
@@ -51,13 +52,14 @@ export async function saveQuote(_: FormState | undefined, form: FormData): Promi
   const kind = kindOf(form);
   const existing = text(form, "id");
   let id: string;
+  let was = "";   // the number the form showed, when it was saved under another
   try {
     const body = invoiceBody(form);
     const version = Number(text(form, "lock_version"));
     const reason = text(form, "reason");
     id = existing
       ? (await ledgerly.updateQuote(kind, existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(reason ? { reason } : {}) }, ctx)).id
-      : (await ledgerly.createQuote(kind, body, ctx)).id;
+      : await ledgerly.createQuote(kind, body, ctx).then((made) => { was = numberShown(form, made.number); return made.id; });
   } catch (error) {
     return refusal(error);
   }
@@ -69,10 +71,10 @@ export async function saveQuote(_: FormState | undefined, form: FormData): Promi
       await ledgerly.quoteStep(kind, id, intent, {}, ctx);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-      redirect(`${pageOf(kind, id)}?saved=1`);   // saved; the page shows what is left to do
+      redirect(withQuery(pageOf(kind, id), "saved=1", was));   // saved; the page shows what is left to do
     }
   }
-  redirect(pageOf(kind, id));
+  redirect(withQuery(pageOf(kind, id), was));
 }
 
 /** Send, accept or confirm, decline, extend or cancel, from the document's page. */

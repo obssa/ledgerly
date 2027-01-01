@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
+import { numberShown, withQuery } from "@/lib/numbering";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
 
@@ -48,6 +49,7 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
   const correcting = Boolean(existing) && form.get("intent") === "correct";
   const intent = form.get("intent") === "draft" ? "draft" : "post";
   let id: string;
+  let was = "";   // the number the form showed, when it was saved under another
   try {
     const reason = text(form, "reason");
     if (correcting && (!reason || reason.trim().length < 3)) {
@@ -56,13 +58,17 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
     // An edit of a posted cash sale has no draft-or-post choice: it stays posted.
     const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent };
     const version = Number(text(form, "lock_version"));
-    id = existing
-      ? (await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id
-      : (await ledgerly.createSalesReceipt(body, ctx)).id;
+    if (existing) {
+      id = (await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
+    } else {
+      const made = await ledgerly.createSalesReceipt(body, ctx);
+      id = made.id;
+      was = numberShown(form, made.number);
+    }
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/sales-receipts/${encodeURIComponent(id)}${correcting ? "?corrected=1" : ""}`);
+  redirect(withQuery(`/sales-receipts/${encodeURIComponent(id)}`, correcting ? "corrected=1" : "", was));
 }
 
 /** A draft posted from its page: the entry (and any goods out) is made as recording it would have, under its number. */

@@ -94,6 +94,7 @@ final class SupplierCreditController extends Controller
         return [
             'issue_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . $bill->issue_date->format('Y-m-d')],
             'reference' => ['nullable', 'string', 'max:60'],   // the supplier's credit note number
+            'number' => ['nullable', 'string', 'max:40'],      // ours: the next in the sequence, or typed (draftNumber)
             'notes' => ['required', 'string', 'min:3', 'max:2000'],   // the reason
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.description' => ['required', 'string', 'max:500'],

@@ -82,7 +82,9 @@ whether amounts include tax, and the **Needed by** date as its expected date.
 
 1. Go to **Purchases › Purchase orders** and click **+ New purchase order**.
 2. Choose the **Supplier**.
-3. Set the **Order date** and, if you know it, **Expected by**: when the goods should arrive.
+3. Set the **Order date** and, if you know it, **Expected by**: when the goods should arrive. In **Supplier's
+   reference** you can type their quotation or order confirmation number: the order is found by it, and it is not
+   carried to the bill, whose **Bill no.** is the supplier's invoice number.
 4. Choose the **Currency**. For stock products, choose the warehouse in **Goods arrive in**.
 5. Choose whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of tax**.
 6. Add lines. Under **Category details**, choose an account and type an amount, for services and costs. Under

@@ -15,6 +15,7 @@ import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 import { BillPurchaseOrder, PurchaseOrderStepForm, ReceiveGoods } from "./PurchaseOrderActions";
 import { StampLine } from "@/components/RecordStamp";
+import { NumberSavedNote } from "@/components/entry/NumberField";
 import { menu, menus } from "@/lib/documentActions";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
@@ -117,7 +118,7 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
   );
 }
 
-export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boolean }) {
+export async function PurchaseOrderView({ id, saved, was }: { id: string; saved?: boolean; was?: string | string[] }) {
   const [doc, today, history, files, dims, rateNames] = await Promise.all([
     getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id), getLineDimensions(), getTaxRateNames(),
   ]);
@@ -204,6 +205,7 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
         menus={groups}
       />
       <StampLine history={history} />
+      <NumberSavedNote was={was} number={doc.number} />
       {saved && doc.status === "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">Saved as a draft. Choose Issue to the supplier to see why it could not be issued.</p>
       )}
@@ -227,6 +229,7 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
             </div>
             <div className="text-right">
               <div><span className="text-muted">Purchase order date</span> <span className="num"><Dt v={doc.issue_date} /></span></div>
+              {doc.reference && <div><span className="text-muted">Supplier&apos;s reference</span> <span className="num">{doc.reference}</span></div>}
               <div><span className="text-muted">Expected date</span> <span className="num"><Dt v={doc.due_date} /></span></div>
               {doc.warehouse && <div><span className="text-muted">Goods arrive in</span> {doc.warehouse.name}{doc.warehouse.is_active ? "" : " (archived)"}</div>}
               {Number(doc.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{doc.fx_rate}</span></div>}

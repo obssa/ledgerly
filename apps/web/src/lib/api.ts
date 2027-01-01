@@ -3222,6 +3222,12 @@ export const ledgerly = {
   /** Whether a supplier's bill number is free for that supplier, and the one to use when it is not ("1234-2"; 118). */
   checkBillReference: (q: { contact_id: string; reference: string; bill_id?: string }, ctx: RequestOptions) =>
     api<BillReferenceCheck>("bills/reference-check", { ...ctx, query: q }),
+  /** The number a document of this kind dated so would take, and whether a number typed is free (read only). */
+  checkDocumentNumber: (q: { type: string; date?: string; number?: string; except?: string }, ctx: RequestOptions) =>
+    api<NumberCheck>("numbering/check", { ...ctx, query: q }),
+  /** Whether the other party's own number (a receipt, a slip, a supplier's credit note) is already on another of theirs: a warning only. */
+  checkTheirNumber: (q: { type: string; contact_id: string; reference: string; except?: string }, ctx: RequestOptions) =>
+    api<TheirNumberCheck>("numbering/reference-check", { ...ctx, query: q }),
   /** Another number for a posted invoice, credit note, bill or supplier credit (117); a bill's is the supplier's number. */
   renumberDocument: (id: string, body: { number: string; reason: string }, ctx: RequestOptions) =>
     api<{ id: string; type: string; number: string; reference: string | null }>(`documents/${encodeURIComponent(id)}/number`, { ...ctx, method: "POST", body }),
@@ -3460,9 +3466,9 @@ export const ledgerly = {
   voidInvoice: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   createCashSaleCreditNote: (receiptId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
-    api<{ id: string }>(`sales-receipts/${encodeURIComponent(receiptId)}/credit-notes`, { ...ctx, method: "POST", body }),
+    api<{ id: string; number: string | null }>(`sales-receipts/${encodeURIComponent(receiptId)}/credit-notes`, { ...ctx, method: "POST", body }),
   createCreditNote: (invoiceId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
-    api<{ id: string }>(`invoices/${encodeURIComponent(invoiceId)}/credit-notes`, { ...ctx, method: "POST", body }),
+    api<{ id: string; number: string | null }>(`invoices/${encodeURIComponent(invoiceId)}/credit-notes`, { ...ctx, method: "POST", body }),
   creditNotes: (ctx: RequestOptions, query: ListQuery = {}) =>
     api<{ data: (Invoice & { original?: { id: string; number: string | null } | null })[] } & ListCursor>("credit-notes", { ...ctx, query }),
   holdRetention: (id: string, body: { amount?: string; percent?: string; held_on: string }, ctx: RequestOptions) =>
@@ -3590,6 +3596,10 @@ export interface UnrealizedGains {
 
 /** A supplier's bill number checked as it is typed: free, or taken by another of the supplier's bills (118). */
 export type BillReferenceCheck = { free: boolean; suggestion: string | null; message: string | null };
+/** Our own number checked as it is typed: the next in the sequence for the document's date (null from a book), and whether the one typed is free. */
+export type NumberCheck = { next_number: string | null; free: boolean | null; message: string | null };
+/** The other party's number checked as it is typed: the document of theirs that already carries it, if any. */
+export type TheirNumberCheck = { clash: { id: string; number: string | null; status: string; issue_date: string | null } | null; message: string | null };
 
 /** 119: how a budget is subdivided (one budget per location, class or project). */
 export type BudgetSubdivide = "none" | "location" | "class" | "project";

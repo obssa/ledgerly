@@ -11,7 +11,8 @@ import { EntryBar } from "@/components/entry/EntryBar";
 import Link from "@/components/Link";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
-import type { BillDetail, InvoiceDetail, InvoiceLine, SalesReceipt } from "@/lib/api";
+import type { BillDetail, InvoiceDetail, InvoiceLine, Numbering, SalesReceipt } from "@/lib/api";
+import { NumberField, TheirNumberField } from "@/components/entry/NumberField";
 import { documentAmounts, parse, taxByRate } from "@/lib/decimal";
 import { CREDIT_LINE, isSignedDecimal } from "@/lib/lineSigns";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -36,7 +37,9 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * and why, and shows what an edit never changes: its customer, its currency, the invoice it corrects, and whether the
  * goods came back into stock.
  */
-export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [] }: {
+export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [], numbers }: {
+  /** How credit notes and supplier credits are numbered (108): the next number shown, and whether a person may type their own. */
+  numbers?: Numbering[];
   /** A posted credit note edited after the pop-up on its page: what was confirmed there, sent with the save. */
   acknowledged?: AckKind[];
   /** The invoice or bill credited; when a supplier credit's draft or a posted credit note is changed, that document itself (its lines are the start). */
@@ -51,6 +54,8 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   /** A draft supplier credit being changed: what it says now, and the bill's date (the earliest it can have). */
   editing?: {
     id: string; billId: string; lockVersion?: number; reference: string | null; issueDate: string; notes: string | null; restock: boolean; earliest: string;
+    /** The number the draft was given when it was first saved. */
+    number?: string | null;
     /** A posted credit note edited in place: its number, its customer and the document it corrects, none of which an edit changes. */
     posted?: { number: string | null; customer: { id: string; name: string }; original: { href: string; number: string | null } };
   };
@@ -64,6 +69,10 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   const posted = bill ? undefined : editing?.posted;
   const [state, action, pending] = useActionState(bill ? createSupplierCredit : posted ? editCreditNote : createCreditNote, undefined);
   const today = todayIn();
+  // Its own number (CN-…, or VC-… for a supplier credit): the next in the sequence for its date, or the person's own.
+  const [issueDate, setIssueDate] = useState(editing?.issueDate ?? today);
+  const numbering = numbers?.find((n) => n.doc_type === (bill ? "vendor_credit" : "credit_note"));
+  const manualNumbers = numbering?.mode === "manual";
   const [lines, setLines] = useState<Line[]>(invoice.lines.map((l, i) => ({
     key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: groupAmount(l.quantity), unitPrice: groupAmount(l.unit_price), taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
     projectId: projects.some((p) => p.id === l.project_id) ? (l.project_id ?? "") : "",
@@ -151,15 +160,20 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           </>
         )}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+          {/* The supplier's own number: said while it is typed when another of their credits already carries it. */}
           {bill && (
-            <div>
-              <label className="field-label" htmlFor="reference">Supplier&apos;s credit note number</label>
-              <input className="field" id="reference" name="reference" maxLength={60} defaultValue={editing?.reference ?? ""} />
-            </div>
+            <TheirNumberField type="vendor_credit" contactId={invoice.contact?.id ?? ""} exceptId={editing?.id} label="Supplier's credit note number"
+              hint="As printed on their credit note" defaultValue={editing?.reference ?? ""} invalid={Boolean(state?.fields?.reference)} />
+          )}
+          {/* Ours: a posted credit note keeps its number (shown above), so the field is for a new one or a draft. */}
+          {!posted && numbering && (
+            <NumberField type={bill ? "vendor_credit" : "credit_note"} label={bill ? "Our no." : "Credit note no."} date={issueDate} saved={editing?.number ?? ""}
+              suggested={manualNumbers ? "" : numbering.next_number} suggestedFor={today} manual={manualNumbers} custom={numbering.allow_custom ?? true}
+              exceptId={editing?.id} invalid={Boolean(state?.fields?.number)} what={bill ? "Ours, for your records." : undefined} />
           )}
           <div>
             <label className="field-label" htmlFor="issue_date">Date</label>
-            <DateInput className="field" id="issue_date" name="issue_date" defaultValue={editing?.issueDate ?? today} min={editing?.earliest ?? invoice.issue_date} required />
+            <DateInput className="field" id="issue_date" name="issue_date" defaultValue={editing?.issueDate ?? today} min={editing?.earliest ?? invoice.issue_date} required onValue={setIssueDate} />
           </div>
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>

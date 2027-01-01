@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly, type BillReferenceCheck } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
+import { numberShown, withQuery } from "@/lib/numbering";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
@@ -63,6 +64,7 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
   const existing = text(form, "id");
   const correcting = form.get("intent") === "correct";
   let id: string;
+  let was = "";   // our own number as the form showed it, when the bill was saved under another
   try {
     const body = invoiceBody(form);
     const version = Number(text(form, "lock_version"));
@@ -70,9 +72,13 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
     if (existing && correcting && (!reason || reason.trim().length < 3)) {
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
-    id = existing
-      ? (await ledgerly.updateBill(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(correcting ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id
-      : (await ledgerly.createBill(body, ctx)).id;
+    if (existing) {
+      id = (await ledgerly.updateBill(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(correcting ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id;
+    } else {
+      const made = await ledgerly.createBill(body, ctx);
+      id = made.id;
+      was = numberShown(form, made.number);
+    }
   } catch (error) {
     return refusal(error);
   }
@@ -80,14 +86,15 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
   // A new one saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
   if (!existing) await preparedWithAssistant(form, "bill", id, ctx);
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
-  const pending = await afterSave("bill", id, form, ctx, `/bills/${encodeURIComponent(id)}`);
+  const page = withQuery(`/bills/${encodeURIComponent(id)}`, was);
+  const pending = await afterSave("bill", id, form, ctx, page);
   if (form.get("intent") === "approve") {
     try {
       await ledgerly.approveBill(id, ctx);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-      if (pending?.next) return { next: { ...pending.next, href: `${pending.next.href}?posted=0` } };
-      redirect(`/bills/${encodeURIComponent(id)}?posted=0`); // saved as a draft; the bill page says so
+      if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, "posted=0") } };
+      redirect(withQuery(page, "posted=0")); // saved as a draft; the bill page says so
     }
   }
   if (form.get("intent") === "submit") {
@@ -99,7 +106,7 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
     }
   }
   if (pending) return pending;
-  redirect(`/bills/${encodeURIComponent(id)}`);
+  redirect(page);
 }
 
 export async function billAction(_: FormState | undefined, form: FormData): Promise<FormState> {
@@ -129,19 +136,22 @@ export async function createSupplierCredit(_: FormState | undefined, form: FormD
   const billId = text(form, "invoice_id") ?? "";
   const creditId = text(form, "credit_id");
   const body = invoiceBody(form);
-  const fields = { issue_date: body.issue_date, notes: body.notes, reference: body.reference, lines: body.lines, restock: form.get("restock") === "1" };
+  const fields = { issue_date: body.issue_date, notes: body.notes, reference: body.reference, lines: body.lines, restock: form.get("restock") === "1", ...(body.number ? { number: body.number } : {}) };
   let id: string;
+  let was = "";
   try {
     if (creditId) {
       const version = Number(text(form, "lock_version"));
       id = (await ledgerly.updateSupplierCredit(creditId, { ...fields, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
     } else {
-      id = (await ledgerly.createSupplierCredit(billId, fields, ctx)).id;
+      const made = await ledgerly.createSupplierCredit(billId, fields, ctx);
+      id = made.id;
+      was = numberShown(form, made.number);
     }
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/bills/${encodeURIComponent(id)}`);
+  redirect(withQuery(`/bills/${encodeURIComponent(id)}`, was));
 }
 
 export async function applySupplierCredit(_: FormState | undefined, form: FormData): Promise<FormState> {
