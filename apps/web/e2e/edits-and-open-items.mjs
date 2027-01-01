@@ -44,7 +44,7 @@
 //   M. The number typed is the number saved (1 Jan 2027). An expense given the person's own number: the form says it is
 //      free, the expense is saved under it and the list finds it by it; the same number typed on the next expense, in
 //      other letter case, is refused under the field as it is typed, and the button there puts the next in the
-//      sequence back. The second expense is not saved. Run after C, so its expense is not in C's reconciliation.
+//      sequence back. The second expense is not saved. Run before C, whose closed books would refuse the expenses.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -972,6 +972,52 @@ try {
     return "the note, the payment of 1,000.00 recorded from the line and ticked in its place (the deposit itself not saved)";
   });
 
+  // ----- M. The number typed is the number saved -----
+  // Before C: its closed books would refuse these expenses.
+  await step("M1", "an expense under the person's own number: saved as typed and found by it; the same number refused as it is typed, with the next in the sequence to take", async () => {
+    const own = `PV-${stamp}`;
+    const fillExpense = async (amount) => {
+      await open("/expenses/new");
+      await discardKept("The expense form");
+      await choose("#contact_id", BILL_SUPPLIER);
+      await choose("#paid_from_account_id", BANK);
+      await choose($('select[aria-label="Category"]').first(), FUEL);
+      await $('[aria-label="Description"]').first().fill("E2E: fuel under our own voucher number");
+      await $('input[aria-label="Amount"]').first().fill(amount);
+    };
+    const number = $("#number");
+    await fillExpense("310");
+    const first = await number.inputValue();
+    check(first !== "", "the expense form shows no next number");
+    if (await number.evaluate((el) => el.readOnly)) throw new Skip("custom numbers are off for expenses in these books");
+    // A hidden field: $() finds visible elements only, so it is read from the page itself.
+    check((await page.locator('input[name="number_suggested"]').first().evaluate((el) => el.value)) === first, "the form does not say which number it suggested");
+    await number.fill(own);
+    await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
+    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    const saved = await textOf($("h1 span.num").first());
+    check(saved === own, `the expense was saved as ${saved}, not the ${own} typed on its form`);
+
+    await open(`/expenses?search=${encodeURIComponent(own)}`);
+    const found = await cellsOf("main table tbody tr");
+    check(found.length === 1 && found[0].some((c) => c.includes(own)), `the expense list does not find ${own}: ${JSON.stringify(found.slice(0, 3))}`);
+
+    // The next expense: the sequence carries on as if nothing had been typed, and the number just used is refused at once.
+    await fillExpense("320");
+    const next = await number.inputValue();
+    check(next === first, `the sequence moved though the number typed was not from it: ${first} became ${next}`);
+    await number.fill(own.toLowerCase());
+    const refused = $("#number-hint[role=alert]");
+    await refused.waitFor({ timeout: 20_000 });
+    const why = await textOf(refused);
+    check(/already used/i.test(why), `the number already used is not said under the field: "${why}"`);
+    check((await number.getAttribute("aria-invalid")) === "true", "the field with a number already used is not marked");
+    await refused.getByRole("button", { name: `Use ${next}` }).click();
+    check((await number.inputValue()) === next, `Use ${next} did not put the next number back: the field says ${await number.inputValue()}`);
+    check(!(await $("#number-hint[role=alert]").count()), "the refusal stays after the next number is taken");
+    return `saved as ${own} and found by it; ${own.toLowerCase()} refused as typed, ${next} put back; the second expense not saved`;
+  });
+
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
   // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
 
@@ -1352,51 +1398,6 @@ try {
       await tab.close();
     }
     return "the USD account greyed with why, its transfer opened from it in a new tab, the fields level; nothing posted";
-  });
-
-  // ----- M. The number typed is the number saved -----
-  await step("M1", "an expense under the person's own number: saved as typed and found by it; the same number refused as it is typed, with the next in the sequence to take", async () => {
-    const own = `PV-${stamp}`;
-    const fillExpense = async (amount) => {
-      await open("/expenses/new");
-      await discardKept("The expense form");
-      await choose("#contact_id", BILL_SUPPLIER);
-      await choose("#paid_from_account_id", BANK);
-      await choose($('select[aria-label="Category"]').first(), FUEL);
-      await $('[aria-label="Description"]').first().fill("E2E: fuel under our own voucher number");
-      await $('input[aria-label="Amount"]').first().fill(amount);
-    };
-    const number = $("#number");
-    await fillExpense("310");
-    const first = await number.inputValue();
-    check(first !== "", "the expense form shows no next number");
-    if (await number.evaluate((el) => el.readOnly)) throw new Skip("custom numbers are off for expenses in these books");
-    // A hidden field: $() finds visible elements only, so it is read from the page itself.
-    check((await page.locator('input[name="number_suggested"]').first().evaluate((el) => el.value)) === first, "the form does not say which number it suggested");
-    await number.fill(own);
-    await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
-    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
-    const saved = await textOf($("h1 span.num").first());
-    check(saved === own, `the expense was saved as ${saved}, not the ${own} typed on its form`);
-
-    await open(`/expenses?search=${encodeURIComponent(own)}`);
-    const found = await cellsOf("main table tbody tr");
-    check(found.length === 1 && found[0].some((c) => c.includes(own)), `the expense list does not find ${own}: ${JSON.stringify(found.slice(0, 3))}`);
-
-    // The next expense: the sequence carries on as if nothing had been typed, and the number just used is refused at once.
-    await fillExpense("320");
-    const next = await number.inputValue();
-    check(next === first, `the sequence moved though the number typed was not from it: ${first} became ${next}`);
-    await number.fill(own.toLowerCase());
-    const refused = $("#number-hint[role=alert]");
-    await refused.waitFor({ timeout: 20_000 });
-    const why = await textOf(refused);
-    check(/already used/i.test(why), `the number already used is not said under the field: "${why}"`);
-    check((await number.getAttribute("aria-invalid")) === "true", "the field with a number already used is not marked");
-    await refused.getByRole("button", { name: `Use ${next}` }).click();
-    check((await number.inputValue()) === next, `Use ${next} did not put the next number back: the field says ${await number.inputValue()}`);
-    check(!(await $("#number-hint[role=alert]").count()), "the refusal stays after the next number is taken");
-    return `saved as ${own} and found by it; ${own.toLowerCase()} refused as typed, ${next} put back; the second expense not saved`;
   });
 
 } catch (error) {
