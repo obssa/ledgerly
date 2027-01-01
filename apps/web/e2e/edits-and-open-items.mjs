@@ -1106,9 +1106,11 @@ try {
       await open("/expenses");
       const box = page.locator('dialog[aria-label="Search Evenbooks"] input[role="combobox"]');
       await page.keyboard.press("Control+K");
+      await box.waitFor({ timeout: 3_000 }).catch(() => {});
       if (!(await box.isVisible().catch(() => false))) await $('button[aria-keyshortcuts="Control+K Meta+K"]').first().click();
       await box.fill(typed);
-      const row = page.locator('#palette-results [role="option"]', { hasText: ours }).first();
+      // The record's own row is labelled with its number; the "Find … matching" rows only quote what was typed.
+      const row = page.locator('#palette-results [role="option"]').filter({ has: page.locator("span.font-semibold", { hasText: new RegExp(`^${ours}$`) }) }).first();
       await row.waitFor({ timeout: 30_000 }).catch(() => {});
       check(await row.count(), `the top bar's search finds no record for ${typed}: ${tidy(await page.locator("#palette-results").innerText().catch(() => "")).slice(0, 300)}`);
       return row;
