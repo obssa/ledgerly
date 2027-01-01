@@ -60,8 +60,9 @@ final class DocumentNumberController extends Controller
         $this->authorizeCompany('company.view');
         $data = $request->validate([
             'type' => ['required', Rule::in(array_keys(self::THEIRS))],
-            // One of the company's own contacts (row-level security): another company's id is refused here.
-            'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')],
+            // Only narrows the company's own documents below (the models' company scope, row-level security behind
+            // it): a contact that is not this company's finds nothing, as on a list (bills/reference-check does the same).
+            'contact_id' => ['required', 'uuid'],
             'reference' => ['required', 'string', 'max:60'],
             'except' => ['nullable', 'uuid'],
         ]);
