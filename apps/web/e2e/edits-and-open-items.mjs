@@ -1371,7 +1371,8 @@ try {
     const first = await number.inputValue();
     check(first !== "", "the expense form shows no next number");
     if (await number.evaluate((el) => el.readOnly)) throw new Skip("custom numbers are off for expenses in these books");
-    check((await $('input[name="number_suggested"]').evaluate((el) => el.value)) === first, "the form does not say which number it suggested");
+    // A hidden field: $() finds visible elements only, so it is read from the page itself.
+    check((await page.locator('input[name="number_suggested"]').first().evaluate((el) => el.value)) === first, "the form does not say which number it suggested");
     await number.fill(own);
     await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
     await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
