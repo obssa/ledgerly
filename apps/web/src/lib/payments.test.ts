@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { allocateOldestFirst, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis, withholdingHint, withholdingRate } from "./payments";
 import { exchangeNote, exchangeOnPayment, movedAt, rateSum, shortRate } from "./payments";
 import { allocationBlock, allocationCheck, allocationNote, amountFollowing, applyDefault, applyProblem, keepLabel, keepsLeft, keptLeftOver, paymentAcknowledge } from "./payments";
+import { baseStands, fromBase, howPaid, inBase, movedByRows, otherCurrencyGuess, paymentInFull, type PaymentSaid } from "./payments";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -282,9 +283,9 @@ describe("allocated against received, while typing", () => {
   it("says what happens to money left over, and what is too much", () => {
     const under = allocationCheck("2500", "", rows(["500", "500"]));
     expect(allocationNote(under, "ETB", "invoice", "Abebe Trading")).toEqual({ tone: "warn",
-      text: "ETB 2,000.00 is not allocated. Saved like this it becomes a credit for Abebe Trading, and their balance shows 2,000.00 credit until it is used." });
+      text: "ETB 2,000.00 is not allocated. Saved like this it becomes a credit for Abebe Trading, and their balance shows ETB 2,000.00 credit until it is used." });
     expect(allocationNote(under, "ETB", "bill", "Selam Supplies")).toEqual({ tone: "warn",
-      text: "ETB 2,000.00 is not allocated. Saved like this it becomes an advance to Selam Supplies, and their balance shows 2,000.00 advance until it is used." });
+      text: "ETB 2,000.00 is not allocated. Saved like this it becomes an advance to Selam Supplies, and their balance shows ETB 2,000.00 advance until it is used." });
     const over = allocationCheck("1000", "", rows(["2000", "1500"]));
     expect(allocationNote(over, "ETB", "invoice", "Abebe Trading")).toEqual({ tone: "bad", text: "ETB 500.00 more is allocated than was received. Lower an allocation or raise the amount." });
     expect(allocationNote(over, "USD", "bill", "Selam Supplies", true)?.text).toBe("USD 500.00 more is allocated than was paid and withheld. Lower an allocation or raise the amount.");
@@ -337,5 +338,83 @@ describe("allocated against received, while typing", () => {
     expect(paymentAcknowledge(form([["keep_as_credit", "on"]]))).toEqual({ acknowledge: ["unallocated"] });
     expect(paymentAcknowledge(form([["acknowledge", "matched"], ["keep_as_credit", "on"]]))).toEqual({ acknowledge: ["matched", "unallocated"] });
     expect(paymentAcknowledge(form([["acknowledge", "closed_period"]]))).toEqual({ acknowledge: ["closed_period"] });
+  });
+});
+
+describe("a payment in another currency, said in both", () => {
+  it("names the currency in what a row owes, on a form that shows one", () => {
+    const over = allocationCheck("100", "", [{ label: "BILL-0031", owed: "1000", typed: "150000" }], "USD");
+    expect(over.rowsOver).toEqual([{ index: 0, text: "BILL-0031 owes only USD 1,000.00." }]);
+    expect(allocationBlock(over, null, "bill")).toBe("BILL-0031 owes only USD 1,000.00.");
+  });
+
+  it("says how what is open in another currency is paid", () => {
+    expect(howPaid("USD", "ETB", "bill")).toBe("This payment does not pay them: switch, and pay them from an account in USD or ETB.");
+    expect(howPaid("ETB", "ETB", "bill")).toBe("This payment does not pay them: switch, and pay them from an account in ETB.");
+    expect(howPaid("USD", "ETB", "invoice")).toBe("This payment does not settle them: switch, and receive for them into an account in USD or ETB.");
+  });
+
+  it("reads an amount in the company's currency as the payment's, and says one in the other", () => {
+    expect(fromBase("150000", "150")).toBe("1000.00");
+    expect(fromBase("75,000.00", "150.000000")).toBe("500.00");
+    expect(fromBase("100", "3")).toBe("33.33");
+    expect(fromBase("2", "3")).toBe("0.67");   // half up, as the ledger rounds
+    expect(fromBase("", "150")).toBeNull();
+    expect(fromBase("100", "")).toBeNull();
+    expect(fromBase("100", "0")).toBeNull();
+    expect(inBase("30", "150", "ETB")).toBe("= ETB 4,500.00");
+    expect(inBase("", "150", "ETB")).toBeNull();
+    expect(inBase("30", "", "ETB")).toBeNull();
+  });
+
+  it("catches a figure that only fits when read in the company's currency", () => {
+    const usd = { rate: "150", currency: "USD", base: "ETB" };
+    expect(otherCurrencyGuess({ typed: "150,000", limit: "1000", ...usd })).toEqual({ text: "If 150,000.00 is ETB, that is USD 1,000.00.", use: "1,000.00", label: "Use USD 1,000.00" });
+    expect(otherCurrencyGuess({ typed: "75000", limit: "1000", ...usd })?.label).toBe("Use USD 500.00");
+    expect(otherCurrencyGuess({ typed: "900", limit: "1000", ...usd })).toBeNull();      // within what it owes: nothing to ask
+    expect(otherCurrencyGuess({ typed: "150000", limit: "1000", ...usd, rate: "" })).toBeNull();   // no rate yet
+    expect(otherCurrencyGuess({ typed: "300000", limit: "1000", ...usd })).toBeNull();   // too much in birr as well
+    expect(otherCurrencyGuess({ typed: "0.50", limit: "0.10", ...usd })).toBeNull();     // less than a cent: nothing to offer
+    expect(otherCurrencyGuess({ typed: "150000", limit: "0", ...usd })).toBeNull();      // nothing owed to compare with
+    expect(otherCurrencyGuess({ typed: "1500", limit: "1000", rate: "1", currency: "ETB", base: "ETB" })).toBeNull();   // the company's own currency
+  });
+
+  it("keeps a figure typed in the company's currency while its row still holds what it gave", () => {
+    expect(baseStands({ base: "75,250", gives: "501.67" }, "501.67")).toBe(true);
+    expect(baseStands({ base: "75,250", gives: "501.67" }, "400")).toBe(false);   // the row's own amount was typed over
+    expect(baseStands(undefined, "501.67")).toBe(false);
+  });
+
+  it("adds up what the account moved from the figures typed in the company's currency", () => {
+    // One bill, typed in birr: the bank's amount is exactly what was typed.
+    expect(movedByRows([{ amount: "501.67", base: "75,250" }], "", "0.00", "150")).toBe("75250.00");
+    // Another bill at the rate, what is not allocated at the rate, less the tax withheld at the rate.
+    expect(movedByRows([{ amount: "501.67", base: "75,250" }, { amount: "100", base: null }], "10", "20.00", "150")).toBe("91750.00");
+    expect(movedByRows([{ amount: "500", base: null }], "", "0", "150")).toBeNull();     // nothing typed in birr
+    expect(movedByRows([{ amount: "", base: "75000" }], "", "0", "150")).toBeNull();     // the row was emptied
+    expect(movedByRows([{ amount: "500", base: "75000" }], "", "0", "")).toBeNull();     // no rate for the rest
+    expect(movedByRows([{ amount: "10", base: "1500" }], "10", "0", "150")).toBeNull();  // all of it withheld: nothing moves
+  });
+
+  it("states the payment in full above the save bar", () => {
+    const paid: PaymentSaid = { direction: "out", currency: "USD", base: "ETB", noun: "bill", settled: [{ label: "BILL-0031", amount: "500" }],
+      amount: "500", withholding: "", fee: "", rate: "150", moved: "75000.00", accountName: "CBE Birr" };
+    expect(paymentInFull(paid)).toBe("Pays USD 500.00 of BILL-0031 · ETB 75,000.00 leaves CBE Birr at 150.00");
+    expect(paymentInFull({ ...paid, moved: null, accountName: "Dollar account" }))
+      .toBe("Pays USD 500.00 of BILL-0031 · USD 500.00 leaves Dollar account, booked at 150.00 (ETB 75,000.00)");
+    expect(paymentInFull({ ...paid, settled: [{ label: "BILL-0031", amount: "400" }, { label: "BILL-0032", amount: "" }] }))
+      .toBe("Pays USD 400.00 of BILL-0031, and USD 100.00 kept as an advance · ETB 75,000.00 leaves CBE Birr at 150.00");
+    expect(paymentInFull({ ...paid, settled: [] })).toBe("Pays USD 500.00 as an advance · ETB 75,000.00 leaves CBE Birr at 150.00");
+    expect(paymentInFull({ ...paid, amount: "485", withholding: "15", fee: "2", moved: "72750.00" }))
+      .toBe("Pays USD 500.00 of BILL-0031 · USD 15.00 (ETB 2,250.00) withheld · ETB 72,750.00 leaves CBE Birr at 150.00 · plus the bank's fee of USD 2.00 (ETB 300.00)");
+    expect(paymentInFull({ ...paid, direction: "in", noun: "invoice", settled: [{ label: "INV-0012", amount: "300" }, { label: "INV-0013", amount: "200" }], fee: "5", rate: "151.5", moved: "75750.00", accountName: "" }))
+      .toBe("Receives USD 500.00 for 2 invoices · ETB 75,750.00 reaches the account at 151.50 · less the bank's fee of USD 5.00 (ETB 757.50)");
+    expect(paymentInFull({ ...paid, direction: "in", noun: "invoice", settled: [] })).toBe("Receives USD 500.00 as a credit · ETB 75,000.00 reaches CBE Birr at 150.00");
+
+    expect(paymentInFull({ ...paid, currency: "ETB" })).toBeNull();    // the company's own currency: nothing to translate
+    expect(paymentInFull({ ...paid, rate: "" })).toBeNull();
+    expect(paymentInFull({ ...paid, amount: "" })).toBeNull();
+    expect(paymentInFull({ ...paid, moved: "0" })).toBeNull();
+    expect(paymentInFull({ ...paid, settled: [{ label: "BILL-0031", amount: "600" }] })).toBeNull();   // over-allocated: the note above says so
   });
 });

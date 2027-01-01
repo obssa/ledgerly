@@ -72,6 +72,52 @@ final class PostDatedChequeTest extends TestCase
             $this->owner()->table('audit_log')->where('company_id', $c['company'])->where('action', 'like', 'post_dated_cheque_%')->distinct()->orderBy('action')->pluck('action')->all());
     }
 
+    public function test_a_cheque_in_another_currency_through_a_birr_account_is_presented_at_its_rate(): void
+    {
+        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $h = ['X-Company-Id' => $c['company']];
+        $this->travelTo(Carbon::parse('2026-11-10 12:00'));
+        $cheque = fn (array $over = []) => [...['direction' => 'out', 'contact_id' => $c['supplier'], 'account_id' => $c['bank'], 'cheque_number' => '990001',
+            'handed_on' => '2026-11-10', 'cheque_date' => '2026-11-20', 'currency' => 'USD', 'amount' => '300'], ...$over];
+        $usd = $this->postJson('/api/v1/post-dated-cheques', $cheque(), $h)->assertCreated()->json('id');
+        $birr = $this->postJson('/api/v1/post-dated-cheques', $cheque(['cheque_number' => '990002', 'currency' => 'ETB']), $h)->assertCreated()->json('id');
+
+        // The list says which cheque needs a rate when it is presented: the one in dollars on the birr account.
+        $rows = collect($this->getJson('/api/v1/post-dated-cheques', $h)->assertOk()->json('data'))->keyBy('id');
+        $this->assertSame(['ETB', null], [$rows[$usd]['through_currency'], $rows[$birr]['through_currency']]);
+
+        // Without a rate or what the account moved it is refused, and stays held; nothing is booked at a rate nobody saw.
+        $this->travelTo(Carbon::parse('2026-11-21 12:00'));
+        $entries = fn () => $this->owner()->table('journal_entries')->where('company_id', $c['company'])->count();
+        $before = $entries();
+        $this->postJson("/api/v1/post-dated-cheques/{$usd}/present", [], $h)->assertUnprocessable()->assertJsonValidationErrors('account_amount');
+        $this->postJson("/api/v1/post-dated-cheques/{$usd}/present", ['fx_rate' => 'high'], $h)->assertUnprocessable()->assertJsonValidationErrors('fx_rate');
+        $this->assertSame($before, $entries());
+        $this->assertSame('held', $this->owner()->table('post_dated_cheques')->where('id', $usd)->value('status'));
+
+        // With the rate: USD 300.00 at 150 leaves the birr account as ETB 45,000.00.
+        $paid = $this->postJson("/api/v1/post-dated-cheques/{$usd}/present", ['fx_rate' => '150'], $h)->assertOk()->assertJsonPath('status', 'presented')->json('payment_id');
+        $payment = $this->owner()->table('payments')->where('id', $paid)->first();
+        $this->assertSame(['USD', '300.00', '45000.00'], [$payment->currency, (string) $payment->amount, (string) $payment->account_amount]);
+        $this->assertEqualsWithDelta(150.0, (float) $payment->fx_rate, 0.0000005);
+        $audit = $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'action' => 'post_dated_cheque_presented', 'subject_id' => $usd])->first();
+        $this->assertNotNull($audit);
+
+        // What the account moved, from the bank slip, gives the rate instead: ETB 45,300.00 for USD 300.00 is 151.
+        $slip = $this->postJson('/api/v1/post-dated-cheques', $cheque(['cheque_number' => '990003', 'handed_on' => '2026-11-21', 'cheque_date' => '2026-11-22']), $h)->assertCreated()->json('id');
+        $this->travelTo(Carbon::parse('2026-11-22 12:00'));
+        $byslip = $this->postJson("/api/v1/post-dated-cheques/{$slip}/present", ['account_amount' => '45300'], $h)->assertOk()->json('payment_id');
+        $this->assertEqualsWithDelta(151.0, (float) $this->owner()->table('payments')->where('id', $byslip)->value('fx_rate'), 0.0000005);
+
+        // Another company neither sees nor presents it.
+        $hb = ['X-Company-Id' => $b['company']];
+        $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
+        $this->assertNull(collect($this->getJson('/api/v1/post-dated-cheques', $hb)->assertOk()->json('data'))->firstWhere('id', $birr));
+        $this->postJson("/api/v1/post-dated-cheques/{$birr}/present", [], $hb)->assertNotFound();
+    }
+
     public function test_sales_records_cheques_received_and_presents_them_applied_to_an_invoice(): void
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);

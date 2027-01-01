@@ -19,7 +19,7 @@ credit. The payment also records the tax the customer withheld and any fee the b
 1. Go to **Sales › Payments received** and click **+ Receive a payment**. You can also click **Receive payment** on a
    customer's page or on a posted invoice; the customer is then already chosen.
 2. In **Customer**, choose who paid and click **Show open invoices**.
-3. If the customer owes in more than one currency, choose the **Currency** of this payment.
+3. If the customer owes in more than one currency, choose in **Invoices in** which invoices this payment is for.
 4. Fill in the payment (see the table below): at least **Amount received**, **Date**, **Payment method** and **Received into**.
 5. In **Invoices settled**, type in the **Settle** column how much goes to each invoice, or click **Settle oldest
    first** to spread it from the oldest invoice. Until you type **Amount received**, it follows what you settle, less
@@ -64,10 +64,10 @@ stays off.
 
 - **More allocated than received** (red): "ETB 500.00 more is allocated than was received. Lower an allocation or
   raise the amount."
-- **More than an invoice owes** (red, on its row): "INV-0012 owes only 3,000.00."
+- **More than an invoice owes** (red, on its row): "INV-0012 owes only ETB 3,000.00."
 - **Less allocated than received** (amber): "ETB 2,000.00 is not allocated. Saved like this it becomes a credit for
-  Abebe Trading, and their balance shows 2,000.00 credit until it is used." Click **Settle oldest first**, or tick
-  **Keep ETB 2,000.00 as a credit** to keep it on purpose.
+  Abebe Trading, and their balance shows ETB 2,000.00 credit until it is used." Click **Settle oldest first**, or
+  tick **Keep ETB 2,000.00 as a credit** to keep it on purpose.
 
 The tick keeps the amount it names. Leave more over after ticking it and the tick clears, so you confirm the new
 amount. When the customer has no open invoice in the payment's currency, the same tick keeps the whole payment as
@@ -83,6 +83,15 @@ A USD payment goes into an account kept in USD, or into one in your company's cu
 Ethiopia, weighted average). Type another to use your own." A rate your company entered for a day comes before the
 official rate of that day. Change the date and the rate follows it, until you type one.
 
+Every amount on the form is in the payment's currency and says so: **Open balance (USD)**, **Settle (USD)**, **Amount
+received (USD)**, **Tax withheld by the customer (USD)** and **Bank fee kept (USD)**. From an invoice, **Receive
+payment** opens the form on the invoice's currency.
+
+Into an ETB account, the invoices get a second column, **Settle (ETB)**. Type in either column and the other follows
+at the rate: ETB 75,000.00 at 150.00 settles USD 500.00 of the invoice. What you type in birr is what the account
+receives, to the cent, and the rate is worked out from it. Under the tax withheld and the bank's fee, a line shows each
+in birr, for example "= ETB 4,500.00".
+
 Into an ETB account, **Amount received in ETB, before the bank's fee** is the amount at the rate, and the sum shows
 under it, for example **USD 1,000.00 × 132.50 = ETB 132,500.00**. It follows the amount, the rate and the date. When
 the bank slip shows another ETB amount, type that: what the bank gave is what you received, so the rate is worked out
@@ -91,6 +100,13 @@ from it. Whichever of the two you typed last stays.
 Each invoice is cleared at the rate it was entered at, so a payment at another rate books an exchange gain or loss. The
 form shows it before you save, for example "Exchange gain ETB 1,250.00: INV-0012 was entered at 131.25." The payment's
 page shows the rate, the amount in ETB and the gain or loss its entry booked.
+
+Above **Record payment**, one line says the payment in both currencies, for example "Receives USD 500.00 for INV-0012 ·
+ETB 75,000.00 reaches CBE Birr at 150.00". Read it before you save.
+
+A birr figure typed in a dollar field is caught. Type 150,000 against an invoice that owes USD 1,000.00 and the row
+says "INV-0012 owes only USD 1,000.00." and, under it, "If 150,000.00 is ETB, that is USD 1,000.00." Click **Use
+USD 1,000.00** to put that in the field.
 
 An invoice paid in parts clears to the cent. Each part comes off at the invoice's rate, and the payment that pays it
 off takes exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The
@@ -113,10 +129,10 @@ currency at a time, so Evenbooks points to the others:
 
 - The form opens on a currency with something open: the customer's own currency if anything is open in it, otherwise
   the currency of the invoice due first.
-- Above the invoices, a note names what is open in each other currency, for example "Also open in USD: 2 invoices,
-  USD 1,200.00". Click **Switch to USD** to see those invoices instead. It does the same as choosing USD in
-  **Currency**: **Received into** starts again from an account that can take USD, and the **Settle** amounts are
-  cleared.
+- Above the invoices, a note names what is open in each other currency and how it is settled, for example "Also open
+  in USD: 2 invoices, USD 1,200.00. This payment does not settle them: switch, and receive for them into an account in
+  USD or ETB." Click **Switch to USD** to see those invoices instead. It does the same as choosing USD in **Invoices
+  in**: **Received into** starts again from an account that can take USD, and the **Settle** amounts are cleared.
 - When nothing is open in the currency shown, "No open invoices in ETB" is followed by the currencies that have open
   invoices, each with its switch.
 

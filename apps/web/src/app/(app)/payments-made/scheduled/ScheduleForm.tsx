@@ -78,7 +78,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, refused = {}
       </>}
       {choices.length > 1 && (
         <div className="max-w-[240px]">
-          <label className="field-label" htmlFor="currency_choice">Currency</label>
+          <label className="field-label" htmlFor="currency_choice">Bills in</label>
           <select className="field" id="currency_choice" value={currency} required onChange={(e) => switchTo(e.target.value)}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -97,7 +97,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, refused = {}
             <table className="tbl">
               <thead>
                 <tr><th scope="col" className="w-10"><span className="sr-only">Pay</span></th><th scope="col">Ref</th><th scope="col">Bill no.</th>
-                  <th scope="col">Due date</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="!text-right">Pay on the day</th></tr>
+                  <th scope="col">Due date</th><th scope="col" className="!text-right">Open balance ({currency})</th><th scope="col" className="!text-right">Pay on the day ({currency})</th></tr>
               </thead>
               <tbody>
                 {bills.map((b, i) => (

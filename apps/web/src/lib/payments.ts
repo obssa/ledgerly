@@ -1,4 +1,4 @@
-import { parse, parseRate, toBase, toString } from "./decimal";
+import { convertPrice, parse, parseRate, toBase, toString } from "./decimal";
 import { formatAmount, formatMoney } from "./format";
 import { acknowledgeOf } from "./editWarnings";
 
@@ -169,6 +169,18 @@ export function otherCurrencyText(o: OtherCurrency, noun: "invoice" | "bill"): s
   return `${[documents, journals].filter(Boolean).join(" and ")}, ${formatMoney(o.total, o.currency)}`;
 }
 
+/**
+ * How what is open in another currency is paid, said beside it on a payment form that shows one currency at a time:
+ * "This payment does not pay them: switch, and pay them from an account in USD or ETB." A payment is in one currency,
+ * and goes through an account in that currency or in the company's.
+ */
+export function howPaid(currency: string, base: string, noun: "invoice" | "bill"): string {
+  const held = currency === base ? base : `${currency} or ${base}`;
+  return noun === "bill"
+    ? `This payment does not pay them: switch, and pay them from an account in ${held}.`
+    : `This payment does not settle them: switch, and receive for them into an account in ${held}.`;
+}
+
 /** "2 are open in ETB"; "1 is open in ETB and 3 in EUR": what is open in other currencies, where a credit cannot go. */
 export function openElsewhere(others: readonly OtherCurrency[]): string {
   const parts = others.map((o, i) => (i === 0 ? `${o.count} ${o.count === 1 ? "is" : "are"} open in ${o.currency}` : `${o.count} in ${o.currency}`));
@@ -223,15 +235,17 @@ export interface AllocationCheck {
   /** settles less allocated: above zero is not allocated, below zero is allocated more than there is. */
   left: string;
   state: "even" | "over" | "under";
-  /** Rows typed above what they owe, each with its sentence: "INV-0012 owes only 3,000.00." */
+  /** Rows typed above what they owe, each with its sentence: "INV-0012 owes only USD 3,000.00." */
   rowsOver: { index: number; text: string }[];
 }
 
-export function allocationCheck(amount: string, withholding: string, rows: readonly SettleRow[]): AllocationCheck {
+/** `currency`: the payment's, named in what a row owes (a form that shows one; without it the amount alone). */
+export function allocationCheck(amount: string, withholding: string, rows: readonly SettleRow[], currency?: string): AllocationCheck {
   const settles = safe(amount) + safe(withholding);
   const allocated = rows.reduce((s, r) => s + safe(r.typed), 0n);
   const left = settles - allocated;
-  const rowsOver = rows.flatMap((r, index) => (safe(r.typed) > safe(r.owed) ? [{ index, text: `${r.label} owes only ${formatAmount(safe(r.owed))}.` }] : []));
+  const owes = (v: bigint) => (currency ? formatMoney(v, currency) : formatAmount(v));
+  const rowsOver = rows.flatMap((r, index) => (safe(r.typed) > safe(r.owed) ? [{ index, text: `${r.label} owes only ${owes(safe(r.owed))}.` }] : []));
   return { received: toString(safe(amount)), withheld: toString(safe(withholding)), settles: toString(settles), allocated: toString(allocated),
     left: toString(left), state: left > 0n ? "under" : left < 0n ? "over" : "even", rowsOver };
 }
@@ -271,8 +285,8 @@ export function allocationNote(c: AllocationCheck, currency: string, kind: "invo
   if (c.state === "under") {
     const left = formatAmount(safe(c.left));
     return { tone: "warn", text: kind === "invoice"
-      ? `${currency} ${left} is not allocated. Saved like this it becomes a credit for ${contactName}, and their balance shows ${left} credit until it is used.`
-      : `${currency} ${left} is not allocated. Saved like this it becomes an advance to ${contactName}, and their balance shows ${left} advance until it is used.` };
+      ? `${currency} ${left} is not allocated. Saved like this it becomes a credit for ${contactName}, and their balance shows ${currency} ${left} credit until it is used.`
+      : `${currency} ${left} is not allocated. Saved like this it becomes an advance to ${contactName}, and their balance shows ${currency} ${left} advance until it is used.` };
   }
   return null;
 }
@@ -434,6 +448,135 @@ export function movedAt(amount: string, rate: string): string | null {
   if (a <= 0n || r === null) return null;
   const v = toBase(a, r);
   return v === null ? null : toString(v);
+}
+
+/**
+ * The other way round: an amount in the company's currency as the payment's, at the rate. What a figure typed in birr
+ * settles of a dollar bill: to the cent, half up. Null while either is missing.
+ */
+export function fromBase(baseAmount: string, rate: string): string | null {
+  const b = safe(baseAmount);
+  const r = cleanRate(rate);
+  if (b <= 0n || r === null) return null;
+  return convertPrice(toString(b), r);
+}
+
+/** "= ETB 4,500.00": an amount of a payment in another currency, in the company's at the payment's rate. Null while there is nothing to say. */
+export function inBase(amount: string, rate: string, base: string): string | null {
+  const m = movedAt(amount, rate);
+  return m === null ? null : `= ${formatMoney(m, base)}`;
+}
+
+/**
+ * A figure that is too much in the payment's currency, and fits when read in the company's: someone typed birr in a
+ * dollar field. `limit` is the most the field can sensibly hold (what the row owes, what is settled, the payment).
+ * The sentence to show, and the amount its button puts in the field; null when the figure is within the limit, when
+ * there is no rate, or when it is too much in the company's currency as well.
+ */
+export interface OtherCurrencyGuess {
+  text: string;
+  /** The amount in the payment's currency, as a field takes it ("1,000.00"). */
+  use: string;
+  /** The button: "Use USD 1,000.00". */
+  label: string;
+}
+
+export function otherCurrencyGuess(p: { typed: string; limit: string; rate: string; currency: string; base: string }): OtherCurrencyGuess | null {
+  const typed = safe(p.typed);
+  const limit = safe(p.limit);
+  if (p.currency === p.base || limit <= 0n || typed <= limit) return null;
+  const as = fromBase(toString(typed), p.rate);
+  if (as === null) return null;
+  const v = safe(as);
+  if (v <= 0n || v > limit) return null;
+  return { text: `If ${formatAmount(typed)} is ${p.base}, that is ${formatMoney(v, p.currency)}.`, use: formatAmount(v), label: `Use ${formatMoney(v, p.currency)}` };
+}
+
+/**
+ * A row's amount typed in the company's currency (a dollar bill paid from a birr account): the figure typed, and the
+ * amount in the payment's currency it gave at the rate of the moment. It stands while the row still holds that amount;
+ * once the row's own amount is typed over, the row is back to its amount at the rate.
+ */
+export interface TypedInBase {
+  base: string;
+  gives: string;
+}
+
+/** Whether the figure typed in the company's currency still stands for the row: the row holds what it gave. */
+export function baseStands(typed: TypedInBase | undefined, amount: string): typed is TypedInBase {
+  return typed !== undefined && safe(typed.gives) === safe(amount);
+}
+
+/**
+ * What the account moved when rows were typed in the company's currency: those figures as typed, every other row at
+ * the rate, what is not allocated at the rate, less the tax withheld at the rate (it settles its share without passing
+ * through the bank). The bank's amount is then exactly what was typed, and the rate follows it (PaymentAccount::through).
+ * Null when no row with an amount was typed in the company's currency, or there is no rate.
+ */
+export function movedByRows(rows: readonly { amount: string; base: string | null }[], withholding: string, left: string, rate: string): string | null {
+  if (!rows.some((r) => r.base !== null && safe(r.amount) > 0n)) return null;
+  const r = cleanRate(rate);
+  if (r === null) return null;
+  const at = (v: bigint) => (v <= 0n ? 0n : toBase(v, r) ?? 0n);
+  let total = at(safe(left)) - at(safe(withholding));
+  for (const row of rows) total += row.base !== null ? safe(row.base) : at(safe(row.amount));
+  return total > 0n ? toString(total) : null;
+}
+
+/** A payment in another currency, as the line above its save bar says it. */
+export interface PaymentSaid {
+  direction: "in" | "out";
+  currency: string;
+  base: string;
+  noun: "invoice" | "bill";
+  /** What is typed against each row, with the row's number. */
+  settled: readonly { label: string; amount: string }[];
+  amount: string;
+  withholding: string;
+  fee: string;
+  rate: string;
+  /** Through an account in the company's currency: what it moved there, before the bank's fee; null in the payment's own currency. */
+  moved: string | null;
+  accountName?: string | null;
+}
+
+/**
+ * The payment in full, in both currencies: "Pays USD 500.00 of BILL-0031 · ETB 75,000.00 leaves CBE Birr at 150.00",
+ * or into an account in the payment's own currency "Receives USD 500.00 for INV-0012 · USD 500.00 reaches Dollar
+ * account, booked at 150.00 (ETB 75,000.00)". What is not allocated is named as the advance or credit it becomes, the
+ * tax withheld and the bank's fee each in both currencies. Null for a payment in the company's currency, and while
+ * the amount or the rate is missing.
+ */
+export function paymentInFull(p: PaymentSaid): string | null {
+  const rate = cleanRate(p.rate);
+  const amount = safe(p.amount);
+  if (p.currency === p.base || rate === null || amount <= 0n) return null;
+  const out = p.direction === "out";
+  const own = (v: bigint) => formatMoney(v, p.currency);
+  const both = (v: bigint) => `${own(v)} (${formatMoney(toBase(v, rate) ?? 0n, p.base)})`;
+  const used = p.settled.filter((s) => safe(s.amount) > 0n);
+  const allocated = used.reduce((s, r) => s + safe(r.amount), 0n);
+  const withheld = safe(p.withholding);
+  const left = amount + withheld - allocated;
+  if (left < 0n) return null;   // more allocated than there is: the note above says so
+  const kept = out ? "an advance" : "a credit";
+  const what = used.length === 0 ? null : `${own(allocated)} ${out ? "of" : "for"} ${used.length === 1 ? used[0].label : `${used.length} ${p.noun}s`}`;
+  const first = what === null ? `${out ? "Pays" : "Receives"} ${own(left)} as ${kept}`
+    : `${out ? "Pays" : "Receives"} ${what}${left > 0n ? `, and ${own(left)} kept as ${kept}` : ""}`;
+  const parts = [first];
+  if (withheld > 0n) parts.push(`${both(withheld)} withheld`);
+  const account = p.accountName?.trim() || "the account";
+  const verb = out ? "leaves" : "reaches";
+  if (p.moved !== null) {
+    const moved = safe(p.moved);
+    if (moved <= 0n) return null;
+    parts.push(`${formatMoney(moved, p.base)} ${verb} ${account} at ${shortRate(rate)}`);
+  } else {
+    parts.push(`${own(amount)} ${verb} ${account}, booked at ${shortRate(rate)} (${formatMoney(toBase(amount, rate) ?? 0n, p.base)})`);
+  }
+  const fee = safe(p.fee);
+  if (fee > 0n) parts.push(`${out ? "plus" : "less"} the bank's fee of ${both(fee)}`);
+  return parts.join(" · ");
 }
 
 /** "131.250000" → "131.25", "134.523333" stays: a rate as people read it, two decimals at least. */

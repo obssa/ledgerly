@@ -76,7 +76,8 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   // The shared demo accounts read; they approve, reject and void nothing.
   const flow = live ? worked : { ...worked, approve: false, submit: false, reject: false, void: false };
   const payable = !credit && live && owed;
-  const payHref = `/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`;
+  // On the bill's own currency: a dollar bill opens Pay bills on the dollar bills, not on the birr ones.
+  const payHref = `/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}&currency=${encodeURIComponent(bill.currency)}`;
   const canRenumber = live && Boolean(bill.can.renumber);
   const fixes = live && hasFixes(credit ? "supplier_credit" : "bill", bill);
   const hasLanded = landed !== null && company !== null && (landed.spread.length > 0 || landed.received.length > 0 || (landed.can.apply && Number(landed.left) > 0));

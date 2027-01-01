@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { formatAmount } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { allocationNote, keepLabel, keepsLeft, type AllocationCheck } from "@/lib/payments";
 
 /**
@@ -30,12 +30,12 @@ export function AllocationSummary({ c, currency, kind, contactName, keptUpTo, on
       <div className="flex flex-wrap items-center justify-between gap-3">
         {children}
         <dl className="ml-auto flex flex-wrap gap-5">
-          <div><dt className="text-muted">{kind === "invoice" ? "Received" : "Paid"}</dt><dd className="num font-semibold">{formatAmount(c.received)}</dd></div>
-          {withheld && <div><dt className="text-muted">Tax withheld</dt><dd className="num font-semibold">{formatAmount(c.withheld)}</dd></div>}
-          <div><dt className="text-muted">Allocated</dt><dd className="num font-semibold">{formatAmount(c.allocated)}</dd></div>
+          <div><dt className="text-muted">{kind === "invoice" ? "Received" : "Paid"}</dt><dd className="num font-semibold">{formatMoney(c.received, currency)}</dd></div>
+          {withheld && <div><dt className="text-muted">Tax withheld</dt><dd className="num font-semibold">{formatMoney(c.withheld, currency)}</dd></div>}
+          <div><dt className="text-muted">Allocated</dt><dd className="num font-semibold">{formatMoney(c.allocated, currency)}</dd></div>
           <div>
             <dt className="text-muted">{c.state === "over" ? "Allocated too much" : "Not allocated"}</dt>
-            <dd className={`num font-semibold ${c.state === "over" ? "text-bad" : c.state === "under" ? "text-warn" : ""}`} data-not-allocated="">{formatAmount(left)}</dd>
+            <dd className={`num font-semibold ${c.state === "over" ? "text-bad" : c.state === "under" ? "text-warn" : ""}`} data-not-allocated="">{formatMoney(left, currency)}</dd>
           </div>
         </dl>
       </div>

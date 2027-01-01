@@ -5,8 +5,8 @@ import { DateInput } from "@/components/DateInput";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Card } from "@/components/ui";
 import type { WithholdingAdvice } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
-import { paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { formatMoney } from "@/lib/format";
+import { inBase, paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
 import { LineText } from "@/components/LineText";
@@ -15,7 +15,9 @@ import { LineText } from "@/components/LineText";
  * The money went out: confirm it, and the payment made is recorded for the planned bills. The day (today unless it went
  * out earlier), any tax withheld with its receipt number, a bank fee and a cheque number are entered now. What leaves
  * the account is the planned amount less the tax withheld. In another currency the rate for the day is filled in and,
- * through a birr account, the birr amount at it (components/PaymentRate.tsx).
+ * through a birr account, the birr amount at it (components/PaymentRate.tsx). The country's thresholds are in the
+ * company's currency, so in another the suggestion waits for the rate and is worked out at it (172), and follows the
+ * rate until an amount is typed.
  */
 export function ConfirmForm({ id, planned, currency, baseCurrency, method, today, bills, advice, throughBase = false }: {
   id: string; planned: string; currency: string; baseCurrency: string; method: string; today: string; throughBase?: boolean;
@@ -24,11 +26,19 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
   const [state, action, pending] = useActionState(confirmScheduledPayment, undefined);
   // Goods and services of what is paid, before VAT, each against its own threshold (lib/payments.ts).
   const basis = withholdingBasis(bills.map((b) => b.amount), bills);
-  const suggestion = advice?.applies ? suggestedWithholding(advice, basis) : "";
-  const [withholding, setWithholding] = useState(suggestion);
+  const foreign = currency !== baseCurrency;
+  // The rate the suggestion is worked out at: the payment's own, as it was on the last drawing (it is found after the
+  // form opens, and changes with the date). "" in another currency while there is none yet: nothing is suggested.
+  const [at, setAt] = useState("");
+  const known = !foreign || at !== "";
+  const suggestion = advice?.applies && known ? suggestedWithholding(advice, basis, foreign ? at : null) : "";
+  const [typed, setTyped] = useState<string | null>(null);
+  const withholding = typed ?? suggestion;
   const leaves = paymentTotals(planned, "0", [withholding || "0"]).credit;
   const [paidOn, setPaidOn] = useState(today);
   const rate = usePaymentRate({ base: baseCurrency, currency, date: paidOn, amount: leaves, cross: throughBase });
+  if (foreign && rate.quote !== at) setAt(rate.quote);
+  const inBaseNote = foreign ? inBase(withholding, rate.rate, baseCurrency) : null;
   const bad = (name: string) => Boolean(state?.fields?.[name]);
   // Submitted by hand, so what was typed stays when the save is refused.
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -50,20 +60,21 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" max={today} defaultValue={today} onValue={setPaidOn} />
           </div>
           <div>
-            <label className="field-label" htmlFor="withholding">Tax withheld</label>
+            <label className="field-label" htmlFor="withholding">Tax withheld ({currency})</label>
             <input className={`field num ${bad("withholding") ? "!border-bad" : ""}`} id="withholding" name="withholding" inputMode="decimal"
-              value={withholding} onChange={(e) => setWithholding(e.target.value)} aria-describedby="withholding-hint"
+              value={withholding} onChange={(e) => setTyped(e.target.value)} aria-describedby="withholding-hint"
               disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
             <p id="withholding-hint" className="mt-1.5 text-[13px] text-muted">
-              {advice?.applies ? withholdingHint(advice, basis) : advice?.note}
+              {advice?.applies ? (known ? withholdingHint(advice, basis, foreign ? at : null) : `${advice.note} The suggestion needs the rate: the thresholds are in ${baseCurrency}.`) : advice?.note}
             </p>
+            {inBaseNote && <p className="num mt-1 text-[12px] text-muted" data-in-base="">{inBaseNote}</p>}
           </div>
           <div>
             <label className="field-label" htmlFor="withholding_certificate">Withholding receipt number</label>
             <input className={`field ${bad("withholding_certificate") ? "!border-bad" : ""}`} id="withholding_certificate" name="withholding_certificate" maxLength={60} />
           </div>
           <div>
-            <label className="field-label" htmlFor="fee">Bank fee</label>
+            <label className="field-label" htmlFor="fee">Bank fee ({currency})</label>
             <input className={`field num ${bad("fee") ? "!border-bad" : ""}`} id="fee" name="fee" inputMode="decimal" />
           </div>
           {method === "cheque" && (
@@ -80,7 +91,8 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Recording…" : "Confirm payment"}</button>
-          <p className="text-[13.5px]">Leaves the account: <span className={`num font-bold ${leaves.startsWith("-") ? "text-bad" : ""}`}>{currency} {formatAmount(leaves)}</span></p>
+          <p className="text-[13.5px]">Leaves the account: <span className={`num font-bold ${leaves.startsWith("-") ? "text-bad" : ""}`}>{formatMoney(leaves, currency)}</span>
+            {foreign && inBase(leaves, rate.rate, baseCurrency) && <span className="num text-muted"> {inBase(leaves, rate.rate, baseCurrency)}</span>}</p>
         </div>
       </form>
     </Card>

@@ -50,6 +50,12 @@
 //      it by the new number and no longer by the first.
 //      Another expense with a receipt number (M3) is found by either of its numbers, ours or the receipt's: from
 //      the top bar's search, on the transaction list and in the general ledger, which show both.
+//   N. Paying in another currency, unmistakable (2 Jan 2027). A USD bill paid from the birr bank account: Pay bills
+//      opens on the dollar bills with each column naming its currency and a second Pay now column in birr; a birr
+//      figure typed in the dollar column is said with the dollars it would be and a button that takes them; birr typed
+//      in the birr column is turned into dollars, and that birr is what the bank pays, to the cent, with the rate
+//      worked out from it. The line above the save bar says the payment in both currencies. Recorded, the bill falls
+//      by the dollars, the bank by the birr typed, and the exchange loss is booked. Run before C.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -923,7 +929,7 @@ try {
     await amount.fill(plain(owed + 100_000));
     await settle.fill(plain(owed + 1));
     await page.waitForTimeout(300);
-    const row = `${number} owes only ${money(owed)}.`;
+    const row = `${number} owes only ETB ${money(owed)}.`;
     check((await mainText()).includes(row), `settling a cent more than ${number} owes does not say "${row}"`);
     check(!(await record.isEnabled()), "with a row above what its invoice owes, Record payment is on");
 
@@ -1139,6 +1145,85 @@ try {
     const part = (await cellsOf("main table tbody tr")).filter((r) => r.some((c) => c === ours));
     check(part.length === 0, `the transaction list finds ${ours} by a part of its receipt's number`);
     return `${ours} found by ${theirs} from the top bar, on the transaction list and in the general ledger (${ledger.length} lines)`;
+  });
+
+  // ----- N. Paying in another currency, unmistakable -----
+  // Before C, whose closed books would refuse the bill and its payment.
+
+  await step("N1", "a USD bill paid from the birr account by typing birr against it: the bill falls by the dollars, the bank by the birr, and the exchange loss is booked", async () => {
+    const billNo = `E2E-${stamp}-N1`;
+    await postDocument("bill", async () => {
+      await choose("#contact_id", BILL_SUPPLIER);
+      await $("#reference").fill(billNo);
+      await $("#currency").selectOption("USD");
+      await $("#fx_rate").waitFor();
+      await $("#fx_rate").fill("150");
+      await choose($('select[aria-label="Category"]').first(), FUEL);
+      await $('[aria-label="Description"]').first().fill("E2E: lubricants, invoiced in dollars");
+      await $('input[aria-label="Amount"]').first().fill("1000");
+    });
+    const bill = pathOf();
+    const ours = await textOf($("h1 span.num").nth(1));
+    check(/USD/.test(await figure("Balance due")), `the bill's balance is not in USD: ${await figure("Balance due")}`);
+    const owed = cents(await figure("Balance due"));
+    check(owed >= 100_000, `the USD bill owes ${await figure("Balance due")}, less than the 1,000.00 entered`);
+
+    await page.getByRole("link", { name: "Pay this bill", exact: true }).click();
+    await page.waitForURL(at("/payments-made/new"));
+    await landed();
+    await discardKept("The payment form");
+    check(new URL(page.url()).searchParams.get("currency") === "USD", `Pay this bill on a USD bill opened ${page.url()}, without its currency`);
+    const choice = $("#currency_choice");
+    if (await choice.count()) {
+      check((await choice.inputValue()) === "USD", `opened from a USD bill, Pay bills shows the ${await choice.inputValue()} bills`);
+      check((await textOf($('label[for="currency_choice"]').first())) === "Bills in", `the currency list is labelled "${await textOf($('label[for="currency_choice"]').first())}", not "Bills in"`);
+    }
+    await choose("#account_id", BANK);   // kept in birr
+    await $("#fx_rate").waitFor();
+    await $("#fx_rate").fill("152");
+    await page.waitForTimeout(400);
+    const heads = (await $('section[aria-label="Bills to pay"] thead th').allTextContents()).map(tidy);
+    for (const h of ["Open balance (USD)", "Pay now (USD)", "Pay now (ETB)"]) check(heads.includes(h), `the bills' table has no "${h}" column: ${heads.join(" | ")}`);
+    for (const [id, label] of [["amount", "Amount paid (USD)"], ["withholding", "Tax withheld (USD)"], ["fee", "Bank fee (USD)"]]) {
+      check((await textOf($(`label[for="${id}"]`).first())) === label, `the field #${id} is labelled "${await textOf($(`label[for="${id}"]`).first())}", not "${label}"`);
+    }
+
+    const dollars = $(`input[aria-label="Pay ${ours}"]`).first();
+    const birr = $(`input[aria-label="Pay ${ours} in ETB"]`).first();
+    check(await dollars.count() && await birr.count(), `the row of ${ours} has no Pay now field in each currency`);
+    check(await birr.isEnabled(), "with a rate typed, the birr column is still off");
+
+    // Birr typed in the dollar column: more than the bill owes, said with the dollars it would be, and a button that takes them.
+    await dollars.fill("76100");
+    await page.waitForTimeout(400);
+    check((await mainText()).includes(`${ours} owes only USD ${money(owed)}.`), `76,100.00 typed against ${ours} does not say "${ours} owes only USD ${money(owed)}."`);
+    const guess = $("[data-currency-guess]");
+    check((await guess.count()) === 1, `a birr figure in the dollar column is asked about ${await guess.count()} times, not once`);
+    check((await textOf(guess.first())).includes("If 76,100.00 is ETB, that is USD 500.66."), `the note under the row says: "${await textOf(guess.first())}"`);
+    await guess.first().getByRole("button", { name: "Use USD 500.66", exact: true }).click();
+    await page.waitForTimeout(400);
+    check((await dollars.inputValue()) === "500.66", `Use USD 500.66 left "${await dollars.inputValue()}" against the bill`);
+    check(cents(await $("#account_amount").inputValue()) === 7_610_032, `USD 500.66 at 152 shows ${await $("#account_amount").inputValue()} paid in ETB, not 76,100.32`);
+
+    // The same figure typed in the birr column: the dollars follow, and the birr is what the bank pays, to the cent.
+    await birr.fill("76100");
+    await page.waitForTimeout(400);
+    check((await dollars.inputValue()) === "500.66", `76,100 typed in birr gives "${await dollars.inputValue()}" dollars, not 500.66`);
+    check(cents(await $("#amount").inputValue()) === 50_066, `the amount paid reads ${await $("#amount").inputValue()}, not USD 500.66`);
+    check(cents(await $("#account_amount").inputValue()) === 7_610_000, `the amount paid in ETB reads ${await $("#account_amount").inputValue()}, not the 76,100.00 typed`);
+    check((await $("#fx_rate").inputValue()) === "151.999361", `the rate worked out from the birr typed reads ${await $("#fx_rate").inputValue()}, not 151.999361`);
+    const full = await textOf($("[data-payment-in-full]").first());
+    check(full.startsWith(`Pays USD 500.66 of ${ours} · ETB 76,100.00 leaves `) && full.endsWith(" at 151.999361"), `the line above the save bar says: "${full}"`);
+    const loss = await textOf($("[data-exchange-note]").first());
+    check(/^Exchange loss ETB 1,001\.00: /.test(loss) && loss.includes("150.00"), `the exchange note says: "${loss}"`);
+
+    await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
+    check(cents(await figure("Paid in ETB")) === 7_610_000, `the recorded payment shows ${await figure("Paid in ETB")} paid in ETB, not 76,100.00`);
+    check((await figure("Rate")).includes("151.999361"), `the recorded payment's rate reads "${await figure("Rate")}"`);
+    check(cents(await figure("Exchange loss")) === 100_100, `the recorded payment's exchange loss reads ${await figure("Exchange loss")}, not ETB 1,001.00`);
+    await open(bill);
+    check(cents(await figure("Balance due")) === owed - 50_066, `after the payment the bill owes ${await figure("Balance due")}, not USD ${money(owed - 50_066)}`);
+    return `bill ${billNo} (${ours}), USD ${money(owed)}: USD 500.66 paid with ETB 76,100.00 from the bank at 151.999361, exchange loss ETB 1,001.00`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

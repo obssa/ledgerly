@@ -97,13 +97,13 @@ export function BatchPayForm({ bills, accounts: all, above, currency, advice = {
           <legend className="px-1 text-[15px] font-bold">{s.name}</legend>
           {notApplied[s.id] && (
             <p className="mb-2 text-[13px] text-muted">
-              Has {formatAmount(notApplied[s.id])} not applied:{" "}
+              Has {formatMoney(notApplied[s.id], currency)} not applied:{" "}
               <Link href={`/payments-made/new?supplier=${encodeURIComponent(s.id)}`} className="font-semibold text-brand hover:underline">use it in Pay bills</Link>
             </p>
           )}
           <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-[12px] text-muted"><th className="w-8 py-1"><span className="sr-only">Pay</span></th><th className="py-1">Bill</th><th className="py-1">Due</th><th className="py-1 text-right">Owed</th><th className="py-1 text-right">Pay</th></tr></thead>
+            <thead><tr className="text-left text-[12px] text-muted"><th className="w-8 py-1"><span className="sr-only">Pay</span></th><th className="py-1">Bill</th><th className="py-1">Due</th><th className="py-1 text-right">Owed ({currency})</th><th className="py-1 text-right">Pay ({currency})</th></tr></thead>
             <tbody>
               {s.bills.map((b) => (
                 <tr key={b.id} className="border-t border-line">
@@ -121,7 +121,7 @@ export function BatchPayForm({ bills, accounts: all, above, currency, advice = {
             </tbody>
           </table>
           </div>
-          <SupplierWithholding supplierId={s.id} advice={advice[s.id] ?? null} typed={withheld[s.id]}
+          <SupplierWithholding supplierId={s.id} currency={currency} advice={advice[s.id] ?? null} typed={withheld[s.id]}
             onType={(v) => setWithheld((w) => ({ ...w, [s.id]: v }))}
             paid={s.bills.map((b) => (ticked.has(b.id) ? (amounts[b.id] ?? "").replace(/[,\s]/g, "") || b.amount_due : ""))} bills={s.bills} />
         </fieldset>
@@ -162,8 +162,8 @@ function Elsewhere({ items, currency, also = false, className = "" }: { items: P
  * One supplier's tax withheld and receipt number. What is paid on their ticked bills, before VAT, as goods and services,
  * gives the suggestion (the same as on a single payment); it fills the field until something else is typed there.
  */
-function SupplierWithholding({ supplierId, advice, typed, onType, paid, bills }: {
-  supplierId: string; advice: WithholdingAdvice | null; typed: string | undefined; onType: (v: string) => void; paid: string[]; bills: Bill[];
+function SupplierWithholding({ supplierId, advice, typed, onType, paid, bills, currency }: {
+  supplierId: string; advice: WithholdingAdvice | null; typed: string | undefined; onType: (v: string) => void; paid: string[]; bills: Bill[]; currency: string;
 }) {
   const basis = withholdingBasis(paid, bills);
   const suggestion = advice?.applies ? suggestedWithholding(advice, basis) : "";
@@ -174,7 +174,7 @@ function SupplierWithholding({ supplierId, advice, typed, onType, paid, bills }:
     <div className="mt-2">
       <div className="flex flex-wrap items-end gap-2">
         <div>
-          <label className="field-label" htmlFor={`wh-${supplierId}`}>Tax withheld</label>
+          <label className="field-label" htmlFor={`wh-${supplierId}`}>Tax withheld ({currency})</label>
           <input className="field num w-[120px]" id={`wh-${supplierId}`} name={`wh.${supplierId}`} inputMode="decimal" disabled={exempt}
             value={exempt ? "" : typed ?? suggestion} onChange={(e) => onType(e.target.value)} aria-describedby={hint ? `wh-hint-${supplierId}` : undefined} />
         </div>

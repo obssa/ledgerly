@@ -42,7 +42,7 @@ final class PostDatedChequeController extends Controller
             ->where('c.company_id', $this->current->id())->whereIn('c.direction', $directions)
             ->when($q['status'] ?? null, fn ($w, $s) => $w->where('c.status', $s))
             ->orderByRaw("CASE WHEN c.status = 'held' THEN 0 ELSE 1 END")->orderBy('c.cheque_date')->orderBy('c.id')->limit(500)
-            ->get(['c.id', 'c.direction', 'c.contact_id', 'k.name as contact_name', 'c.account_id', 'a.code as account_code', 'a.name as account_name',
+            ->get(['c.id', 'c.direction', 'c.contact_id', 'k.name as contact_name', 'c.account_id', 'a.code as account_code', 'a.name as account_name', 'a.currency as account_currency',
                 'c.cheque_number', 'c.drawn_on', 'c.cheque_date', 'c.handed_on', 'c.currency', 'c.amount', 'c.note', 'c.status', 'c.payment_id', 'c.closed_on']);
         $membership = $this->current->membership();
         $can = ['receive' => (bool) $membership?->can('payments.receive'), 'pay' => (bool) $membership?->can('payments.pay')];
@@ -61,9 +61,14 @@ final class PostDatedChequeController extends Controller
                     'due_date' => $d->due_date?->format('Y-m-d'), 'amount_due' => (string) $d->amount_due])->values()->all();
         }
 
+        // A cheque in another currency through an account kept in the company's: presenting it needs the rate, or what
+        // the account moved (PaymentAccount::through). `through_currency` names the company's currency then, else null.
+        $base = $this->current->get()->base_currency;
+
         return response()->json([
             'data' => $rows->map(fn ($c) => [
                 'id' => $c->id, 'direction' => $c->direction, 'contact' => ['id' => $c->contact_id, 'name' => $c->contact_name],
+                'through_currency' => $c->currency !== $base && ($c->account_currency ?? $base) === $base ? $base : null,
                 'account' => ['id' => $c->account_id, 'code' => $c->account_code, 'name' => $c->account_name],
                 'cheque_number' => $c->cheque_number, 'drawn_on' => $c->drawn_on, 'cheque_date' => $c->cheque_date, 'handed_on' => $c->handed_on,
                 'currency' => $c->currency, 'amount' => (string) $c->amount, 'note' => $c->note, 'status' => $c->status, 'payment_id' => $c->payment_id,
@@ -115,6 +120,8 @@ final class PostDatedChequeController extends Controller
      * Its date has come: the cheque becomes a payment on the day it is banked or paid out (today, or the date given),
      * applied to the customer's invoices or the supplier's bills chosen (the payment rules check each one is theirs,
      * open, in the cheque's currency, and not more than the cheque). What is not applied stays on the payment.
+     * A cheque in another currency through an account in the company's is booked at the rate given, or at what the
+     * account moved, as any such payment is: without either it is refused, never booked at a rate nobody saw.
      */
     public function present(Request $request, string $cheque, ReceivePayment $receive, PayBills $pay): JsonResponse
     {
@@ -125,7 +132,10 @@ final class PostDatedChequeController extends Controller
             'allocations' => ['nullable', 'array', 'max:50'],
             'allocations.*.document_id' => ['required', 'uuid', 'distinct'],
             'allocations.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
+            'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
+            'account_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
         ], ['date.after_or_equal' => "The cheque is dated {$c->cheque_date}: it is presented on or after that day."]);
+        $money = array_filter(['fx_rate' => $input['fx_rate'] ?? null, 'account_amount' => $input['account_amount'] ?? null], fn ($v) => $v !== null);
         $date = $input['date'] ?? $this->current->today();
         $side = $c->direction === 'in' ? 'invoice_id' : 'bill_id';
         $allocations = array_map(fn (array $a) => [$side => $a['document_id'], 'amount' => (string) $a['amount']], array_values($input['allocations'] ?? []));
@@ -133,19 +143,19 @@ final class PostDatedChequeController extends Controller
             throw ValidationException::withMessages(['date' => ["The cheque is dated {$c->cheque_date}: it is presented on or after that day."]]);
         }
 
-        $payment = DB::transaction(function () use ($c, $date, $allocations, $request, $receive, $pay) {
+        $payment = DB::transaction(function () use ($c, $date, $allocations, $money, $request, $receive, $pay) {
             $row = DB::table('post_dated_cheques')->where(['company_id' => $c->company_id, 'id' => $c->id])->lockForUpdate()->first();
             if ($row->status !== 'held') {
                 throw ValidationException::withMessages(['cheque' => ["Cheque {$c->cheque_number} was {$row->status} already."]]);
             }
             $body = ['contact_id' => $c->contact_id, 'account_id' => $c->account_id, 'payment_date' => $date, 'method' => 'cheque',
                 'cheque_number' => $c->cheque_number, 'currency' => $c->currency, 'amount' => (string) $c->amount,
-                'reference' => "Post-dated cheque {$c->cheque_number}" . ($c->drawn_on ? " ({$c->drawn_on})" : ''), 'allocations' => $allocations];
+                'reference' => "Post-dated cheque {$c->cheque_number}" . ($c->drawn_on ? " ({$c->drawn_on})" : ''), 'allocations' => $allocations, ...$money];
             $payment = $c->direction === 'in' ? $receive->handle($body, $request->user()->getKey()) : $pay->handle($body, $request->user()->getKey());
             DB::table('post_dated_cheques')->where(['company_id' => $c->company_id, 'id' => $c->id])
                 ->update(['status' => 'presented', 'payment_id' => $payment->getKey(), 'closed_on' => $date, 'updated_at' => now()]);
             $this->audit->record($c->company_id, 'post_dated_cheque_presented', 'post_dated_cheque', $c->id, ['status' => 'held'],
-                ['status' => 'presented', 'payment_id' => $payment->getKey(), 'date' => $date, 'allocations' => $allocations], userId: $request->user()->getKey());
+                ['status' => 'presented', 'payment_id' => $payment->getKey(), 'date' => $date, 'allocations' => $allocations, ...$money], userId: $request->user()->getKey());
 
             return $payment;
         });

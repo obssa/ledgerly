@@ -63,7 +63,10 @@ On or after the cheque's date, it shows **Due** and a **Present** button.
    supplier's open bills (for a cheque written) in the cheque's currency, the oldest due first. The cheque's amount is
    already spread over them in that order.
 3. Change the amounts if the cheque pays other invoices or bills. Clear an amount to leave that one out.
-4. Click **Present**.
+4. For a cheque in another currency on an account kept in ETB, check the **Rate** and the amount in ETB against the
+   bank's advice. Type the rate, or the ETB amount the bank gave, and the other follows. Without either, the cheque is
+   not presented and the form asks for one.
+5. Click **Present**.
 
 The cheque becomes a cheque payment dated today: a payment received from the customer into the bank account, or a
 payment made to the supplier from it, with the reference "Post-dated cheque" and its number. It is applied to the
