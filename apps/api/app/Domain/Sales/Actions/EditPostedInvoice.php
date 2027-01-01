@@ -144,9 +144,11 @@ final class EditPostedInvoice
         }
         \App\Domain\Compliance\Jobs\SubmitEInvoice::holdFor($invoice);
 
-        if (isset($data['number']) && $data['number'] !== '' && $data['number'] !== $invoice->number) {
-            throw ValidationException::withMessages(['number' => ["{$invoice->number} is posted; its number never changes."]]);
-        }
+        // Another number typed on the edit form (1 Jan 2027): the document takes it first, inside the edit's transaction
+        // below, on the terms of a renumber (RenumberDocument: each number once, the version as it stood saved, its own
+        // audit record), with this edit's reason. Left as it is, or not sent, the number stays.
+        $typed = isset($data['number']) ? trim((string) $data['number']) : '';
+        $number = $typed !== '' && $typed !== (string) $invoice->number ? $typed : null;
 
         $company = $this->current->get();
         // A credit note stays the credit note of its invoice: the rules it was drafted under hold when it is edited.
@@ -172,6 +174,7 @@ final class EditPostedInvoice
             $this->calculator->assertCreditable($original, $calc['totals']['total'], $invoice);
         }
         $calc['lock_version'] = $data['lock_version'] ?? null;
+        $calc['number'] = $number;
         // 172: an expense's or a cash sale's tax withheld goes with the edit (kept when not sent), checked against the new total.
         $calc['withholding'] = \App\Domain\Tax\DocumentWithholding::fields((string) $invoice->type, $data, $invoice, (string) $calc['totals']['total'],
             (string) ($calc['header']['contact_id'] ?? $invoice->contact_id));
@@ -199,6 +202,12 @@ final class EditPostedInvoice
         $edited = DB::transaction(function () use ($invoice, $calc, $reason, $userId, $company, $reopen, $closedUntil, $membership, $acknowledge, $warnings, $what) {
             $invoice = Document::query()->with('lines')->lockForUpdate()->findOrFail($invoice->getKey());
             $invoice->assertVersion(isset($calc['lock_version']) ? (int) $calc['lock_version'] : null);
+            if ($calc['number'] !== null) {
+                // The number first, as a change of its own (the database takes a renumber only when nothing else moves
+                // with it, 117 and 177); the document is then read again, under its new number and version.
+                app(RenumberDocument::class)->handle($invoice, $calc['number'], $reason, (int) $invoice->lock_version, $userId, $membership, ours: true);
+                $invoice = Document::query()->with('lines')->lockForUpdate()->findOrFail($invoice->getKey());
+            }
             // Retention held is not part of what was paid: the invoice is edited once it is released (050).
             if (DB::table('invoice_retentions')->where('document_id', $invoice->getKey())->whereNull('released_on')->exists()) {
                 throw new \App\Domain\Ledger\Exceptions\LedgerException("{$invoice->number} holds retention: release it before editing the invoice.");

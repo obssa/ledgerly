@@ -10,6 +10,7 @@ import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { NumberSavedNote } from "@/components/entry/NumberField";
+import { ChangeNumber } from "@/components/ChangeNumber";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
@@ -29,7 +30,8 @@ export const metadata = { title: "Expense" };
 /**
  * One expense: who was paid, from which account, the lines and totals, and beside it what was paid and what belongs to
  * it (activity, files, tags). A draft (E1) is posted from the header, edited or voided. A posted one is edited in place
- * with a reason (it keeps its number, and the version before stays in its Activity), or voided from More.
+ * with a reason (it keeps its number unless another is typed, and the version before stays in its Activity), given
+ * another number (Change number, 177) or voided, from More.
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment, corrected, was }] = await Promise.all([params, searchParams]);
@@ -44,6 +46,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
   const base = `/expenses/${encodeURIComponent(expense.id)}`;
   const canVoid = !voided && Boolean(expense.can?.void);
   const canCorrect = posted && Boolean(expense.can?.correct);
+  const canRenumber = posted && Boolean(expense.can?.renumber);
   // 172: the tax withheld from the supplier: owed to the authority, the supplier paid the rest; its certificate is printed.
   const withheld = parse(expense.withholding ?? "0");
   const certificate = !draft && withheld > 0n ? `${base}/withholding-certificate` : null;
@@ -52,6 +55,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
     menu("More",
       { kind: "print", label: "Print", title: `Expense ${expense.number ?? ""}`.trim() },
       certificate !== null && { kind: "link", label: "Withholding receipt", href: certificate },
+      canRenumber && { kind: "action", label: "Change number", name: "number" },
       posted && { kind: "action", label: "Fix a mistake", name: "fix" },
       canVoid && { kind: "action", label: "Void", name: "void", danger: true }),
   );
@@ -156,6 +160,11 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
               text: "When it should never have been recorded: void it with a reason. Its entry is reversed and it no longer counts in the books; its number is kept.",
             },
           ]} />
+        </ActionDialog>
+      )}
+      {canRenumber && (
+        <ActionDialog name="number" title="Change number">
+          <ChangeNumber id={expense.id} current={expense.number ?? ""} field="number" noun="expense" />
         </ActionDialog>
       )}
       <ActionDialog name="void" title="Void this expense">

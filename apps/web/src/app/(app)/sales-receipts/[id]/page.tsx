@@ -23,6 +23,7 @@ import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { pdfHref } from "@/lib/documentPdf";
 import { PostingPreview } from "@/components/assist/PostingPreview";
+import { ChangeNumber } from "@/components/ChangeNumber";
 import { postSalesReceipt, voidSalesReceipt } from "../actions";
 
 export const metadata = { title: "Cash sale" };
@@ -47,6 +48,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
   const base = `/sales-receipts/${encodeURIComponent(receipt.id)}`;
   const canVoid = !voided && Boolean(receipt.can?.void) && submission?.status !== "cleared";
   const canCorrect = posted && Boolean(receipt.can?.correct);
+  const canRenumber = posted && Boolean(receipt.can?.renumber);
   const canCredit = posted && Boolean(receipt.can?.credit);
   // 172: the tax the customer withheld: claimed back against profit tax; the money account took the rest.
   const withheld = parse(receipt.withholding ?? "0");
@@ -59,6 +61,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
       // 153: its goods without prices, to go with them; moves nothing.
       posted && { kind: "link", label: "Delivery note", href: `${base}/delivery-note`, newTab: true }),
     menu("More",
+      canRenumber && { kind: "action", label: "Change number", name: "number" },
       posted && { kind: "action", label: "Fix a mistake", name: "fix" },
       canCredit && { kind: "link", label: "Issue a credit note", href: `${base}/credit-note` },
       canVoid && { kind: "action", label: "Void", name: "void", danger: true }),
@@ -185,6 +188,11 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
               text: "When it should never have been recorded: void it with a reason. Its entry is reversed, its goods come back, and its number is kept.",
             },
           ]} />
+        </ActionDialog>
+      )}
+      {canRenumber && (
+        <ActionDialog name="number" title="Change number">
+          <ChangeNumber id={receipt.id} current={receipt.number ?? ""} field="number" noun="cash sale" />
         </ActionDialog>
       )}
       <ActionDialog name="void" title="Void this cash sale">

@@ -13,7 +13,8 @@ use Tests\TestCase;
  * cash sale showed a number field but their requests had no rule for it, so the number typed never reached
  * SaveInvoiceDraft::draftNumber and the next in the sequence was taken instead, without a word. Here: the typed number
  * is kept on a draft and on one posted at once, each number once whatever its letter case, a book (manual numbering)
- * works for them, a supplier credit takes its own too, and a posted one still keeps its number on an edit.
+ * works for them, a supplier credit takes its own too, and a posted one takes another number on an edit as well
+ * (NumberChangeTest has the terms of that).
  *
  * While a form is filled in (DocumentNumberController): the next number for the date typed, whether a number typed is
  * free, and a warning when the other party's number is already on another document of theirs.
@@ -83,9 +84,13 @@ final class TypedNumberTest extends TestCase
         $this->getJson('/api/v1/expenses?search=PV-0042', $this->h)->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $posted['id'])->assertJsonPath('data.0.number', 'PV-0042');
 
-        // Posted, it keeps its number: one sent with an edit is not read.
-        $this->putJson("/api/v1/expenses/{$posted['id']}", $this->expense(['number' => 'PV-9999', 'reference' => 'R-0092', 'reason' => 'Wrong receipt number']), $this->h)
+        // Posted, it keeps its number when the edit sends it back or sends none, and takes another one typed.
+        $this->putJson("/api/v1/expenses/{$posted['id']}", $this->expense(['number' => 'PV-0042', 'reference' => 'R-0092', 'reason' => 'Wrong receipt number']), $this->h)
             ->assertOk()->assertJsonPath('number', 'PV-0042');
+        $this->putJson("/api/v1/expenses/{$posted['id']}", $this->expense(['reference' => 'R-0092', 'reason' => 'Wrong receipt number']), $this->h)
+            ->assertOk()->assertJsonPath('number', 'PV-0042');
+        $this->putJson("/api/v1/expenses/{$posted['id']}", $this->expense(['number' => 'PV-9999', 'reference' => 'R-0092', 'reason' => 'Numbered from the voucher book']), $this->h)
+            ->assertOk()->assertJsonPath('number', 'PV-9999');
     }
 
     public function test_a_cash_sale_keeps_the_number_typed(): void

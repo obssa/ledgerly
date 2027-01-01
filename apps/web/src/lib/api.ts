@@ -1639,8 +1639,8 @@ export interface Expense extends Bill {
   correct_blocked?: string | null;
   /** What an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books); not refusals. */
   edit_warnings?: EditWarning[];
-  /** edit and post: a draft, by whoever may record expenses (E1). correct: a posted expense edited in place, with a reason; it keeps its number. */
-  can?: { void: boolean; edit?: boolean; post?: boolean; correct?: boolean };
+  /** edit and post: a draft, by whoever may record expenses (E1). correct: a posted expense edited in place, with a reason. renumber: it may take another number (177). */
+  can?: { void: boolean; edit?: boolean; post?: boolean; correct?: boolean; renumber?: boolean };
 }
 
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
@@ -1666,8 +1666,8 @@ export interface SalesReceipt extends Invoice {
   withholding_certificate?: string | null;
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
-  /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). */
-  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean; correct?: boolean };
+  /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). renumber: it may take another number (177). */
+  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean; correct?: boolean; renumber?: boolean };
 }
 
 export interface InvoiceDetail extends Invoice {

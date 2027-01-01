@@ -121,7 +121,8 @@ how it was paid, the slip number):
 4. Click **Save changes**.
 
 The cash sale keeps its number and shows the new figures, still paid; the lists and reports show it once, as it now
-stands. Its goods go back into stock and leave again at the new quantities. The version before is kept in its
+stands. To give it another number, type it in **Sales receipt no.** on the same form, or click **More**, then **Change
+number**, on its page: each number is used once, and the one it had stays in its **History**. Its goods go back into stock and leave again at the new quantities. The version before is kept in its
 **History** with your name, the time and the reason, and you can edit it again later if needed.
 
 If the account the money went into is reconciled, or the sale is matched to a bank statement line, Evenbooks asks

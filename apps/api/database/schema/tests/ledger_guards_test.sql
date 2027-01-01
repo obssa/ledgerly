@@ -13515,6 +13515,115 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T234: a posted expense takes another number on the terms of 117 (177): only after the expense as it stood is saved
+-- to history in the same transaction, and with nothing but the number changing in that statement.
+-- T235: a posted cash sale, the same.
+-- T236: a quote that was sent and a sales order that was confirmed, the same (the states they are revised in); an
+-- accepted quote and a void expense keep their numbers even with a version saved, as 013 has it; and another company
+-- renumbers nothing. Company A as its owner f1. One transaction, rolled back.
+BEGIN;
+SET LOCAL ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  ex   constant uuid := '00000000-0000-0000-0000-000000234d01';   -- a posted expense
+  sr   constant uuid := '00000000-0000-0000-0000-000000234d02';   -- a posted cash sale
+  qt   constant uuid := '00000000-0000-0000-0000-000000234d03';   -- a quote, sent
+  so   constant uuid := '00000000-0000-0000-0000-000000234d04';   -- a sales order, confirmed
+  qa   constant uuid := '00000000-0000-0000-0000-000000234d05';   -- a quote, accepted: past revising
+  e1   constant uuid := '00000000-0000-0000-0000-000000234e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000234e02';
+  doc  uuid;
+  kind text;
+  tno  text;
+  want text;
+  n    int;
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 92341, '2027-07-02', 'ETB', 'expense'), (e2, a, 92342, '2027-07-02', 'ETB', 'sales_receipt');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e1, 1, sal, 250, 0), (a, e1, 2, bank, 0, 250), (a, e2, 1, bank, 250, 0), (a, e2, 2, sal, 0, 250);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method) VALUES
+    (ex, a, 'expense', 'EXP-T234', c8, '2027-07-02', 'ETB', 250, 250, bank, 'cash'),
+    (sr, a, 'sales_receipt', 'SR-T235', c1, '2027-07-02', 'ETB', 250, 250, bank, 'cash');
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = ex;
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e2 WHERE id = sr;
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, due_date, currency, total) VALUES
+    (qt, a, 'quote', 'QT-T236', c1, '2027-07-02', '2027-07-20', 'ETB', 1000),
+    (so, a, 'sales_order', 'SO-T236', c1, '2027-07-02', '2027-07-20', 'ETB', 1000),
+    (qa, a, 'quote', 'QT-T236-A', c1, '2027-07-02', '2027-07-20', 'ETB', 1000);
+  UPDATE documents SET status = 'sent' WHERE id = qt;
+  UPDATE documents SET status = 'accepted' WHERE id IN (so, qa);
+
+  FOREACH doc IN ARRAY ARRAY[ex, sr, qt, so] LOOP
+    SELECT type INTO kind FROM documents WHERE id = doc;
+    tno := CASE kind WHEN 'expense' THEN 'T234' WHEN 'sales_receipt' THEN 'T235' ELSE 'T236' END;
+    want := 'OWN-' || tno || '-' || kind;
+    -- a: no version saved in this transaction: refused.
+    BEGIN
+      UPDATE documents SET number = want WHERE id = doc;
+      RAISE EXCEPTION 'FAIL %a: a % past draft changed its number with no version saved', tno, kind;
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    -- b: the version as it stands, then the new number: allowed, and nothing else moved.
+    INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+    SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), tno || ' renumber', app_user_id() FROM documents d WHERE d.id = doc;
+    UPDATE documents SET number = want WHERE id = doc;
+    IF (SELECT number FROM documents WHERE id = doc) IS DISTINCT FROM want THEN
+      RAISE EXCEPTION 'FAIL %b: a % did not take another number with its version saved', tno, kind;
+    END IF;
+    IF kind IN ('expense', 'sales_receipt') AND (SELECT status || ' ' || total::text || ' ' || journal_entry_id::text FROM documents WHERE id = doc)
+       <> 'posted 250.00 ' || (CASE kind WHEN 'expense' THEN e1 ELSE e2 END)::text THEN
+      RAISE EXCEPTION 'FAIL %b: the renumber moved more than the number of the %', tno, kind;
+    END IF;
+    -- c: a renumber that changes something else too is not a renumber: refused, even with the version saved.
+    INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+    SELECT a, d.id, 2, d.journal_entry_id, to_jsonb(d), tno || ' with its notes', app_user_id() FROM documents d WHERE d.id = doc;
+    BEGIN
+      UPDATE documents SET number = want || '-2', notes = 'changed with the number' WHERE id = doc;
+      RAISE EXCEPTION 'FAIL %c: a % changed its number and its notes in one statement', tno, kind;
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    -- d: a version holding another number does not cover this one.
+    UPDATE documents SET number = want || '-3' WHERE id = doc;   -- covered by version 2 (which holds the number it has)
+    INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+    SELECT a, d.id, 3, d.journal_entry_id, to_jsonb(d) || '{"number": "NOT-THIS"}', tno || ' wrong snapshot', app_user_id() FROM documents d WHERE d.id = doc;
+    BEGIN
+      UPDATE documents SET number = want || '-4' WHERE id = doc;
+      RAISE EXCEPTION 'FAIL %d: a % was renumbered on a snapshot of another number', tno, kind;
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+  END LOOP;
+  RAISE NOTICE 'PASS T234 a posted expense takes another number only with its version saved, and nothing else with it';
+  RAISE NOTICE 'PASS T235 a posted cash sale takes another number only with its version saved, and nothing else with it';
+
+  -- An accepted quote is past revising: it keeps its number even with a version saved.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T236 accepted', app_user_id() FROM documents d WHERE d.id = qa;
+  BEGIN
+    UPDATE documents SET number = 'OWN-T236-A' WHERE id = qa;
+    RAISE EXCEPTION 'FAIL T236e: an accepted quote took another number';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+  -- A void expense keeps its number.
+  UPDATE documents SET status = 'void' WHERE id = ex;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 4, d.journal_entry_id, to_jsonb(d), 'T236 void', app_user_id() FROM documents d WHERE d.id = ex;
+  BEGIN
+    UPDATE documents SET number = 'OWN-T236-V' WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T236f: a void expense took another number';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+  -- Another company renumbers none of them: it does not see the rows.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+  UPDATE documents SET number = 'THEIRS' WHERE id IN (ex, sr, qt, so, qa);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL T236g: company B renumbered % of company A''s documents', n; END IF;
+  RAISE NOTICE 'PASS T236 a sent quote and a confirmed order take another number on the same terms; an accepted quote and a void expense keep theirs';
+END $$;
+ROLLBACK;
+
 -- T34: the application role cannot create objects, read partitions, or become another role
 DO $$ BEGIN
   BEGIN

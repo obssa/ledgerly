@@ -156,8 +156,8 @@ final class CashSaleEditTest extends TestCase
         $this->assertSame(0, $this->owner()->table('document_versions')->where('document_id', $id)->count());
         $this->assertSame(0, $this->owner()->table('audit_log')->where(['subject_id' => $id, 'action' => 'edited_after_posting'])->count());
         $this->assertSame('18.00', $this->onHand());
-        // Its number never changes: the company's numbering gives it, and a number sent with an edit is not read.
-        $this->putJson("/api/v1/sales-receipts/{$id}", $this->sale(['reason' => 'Another number', 'number' => 'SR-9999']), $this->h)
+        // Its own number sent back with an edit, as the form does, is the number it keeps (another one typed: NumberChangeTest).
+        $this->putJson("/api/v1/sales-receipts/{$id}", $this->sale(['reason' => 'The same number', 'number' => $first['number']]), $this->h)
             ->assertOk()->assertJsonPath('number', $first['number']);
 
         // A void cash sale is not changed.

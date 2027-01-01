@@ -66,6 +66,8 @@ final class ExpenseController extends Controller
                 'post' => $draft && (bool) $membership?->can('expenses.create'),
                 // A posted expense edited in place (EditPostedInvoice): allowed for this member, and nothing in the way.
                 'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
+                // 177: another number for a posted expense, the old one kept in its history (RenumberDocument).
+                'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($expense),
             ],
         ], $status);
     }
@@ -147,7 +149,6 @@ final class ExpenseController extends Controller
             }
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
             $data = $this->validated($request, keep: $expense->payment_method_id);
-            unset($data['number']);   // a posted expense keeps its number: one sent with an edit is not read
 
             return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));

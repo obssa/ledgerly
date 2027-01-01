@@ -49,7 +49,8 @@ export function creditNoteEditBody(form: FormData): Record<string, unknown> {
     contact_id: body.contact_id, currency: body.currency, issue_date: body.issue_date, lines: body.lines,
     reason: field(form, "reason"),
   };
-  for (const name of ["notes", "class_id", "location_id"]) if (body[name] !== undefined) out[name] = body[name];
+  // Its number as the form has it: the same one keeps it, another is taken with the edit (the old one stays in its history).
+  for (const name of ["notes", "class_id", "location_id", "number"]) if (body[name] !== undefined) out[name] = body[name];
   if (Number.isInteger(version) && version > 0) out.lock_version = version;
   return out;
 }
