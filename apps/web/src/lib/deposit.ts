@@ -100,6 +100,20 @@ export function depositTotals(payments: string[], lines: DepositLineInput[], cas
   return { payments: toString(p), other: toString(o), subtotal: toString(p + o), taxes, tax: toString(t), cashBack: toString(c), total: toString(p + o + t - c) };
 }
 
+/** The two choices at the top of Received from that add a name instead of choosing one (2 Jan 2027). */
+export const ADD_CUSTOMER = "__add_customer__";
+export const ADD_SUPPLIER = "__add_supplier__";
+
+/** What a choice in Received from adds, a customer or a supplier; null when it is a name, or none. */
+export const addsName = (value: string): "customer" | "supplier" | null => (value === ADD_CUSTOMER ? "customer" : value === ADD_SUPPLIER ? "supplier" : null);
+
+export interface DepositName { id: string; name: string; kind: "customer" | "supplier" | "other" }
+
+/** The names with one just added, in its place by name; one already listed is replaced, not listed twice. */
+export function withName(names: DepositName[], added: DepositName): DepositName[] {
+  return [...names.filter((n) => n.id !== added.id), added].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
 /**
  * The lines the API is sent (blank rows left out), in the API's shape. Out of scope of tax (182, `untaxed`): no line
  * sends its tax code, as the API would keep none. A class, location or project column turned off for the deposit form

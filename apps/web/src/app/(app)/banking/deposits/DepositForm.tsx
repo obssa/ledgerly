@@ -12,7 +12,7 @@ import { LineTable } from "@/components/entry/LineTable";
 import { Dt } from "@/components/Dt";
 import { useStateDraft } from "@/components/FormDrafts";
 import Link from "@/components/Link";
-import { ADD_NEW, AddAccount, AddBankAccount, AddPaymentMethod, withAccount } from "@/components/QuickAdd";
+import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddPaymentMethod, withAccount } from "@/components/QuickAdd";
 import { methodKey, offeredMethods, withMethod } from "@/lib/paymentMethods";
 import { CurrencyRateFields } from "@/components/CurrencyRateFields";
 import { Card } from "@/components/ui";
@@ -22,7 +22,7 @@ import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import {
   bankedBad, bankedBody, blankDepositLine, cleanAmount, depositablePayments, depositInBase, depositLinesBody, depositLinesFrom, depositTotals, exchangeDifference, MONEY_KIND,
-  amountsAreOf, depositLineTax, moneyKind, moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, waitingElsewhereNote, type AmountsAre, type DepositLineInput,
+  ADD_CUSTOMER, ADD_SUPPLIER, addsName, withName, amountsAreOf, depositLineTax, moneyKind, moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, waitingElsewhereNote, type AmountsAre, type DepositLineInput,
 } from "@/lib/deposit";
 import { ratesOn } from "@/lib/journal";
 import { ALL_COLUMNS, columnsOff, type TrackedColumns } from "@/lib/trackedColumns";
@@ -91,6 +91,10 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
   // 173: the company's payment methods, with any added from a line's "+ Add new".
   const [methodList, setMethodList] = useState<PaymentMethod[]>(options.paymentMethods?.data ?? []);
   const [addingMethodFor, setAddingMethodFor] = useState<string | null>(null);   // the line key whose method list is adding one
+  // Received from: the company's names, with any customer or supplier added from a line (2 Jan 2027).
+  const [nameList, setNameList] = useState(options.names);
+  const [addingName, setAddingName] = useState<null | { key: string; side: "customer" | "supplier" }>(null);
+  const canAddName = Boolean(options.can.add_contact);
   // 171: an edit opens as the deposit was typed; a draft as it was kept; a new one as the company's documents are.
   const [amountsAre, setAmountsAre] = useState<AmountsAre>(deposit?.amounts_are ?? amountsAreOf(kept("amounts_are"), options.amounts_are ?? "exclusive"));
   const [lines, setLines] = useState<DepositLineInput[]>(() => {
@@ -249,7 +253,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
   // Step 8: the name on a line, and what the deposit says about what is open for them in its currency.
-  const nameOn = (l: DepositLineInput) => (l.contact_id ? options.names.find((n) => n.id === l.contact_id) : undefined);
+  const nameOn = (l: DepositLineInput) => (l.contact_id ? nameList.find((n) => n.id === l.contact_id) : undefined);
   const noteFor = (l: DepositLineInput) => {
     const named = nameOn(l);
     const open = named && named.kind !== "other" ? openBy[named.id] : undefined;
@@ -257,7 +261,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
   };
   const chooseName = (key: string, id: string) => {
     setLine(key, { contact_id: id });
-    const kind = options.names.find((n) => n.id === id)?.kind;
+    const kind = nameList.find((n) => n.id === id)?.kind;
     if (kind === "customer" || kind === "supplier") lookUp(id, kind);
   };
   const quickLine = quick ? lines.find((l) => l.key === quick.key) : undefined;
@@ -466,10 +470,18 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
                     <td className="num text-muted max-sm:hidden">{i + 1}</td>
                     <td data-label="Received from">
                       <select className={`field min-w-[140px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
-                        aria-describedby={says ? `name-note-${l.key}` : undefined} onChange={(e) => chooseName(l.key, e.target.value)}>
+                        aria-describedby={says ? `name-note-${l.key}` : undefined}
+                        onChange={(e) => {
+                          // "+ Add new customer" or "+ Add new supplier" opens the small form; the line keeps its name until one is saved.
+                          const side = addsName(e.target.value);
+                          if (side) setAddingName({ key: l.key, side });
+                          else chooseName(l.key, e.target.value);
+                        }}>
                         <option value="">—</option>
+                        {canAddName && <option value={ADD_CUSTOMER}>+ Add new customer</option>}
+                        {canAddName && <option value={ADD_SUPPLIER}>+ Add new supplier</option>}
                         {(["customer", "supplier", "other"] as const).map((k) => {
-                          const names = options.names.filter((n) => n.kind === k);
+                          const names = nameList.filter((n) => n.kind === k);
                           return names.length ? <optgroup key={k} label={nameKind[k]}>{names.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</optgroup> : null;
                         })}
                       </select>
@@ -680,6 +692,16 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
               setCashBackAccount(a.id);
             } else setLine(addingFor, { account_id: a.id });
             setAddingFor(null);
+          }} />
+      )}
+      {addingName && (
+        <AddContact side={addingName.side} terms={options.payment_terms ?? []} currencies={options.currencies ?? [base]} baseCurrency={base} country={options.country}
+          onClose={() => setAddingName(null)}
+          onAdded={(c) => {
+            // Listed with the others of its kind and chosen on the line it was added from. Nothing is open for a new name, so nothing is looked up.
+            setNameList((list) => withName(list, { id: c.id, name: c.name, kind: addingName.side }));
+            setLine(addingName.key, { contact_id: c.id });
+            setAddingName(null);
           }} />
       )}
       {addingMethodFor && (

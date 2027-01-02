@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  amountsAreOf, bankedBad, bankedBody, blankDepositLine, cleanAmount, depositablePayments, depositInBase, depositLineTax, depositLinesBody, depositLinesFrom, depositTotals, exchangeDifference, moneyKind,
+  ADD_CUSTOMER, ADD_SUPPLIER, addsName, withName, type DepositName, amountsAreOf, bankedBad, bankedBody, blankDepositLine, cleanAmount, depositablePayments, depositInBase, depositLineTax, depositLinesBody, depositLinesFrom, depositTotals, exchangeDifference, moneyKind,
   moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, soundsLikeCapital, waitingElsewhereNote,
 } from "./deposit";
 
@@ -92,6 +92,15 @@ describe("tax codes on other money (171)", () => {
       project_id: null, tax_rate_id: "v15", tax_amount: "150.00" }];
     expect(depositLinesFrom(kept, true)[0]).toMatchObject({ amount: "1,150.00", tax_rate_id: "v15" });
     expect(depositLinesFrom(kept)[0]).toMatchObject({ amount: "1,000.00", tax_rate_id: "v15" });
+  });
+
+  it("Received from: the two choices that add a name, and the name listed once in its place", () => {
+    expect([addsName(ADD_CUSTOMER), addsName(ADD_SUPPLIER), addsName(""), addsName("c1")]).toEqual(["customer", "supplier", null, null]);
+    const names: DepositName[] = [{ id: "a", name: "Abebe", kind: "customer" }, { id: "z", name: "Zewdu", kind: "supplier" }];
+    const more = withName(names, { id: "m", name: "mesfin", kind: "customer" });
+    expect(more.map((n) => n.id)).toEqual(["a", "m", "z"]);
+    expect(withName(more, { id: "m", name: "Mesfin Trading", kind: "customer" }).map((n) => n.name)).toEqual(["Abebe", "Mesfin Trading", "Zewdu"]);
+    expect(names).toHaveLength(2);   // the list it was given is left as it was
   });
 
   it("a class, location or project column turned off for the form is not sent", () => {

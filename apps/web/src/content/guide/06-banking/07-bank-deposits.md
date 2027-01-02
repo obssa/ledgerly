@@ -27,7 +27,9 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
    every payment shown. If you bank cheques and cash separately, choose a **Payment method** to show only those.
 5. Under **Add funds to this deposit**, add any other money banked on the same slip, a line each: who it is
    **Received from**, the **Account** it comes from (a loan, the owner's capital, a supplier's refund), a
-   **Description**, the **Method**, the **Ref no.** and the **Amount**. Typing on the last line opens another;
+   **Description**, the **Method**, the **Ref no.** and the **Amount**. If the person is not in the list yet, choose
+   **+ Add new customer** or **+ Add new supplier** at the top of **Received from**: a small form saves them and puts
+   them on the line. (The two choices show for roles that may add customers and suppliers.) Typing on the last line opens another;
    **Add lines** adds two more and **Clear all lines** starts again. A negative amount takes money out, such as a fee
    the bank kept. Money with VAT or turnover tax in it, such as takings with no invoice behind them, takes a **Tax**
    code: see [Tax on a deposit line](#tax-on-a-deposit-line). A customer or supplier chosen in **Received from** shows

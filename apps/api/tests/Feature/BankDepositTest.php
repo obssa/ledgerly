@@ -464,6 +464,43 @@ final class BankDepositTest extends TestCase
      * so its entry names no rate and the VAT return never counts it. An edit says its own, a new deposit starts as the
      * company's documents do, a draft counts no tax for it, and another company sees none of it.
      */
+    public function test_the_form_is_given_what_adding_a_customer_or_supplier_from_received_from_needs(): void
+    {
+        $options = $this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()
+            ->assertJsonPath('can.create', true)->assertJsonPath('can.add_contact', true)->assertJsonPath('country', 'ET')->assertJsonPath('currencies.0', 'ETB');
+        // The terms in use, as the Terms list gives them.
+        $listed = collect($this->getJson('/api/v1/payment-terms', $this->h)->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
+        $this->assertSame($listed, collect($options->json('payment_terms'))->pluck('id')->sort()->values()->all());
+        foreach ($options->json('payment_terms') as $term) {
+            $this->assertEqualsCanonicalizing(['id', 'name', 'kind', 'days', 'day_of_month', 'next_month_within', 'is_active'], array_keys($term));
+            $this->assertTrue($term['is_active']);
+        }
+
+        // One added the way the form adds it is a name the next time, of its kind, and a line takes it.
+        $customer = $this->postJson('/api/v1/customers', ['name' => 'Walk-in depositor'], $this->h)->assertCreated()->json('id');
+        $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Refunding supplier'], $this->h)->assertCreated()->json('id');
+        $names = collect($this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->json('names'))->keyBy('id');
+        $this->assertSame(['Walk-in depositor', 'customer'], [$names[$customer]['name'], $names[$customer]['kind']]);
+        $this->assertSame(['Refunding supplier', 'supplier'], [$names[$supplier]['name'], $names[$supplier]['kind']]);
+        $this->deposit(['lines' => [['account_id' => $this->c['equity'], 'amount' => '250', 'contact_id' => $customer, 'description' => 'Paid in at the counter']]])
+            ->assertCreated()->assertJsonPath('lines.0.contact_id', $customer)->assertJsonPath('total', '250.00');
+
+        // A viewer opens the options and adds no one: the form offers them neither choice.
+        $viewer = $this->createUser('Viewer', 'viewer@example.test');
+        $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $viewer->getKey(), 'role' => 'viewer']);
+        $this->as($viewer)->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->assertJsonPath('can.create', false)->assertJsonPath('can.add_contact', false);
+        $this->postJson('/api/v1/customers', ['name' => 'Not theirs to add'], $this->h)->assertForbidden();
+
+        // Another company is given its own terms and names, and none of these.
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $theirs = $this->getJson('/api/v1/bank-deposits/options', ['X-Company-Id' => $b['company']])->assertOk()->assertJsonPath('can.add_contact', true)->assertJsonPath('country', 'ET');
+        $this->assertSame([], array_values(array_intersect($listed, array_column($theirs->json('payment_terms'), 'id'))));
+        $this->assertSame([], array_values(array_intersect([$customer, $supplier], array_column($theirs->json('names'), 'id'))));
+        $this->assertContains($b['contact'], array_column($theirs->json('names'), 'id'));
+        $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $b['bank'],
+            'lines' => [['account_id' => $b['equity'], 'amount' => '10', 'contact_id' => $customer]]], ['X-Company-Id' => $b['company']])->assertUnprocessable();
+    }
+
     public function test_a_deposit_out_of_scope_of_tax_carries_no_tax_and_stays_off_the_vat_return(): void
     {
         $this->registerForVat();
