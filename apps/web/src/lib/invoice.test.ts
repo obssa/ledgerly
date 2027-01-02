@@ -73,6 +73,19 @@ describe("invoiceBody", () => {
     expect(invoiceBody(form([["withholding", ""], ["withholding_certificate", "WHT-0042"], ["lines", "[]"]]))).toMatchObject({ withholding: "0", withholding_certificate: null });
     expect(invoiceBody(form([["lines", "[]"]]))).not.toHaveProperty("withholding");
   });
+
+  it("sends the withholding lines (179) as a list: the tax, what it is worked out on and the amount, with the certificate", () => {
+    const lines = JSON.stringify([{ tax_rate_id: "w3", base: "2,000.00", amount: "60.00" }, { tax_rate_id: null, base: null, amount: "15" }]);
+    const body = invoiceBody(form([["withholdings", lines], ["withholding_certificate", " WHT-0042 "], ["lines", "[]"]]));
+    expect(body.withholdings).toEqual([{ tax_rate_id: "w3", base: "2000.00", amount: "60.00" }, { tax_rate_id: null, base: null, amount: "15" }]);
+    expect(body).toMatchObject({ withholding_certificate: "WHT-0042" });
+    // The lines are what is saved: the whole amount is not sent beside them.
+    expect(body).not.toHaveProperty("withholding");
+    // No line: nothing withheld, and the certificate goes with it.
+    expect(invoiceBody(form([["withholdings", "[]"], ["withholding_certificate", "WHT-0042"], ["lines", "[]"]]))).toMatchObject({ withholdings: [], withholding_certificate: null });
+    // Not a list: none, so the API keeps its rules.
+    expect(invoiceBody(form([["withholdings", "{oops"], ["lines", "[]"]]))).toMatchObject({ withholdings: [] });
+  });
 });
 
 describe("parseLines", () => {

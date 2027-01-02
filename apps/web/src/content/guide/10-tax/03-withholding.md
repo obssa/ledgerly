@@ -87,14 +87,24 @@ worked out on the price before VAT, so 3% withheld shows as 3%. If the payment i
 An expense is paid on the spot, so the tax you keep back from the supplier is entered on the expense itself.
 
 1. Record the expense under **Purchases › Expenses** as usual. See [Expenses](guide:purchases/expenses).
-2. Under the totals, in **Tax withheld from the supplier**, enter the tax you kept back. Its hint shows the rule and
-   the expense's goods and services before VAT, for example "WHT3: 3% of the price before VAT. This payment: goods
-   0.00, services 12,000.00; suggested 360.00.". Click **Use 360.00** to take the suggestion.
-3. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
-4. Click **Save and close**.
+2. Click **+ Add withholding**, beside **+ Add line**. A **Withholding** card opens under the lines, with a line for the
+   tax. When the country's rule applies to this supplier and these amounts, the line is the suggestion.
+3. On the line, check the **Withholding tax** (one of your company's withholding taxes, for example "Withholding tax 3%
+   (goods and services)"), what it is **On (before tax)** and the **Tax withheld**. The amount is the rate's part of
+   what it is on, and both follow the expense's lines as you change them. To match the receipt, type its own amount;
+   **Use it** goes back to the rate's. For a rate that is not in the list, choose **Another rate: type the amount**.
+4. For a second tax withheld on the same expense, click **+ Add withholding** again. An expense takes up to 10 lines.
+5. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
+6. Click **Save and close**.
 
-The totals then show the **Total** (the expense, with VAT, as before), **Tax withheld from the supplier** and **Paid to
-the supplier**: what left the **Paid from** account. The suggestion is worked out as on a payment (see
+Under **Totals**, a hint shows the rule and the expense's goods and services before VAT, for example "WHT3: 3% of the
+price before VAT. This payment: goods 0.00, services 12,000.00; suggested 360.00.". Click **Add withholding of 360.00**
+there to add the line, or **Use 360.00** when the line you have comes to another amount.
+
+The totals show each withholding line under the **Subtotal**, for example "Withholding tax 3% (goods and services) on
+12,000.00", then the **Total** (the expense, with VAT, as before), and after it **Less tax withheld** and **Paid to
+the supplier**: what left the **Paid from** account. An expense saved before withholding had lines shows its amount as
+one line, **Tax withheld**. The suggestion is worked out as on a payment (see
 [How the suggestion is worked out](#how-the-suggestion-is-worked-out)); a line that is not a purchase, such as a loan
 repaid, is left out. On an expense in another currency, the amount is converted at the expense's rate before it is
 held against the thresholds, which are in birr: USD 111.00 of services at 134.523333 is ETB 14,932.09, above
@@ -144,13 +154,15 @@ their certificate says, which may differ.
 ## When a customer withholds on a cash sale
 
 1. Record the cash sale under **Sales › Cash sales**. See [Cash sales](guide:sales/cash-sales).
-2. Under the totals, in **Tax withheld by the customer**, enter the amount on their withholding certificate. The hint
-   shows the usual amount, with **Use** to take it.
+2. Click **+ Add withholding**, beside **+ Add line**. In the **Withholding** card, check the **Withholding tax**, what
+   it is **On (before tax)** and the **Tax withheld**, and type the amount on their withholding certificate if it
+   differs. The hint under **Totals** shows the usual amount, with **Add withholding of …** to add the line from there.
 3. In **Their certificate number**, enter the certificate's number, and keep the certificate.
 4. Click **Save and close**.
 
-The sale itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show **Tax withheld
-by the customer** and **Received**, what went into the **Received into** account. The receipt printed for the customer
+The sale itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show each
+withholding line under the **Subtotal**, and after the **Total**, **Less tax withheld** and **Received**, what went
+into the **Received into** account. The receipt printed for the customer
 shows "Tax withheld by you (certificate …)" and what they paid.
 
 Ten bags of coffee to Sheger Grand Hotel, ETB 25,000.00 plus VAT ETB 3,750.00, with 3% withheld (ETB 750.00), received by bank
@@ -187,9 +199,9 @@ is debited 35.00 and the bank credited 35.00. Had the bill's line been the whole
 says so instead of paying twice: "Already paid: 60.00 was paid to the tax authority after this period (bill
 BILL-12-2026-0004), which covers this return."
 
-A line below zero on either withholding account is refused, because tax withheld is never a line: "A line on 2310
-Withholding tax payable is never below zero: tax withheld is not a line. Enter it in Tax withheld (under an expense's
-totals, or on Pay bills when a bill is paid)."
+A line below zero on either withholding account is refused, because tax withheld is never a line of costs: "A line on
+2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding on an
+expense, or in Tax withheld on Pay bills when a bill is paid."
 
 ## Tax paid in advance
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { parse, type Scaled } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
+import type { WithheldFigures } from "@/lib/documentWithholding";
 
 /** One tax code's part of a document: VAT 15% on 1,000.00 is 150.00. */
 export interface TaxShare { id: string; name: string; base: Scaled; tax: Scaled }
@@ -33,9 +34,10 @@ export interface TotalsFigures {
   balance?: { label: string; amount: Scaled } | null;
   /**
    * 172: an expense's or cash sale's tax withheld, taken off what was paid or received (lib/documentWithholding.ts).
-   * The total stays as it is; the rest is what moved through the money account.
+   * 179: a row for each withholding line under the Subtotal (the tax, and what it is worked out on). The total stays
+   * as it is; after it, the rest is what moved through the money account.
    */
-  withheld?: { label: string; amount: Scaled; rest: { label: string; amount: Scaled } } | null;
+  withheld?: WithheldFigures | null;
 }
 
 const row = "flex justify-between gap-3 py-1.5";
@@ -44,15 +46,15 @@ const small = "flex justify-between gap-3 py-1 text-[13px] text-muted";
 /**
  * The totals of an invoice, bill, expense, cash sale, quote or order. The form gives its discount and deposit fields as
  * `discountControl` and `depositControl`, and a word on the discount as `discountNote`. Rows after the balance (a quote's
- * deposits) come as `rows`; anything below the box (a refusal) as children. The form gives its Tax withheld field as
- * `withheldControl` (172).
+ * deposits) come as `rows`; anything below the box (a refusal) as children. The form gives what the country's rule
+ * says about the tax withheld as `withheldNote`, shown with the withholding rows (179).
  */
-export function DocumentTotals({ figures: f, discountControl, discountNote, depositControl, withheldControl, rows, children, className = "text-sm" }: {
+export function DocumentTotals({ figures: f, discountControl, discountNote, depositControl, withheldNote, rows, children, className = "text-sm" }: {
   figures: TotalsFigures;
   discountControl?: ReactNode;
   discountNote?: string;
   depositControl?: ReactNode;
-  withheldControl?: ReactNode;
+  withheldNote?: ReactNode;
   rows?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -72,6 +74,14 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
       )}
       {discountNote && <div className="pb-1 text-[12px] text-muted"><dt className="sr-only">About the discount</dt><dd>{discountNote}</dd></div>}
       {f.discount > 0n && <div className={row}><dt>Taxable subtotal</dt><dd className="num">{formatAmount(f.subtotal - f.discount, f.currency)}</dd></div>}
+      {/* 179: each tax withheld, and what it is on (before tax): Withholding tax 3% on 10,000.00. Not part of the Total. */}
+      {f.withheld?.rows.map((w) => (
+        <div key={w.key} className={row} data-withheld-row="">
+          <dt>{w.name}{w.base !== null && <> <span className="text-muted">on {formatAmount(w.base, f.currency)}</span></>}</dt>
+          <dd className="num">−{formatAmount(w.amount, f.currency)}</dd>
+        </div>
+      ))}
+      {withheldNote}
       {f.outOfScope
         ? <div className={`${row} text-muted`}><dt>Out of scope of tax</dt><dd>No tax</dd></div>
         : f.taxes.length > 0
@@ -94,10 +104,8 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
       {f.balance && f.inBase && f.inBase.balance !== undefined && f.inBase.balance !== null && (
         <div className={small}><dt>{f.balance.label} in {f.inBase.currency}</dt><dd className="num">{formatMoney(f.inBase.balance, f.inBase.currency)}</dd></div>
       )}
-      {withheldControl ?? (f.withheld && (
-        <div className={row}><dt>{f.withheld.label}</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>
-      ))}
-      {f.withheld && <div className={`${row} font-semibold`}><dt>{f.withheld.rest.label}</dt><dd className="num">{formatMoney(f.withheld.rest.amount, f.currency)}</dd></div>}
+      {f.withheld && <div className={small}><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>}
+      {f.withheld && <div className={`${row} font-semibold`} data-withheld-rest=""><dt>{f.withheld.rest.label}</dt><dd className="num">{formatMoney(f.withheld.rest.amount, f.currency)}</dd></div>}
       {rows}
     </dl>
     {children}

@@ -68,6 +68,11 @@
 //   Q. The cards of lines can be minimised (2 Jan 2027). On a purchase order, Category details is minimised by its
 //      title to one line with its count and amount, the other card stays as it was, what was typed is still there
 //      when it is opened again, and the form remembers the choice when it is opened afresh. It saves nothing.
+//   R. Tax withheld as a line (2 Jan 2027). On an expense, + Add withholding beside + Add line opens a Withholding
+//      card with one line: the 3% tax chosen, the amount is 3% of the lines before tax; the totals show the line under
+//      the Subtotal and end with what the supplier is paid; another amount typed stands, and Use it goes back to the
+//      rate's. Saved and posted, the page shows the same rows and the entry credits withholding payable. Run before
+//      C, whose closed books would refuse the expense.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1414,6 +1419,65 @@ try {
     check((await again.getAttribute("aria-expanded")) === "true", "Category details could not be opened again on the form opened afresh");
     await discardKept("The purchase order form");
     return `Category details minimised to "${says}", opened with its 330.00, and remembered`;
+  });
+
+  // ----- R. Tax withheld, added as a line -----
+  await step("R1", "an expense with tax withheld added as a line: worked out from the tax's rate, a row under the Subtotal, the supplier paid the rest, withholding payable credited", async () => {
+    await open("/expenses/new");
+    await discardKept("The expense form");
+    await choose("#contact_id", BILL_SUPPLIER);
+    await choose("#paid_from_account_id", BANK);
+    await choose($('select[aria-label="Category"]').first(), FUEL);
+    await $('[aria-label="Description"]').first().fill(`E2E R1 ${stamp}: tax withheld as a line`);
+    await $('input[aria-label="Amount"]').first().fill("12000");
+    check(!(await $('section[aria-label="Withholding"]').count()), "the expense form shows a Withholding card before any withholding is added");
+
+    // + Add withholding, beside + Add line: a card of its own under the lines, with one line.
+    await $('button[data-assist="add-withholding"]').first().click();
+    const card = $('section[aria-label="Withholding"]').first();
+    await card.waitFor();
+    const rows = card.locator("table[data-withholding-lines] tbody tr");
+    check((await rows.count()) === 1, `+ Add withholding gave ${await rows.count()} lines, not one`);
+    await choose(card.locator('select[aria-label="Withholding tax of line 1"]'), /3%/);
+    // Left to follow the document: what it is on is the lines before tax, the amount 3% of that.
+    const on = card.locator('input[aria-label="What withholding line 1 is worked out on"]');
+    const amount = card.locator('input[aria-label="Tax withheld on line 1"]');
+    for (const field of [on, amount]) { await field.fill(""); await field.blur(); }
+    await page.waitForTimeout(400);
+    const exempt = await refusals();
+    if (/exemption certificate/.test(exempt)) throw new Skip(`the supplier holds a withholding exemption certificate, so nothing is withheld: "${exempt}"`);
+    const base = cents(await on.inputValue());
+    const withheld = cents(await amount.inputValue());
+    check(base > 0 && withheld === Math.round(base * 0.03), `3% on ${await on.inputValue()} is worked out as "${await amount.inputValue()}"`);
+
+    // The totals: the line under the Subtotal, the Total as it is, and after it what the supplier is paid.
+    const total = cents(await figure("Total"));
+    const row = await textOf($("[data-withheld-row]").first());
+    check(row.includes(`on ${money(base)}`) && cents(row.slice(row.lastIndexOf("−"))) === -withheld, `the totals say of the withholding: "${row}", not 3% on ${money(base)}, −${money(withheld)}`);
+    const paid = await textOf($("[data-withheld-rest]").first());
+    check(/^Paid to the supplier/.test(paid) && cents(paid) === total - withheld, `the totals end with "${paid}", not Paid to the supplier ${money(total - withheld)}`);
+
+    // The certificate's own amount typed: it stands, and the rate's is one click back.
+    await amount.fill(money(withheld - 100));
+    await page.waitForTimeout(300);
+    check(cents(await textOf($("[data-withheld-rest]").first())) === total - withheld + 100, "another amount typed on the line did not change what the supplier is paid");
+    await card.getByRole("button", { name: "Use it" }).click();
+    await page.waitForTimeout(300);
+    check(cents(await amount.inputValue()) === withheld, `Use it left the line at "${await amount.inputValue()}", not the ${money(withheld)} the rate gives`);
+    await $("#withholding_certificate").fill(`WHT-R1-${stamp}`.slice(0, 60));
+
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/expenses/${UUID}`));
+    check(!page.url().includes("posted=0"), `the expense was not posted: ${await textOf($("[data-not-posted]").first()).catch(() => "no reason shown")}`);
+    const number = await textOf($("h1 span.num").first());
+    // The saved page says the same: the row, the total, what the supplier was paid; and the entry credits 2310.
+    const saved = await textOf($("[data-withheld-row]").first());
+    check(saved.includes(`on ${money(base)}`) && cents(saved.slice(saved.lastIndexOf("−"))) === -withheld, `the saved expense says of the withholding: "${saved}"`);
+    check(cents(await figure("Total")) === total, `the saved expense's total is ${await figure("Total")}, not the ${money(total)} the form showed`);
+    check(cents(await textOf($("[data-withheld-rest]").first())) === total - withheld, `the saved expense ends with "${await textOf($("[data-withheld-rest]").first())}"`);
+    const entry = (await cellsOf("main table tr")).filter((cells) => cells.some((c) => /^2310\b|Withholding tax payable/.test(c)));
+    check(entry.some((cells) => cells.some((c) => /^\d[\d,]*\.\d{2}$/.test(c) && cents(c) === withheld)),
+      `the expense's entry has no line of ${money(withheld)} on withholding payable: ${JSON.stringify(entry)}`);
+    return `expense ${number}: 3% withheld on ${money(base)} is ${money(withheld)}, total ${money(total)}, the supplier paid ${money(total - withheld)}`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

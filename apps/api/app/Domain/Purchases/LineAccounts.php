@@ -28,7 +28,7 @@ use Illuminate\Database\Query\Builder;
  * The two withholding accounts (172) are open to a bill's or an expense's line above zero: a line on withholding
  * payable is tax withheld paid to the tax authority, one on withholding receivable is tax paid in advance (at customs,
  * say). Both are settlements, outside the withholding base. A line below zero on either is refused: tax withheld from a
- * supplier is entered in Tax withheld (under an expense's totals, or on Pay bills), never as a line. A supplier credit
+ * supplier is added with Add withholding on an expense (179), or in Tax withheld on Pay bills, never as a line of costs. A supplier credit
  * and a supplier's usual account keep refusing them.
  *
  * Orders, requisitions, staff expense claims and a product's own accounts stay costs only: what is ordered or claimed
@@ -65,7 +65,7 @@ final class LineAccounts
         'vat_payable' => 'put the tax code on the line, and the VAT goes there by itself',
         'vat_receivable' => 'put the tax code on the line, and the VAT goes there by itself',
         'tot_payable' => 'put the tax code on the line, and the turnover tax goes there by itself',
-        'withholding_payable' => 'withholding is taken when the bill is paid, or in Tax withheld on an expense',
+        'withholding_payable' => 'withholding is taken when the bill is paid, or with Add withholding on an expense',
         'withholding_receivable' => 'it is kept by withholding on customer payments and cash sales',
     ];
 
@@ -129,8 +129,10 @@ final class LineAccounts
                 // 172: a withholding line is a payment to the authority or tax paid in advance, so it is above zero.
                 if (preg_match('/^lines\.(\d+)\.account_id$/', $attribute, $m) === 1 && in_array($account->system_key, LineAccounts::WITHHOLDING_KEYS, true)
                     && LineAccounts::belowZero($this->data['lines'][(int) $m[1]] ?? [])) {
-                    $fail("A line on {$account->code} {$account->name} is never below zero: tax withheld is not a line. Enter it in Tax withheld"
-                        . ($account->system_key === 'withholding_payable' ? ' (under an expense\'s totals, or on Pay bills when a bill is paid).' : ' on Receive payment or on a cash sale.'));
+                    $fail("A line on {$account->code} {$account->name} is never below zero: tax withheld is not a line of costs. "
+                        . ($account->system_key === 'withholding_payable'
+                            ? 'Add it with Add withholding on an expense, or in Tax withheld on Pay bills when a bill is paid.'
+                            : 'Add it with Add withholding on a cash sale, or in Tax withheld on Receive payment.'));
 
                     return;
                 }

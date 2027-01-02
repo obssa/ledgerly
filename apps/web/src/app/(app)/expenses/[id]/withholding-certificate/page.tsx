@@ -15,8 +15,11 @@ export default async function ExpenseWithholdingCertificatePage({ params }: Page
   if (!expense || !expense.withholding || parse(expense.withholding) <= 0n || expense.status === "draft") notFound();
   const withheld = parse(expense.withholding);
   const gross = parse(expense.total);
-  // The base the API gives (WithholdingBase::ofDocuments); without it, the subtotal before VAT.
-  const base = expense.withholding_base ? parse(expense.withholding_base.base) : parse(expense.subtotal);
+  // 179: what its one withholding line is worked out on, as it was entered. With several lines (or none, before lines
+  // were kept): the base the API gives (WithholdingBase::ofDocuments); without it, the subtotal before VAT.
+  const lines = expense.withholdings ?? [];
+  const entered = lines.length === 1 && lines[0].base !== null ? parse(lines[0].base) : null;
+  const base = entered ?? (expense.withholding_base ? parse(expense.withholding_base.base) : parse(expense.subtotal));
 
   return (
     <WithholdingCertificate back={{ href: `/expenses/${encodeURIComponent(expense.id)}`, label: "Expense" }}

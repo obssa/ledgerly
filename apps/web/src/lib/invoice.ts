@@ -54,6 +54,25 @@ export function parseLines(json: FormDataEntryValue | null): InvoiceLineInput[] 
   }));
 }
 
+/** 179: an expense's or a cash sale's withholding lines: the tax (none named when empty), what it is worked out on, the amount. */
+export interface WithholdingInput { tax_rate_id: string | null; base: string | null; amount: string }
+
+export function parseWithholdings(json: FormDataEntryValue | null): WithholdingInput[] {
+  if (typeof json !== "string") return [];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 50).map((l: Record<string, unknown>) => ({
+    tax_rate_id: str(l?.tax_rate_id) || null,
+    base: clean(l?.base) || null,
+    amount: clean(l?.amount),
+  }));
+}
+
 export function invoiceBody(form: FormData): Record<string, unknown> {
   const value = (name: string) => {
     const v = form.get(name);
@@ -79,8 +98,12 @@ export function invoiceBody(form: FormData): Record<string, unknown> {
     const deposit = value("deposit_amount").replace(/[,\s]/g, "");
     Object.assign(body, deposit === "" || Number(deposit) === 0 ? { deposit_amount: "0", deposit_account_id: null } : { deposit_amount: deposit, deposit_account_id: value("deposit_account_id") || null });
   }
-  // 172: an expense's or cash sale's tax withheld (none when empty or zero, which clears the certificate too).
-  if (form.has("withholding")) {
+  // 179: an expense's or cash sale's tax withheld, line by line (no line: none, which clears the certificate too).
+  if (form.has("withholdings")) {
+    const withholdings = parseWithholdings(form.get("withholdings"));
+    Object.assign(body, { withholdings, withholding_certificate: withholdings.length > 0 ? value("withholding_certificate") || null : null });
+  } else if (form.has("withholding")) {
+    // 172: the whole amount alone (none when empty or zero).
     const withheld = value("withholding").replace(/[,\s]/g, "");
     Object.assign(body, withheld === "" || Number(withheld) === 0 ? { withholding: "0", withholding_certificate: null }
       : { withholding: withheld, withholding_certificate: value("withholding_certificate") || null });

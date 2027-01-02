@@ -1622,6 +1622,9 @@ export interface BillDetail extends Bill {
 }
 
 /** An expense paid on the spot (Module 3): posted at once against the account it was paid from, or kept as a draft (E1). */
+/** 179: a withholding line of an expense or a cash sale (document_withholdings). The rate is a fraction: 0.03 is 3%. */
+export interface DocumentWithholdingLine { id?: string; line_no: number; tax_rate_id: string | null; name: string; rate: string | null; base: string | null; amount: string }
+
 export interface Expense extends Bill {
   type: "expense";
   payment_method: string;
@@ -1634,6 +1637,8 @@ export interface Expense extends Bill {
   /** 172: the tax withheld from the supplier (owed to the authority) and the withholding certificate's number; what it was worked out on. */
   withholding?: string;
   withholding_certificate?: string | null;
+  /** 179: line by line: the tax, what it is worked out on and the amount. None on one saved before lines were kept. */
+  withholdings?: DocumentWithholdingLine[];
   withholding_base?: { base: string; goods: string; services: string } | null;
   /** Why a posted expense cannot be edited in place (it came in with the opening balances…); null when it can. */
   correct_blocked?: string | null;
@@ -1664,6 +1669,8 @@ export interface SalesReceipt extends Invoice {
   /** 172: the tax the customer withheld (claimed back against profit tax) and their certificate's number; the total stays whole. */
   withholding?: string;
   withholding_certificate?: string | null;
+  /** 179: line by line, as on an expense. */
+  withholdings?: DocumentWithholdingLine[];
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
   /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). renumber: it may take another number (177). */

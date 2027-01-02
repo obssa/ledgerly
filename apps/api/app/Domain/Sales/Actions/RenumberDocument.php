@@ -103,7 +103,7 @@ final class RenumberDocument
         }
 
         return DB::transaction(function () use ($document, $field, $to, $reason, $lockVersion, $userId, $company) {
-            $document = Document::query()->with('lines')->lockForUpdate()->findOrFail($document->getKey());
+            $document = Document::query()->with(['lines', 'withholdings'])->lockForUpdate()->findOrFail($document->getKey());
             $document->assertVersion($lockVersion);
             $from = $document->{$field};
 

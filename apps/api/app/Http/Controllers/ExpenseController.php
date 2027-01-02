@@ -48,6 +48,7 @@ final class ExpenseController extends Controller
         $draft = $expense->isEditable();
         $posted = $expense->isPosted();
         $blocked = $posted ? app(EditPostedInvoice::class)->blockedReason($expense) : null;
+        $expense->loadMissing('withholdings');   // 179: the tax withheld, line by line
 
         return response()->json([
             ...$expense->toArray(),
@@ -218,9 +219,8 @@ final class ExpenseController extends Controller
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'notes' => ['nullable', 'string', 'max:2000'],
             // 172: the tax withheld from the supplier (less than the total, none from an exempt supplier: DocumentWithholding)
-            // and the number of the withholding certificate given for it.
-            'withholding' => ['nullable', 'decimal:0,2', 'min:0'],
-            'withholding_certificate' => ['nullable', 'string', 'max:60'],
+            // and the number of the withholding certificate given for it. 179: a line for each tax withheld.
+            ...\App\Domain\Tax\DocumentWithholding::rules(),
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.description' => ['required', 'string', 'max:500'],
             // As on a bill, a line may be below zero (a discount, a deposit returned); the total is above zero and a stock
