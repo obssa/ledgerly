@@ -9,7 +9,7 @@ import { useActionState, useMemo, useState } from "react";
 import type { Bill, WithholdingAdvice } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { otherCurrencyText, paymentAccountChoices, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { alreadyWithheld, otherCurrencyText, paymentAccountChoices, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBatch } from "../actions";
 import { PayingAccountOptions } from "@/components/PayingAccountOptions";
 import { treeLabel, type NamedAccount } from "@/lib/accountTree";
@@ -169,7 +169,8 @@ function SupplierWithholding({ supplierId, advice, typed, onType, paid, bills, c
   const suggestion = advice?.applies ? suggestedWithholding(advice, basis) : "";
   const exempt = advice !== null && !advice.applies && advice.note.startsWith("Exempt");
   const anyPaid = paid.some((p) => p !== "");
-  const hint = advice?.applies ? (anyPaid ? withholdingHint(advice, basis) : null) : advice?.note;
+  // 180: a ticked bill that carries its own tax withheld is left out of the suggestion, and the hint says so.
+  const hint = [advice?.applies ? (anyPaid ? withholdingHint(advice, basis) : null) : advice?.note, alreadyWithheld(paid, bills)].filter(Boolean).join(" ") || null;
   return (
     <div className="mt-2">
       <div className="flex flex-wrap items-end gap-2">

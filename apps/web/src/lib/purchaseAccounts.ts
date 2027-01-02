@@ -64,8 +64,8 @@ export function lineKind(a: Kinded): LineKind {
  */
 export function withholdingLineProblem(a: Kinded & { code?: string; name?: string }, belowZero: boolean): string | null {
   if (!belowZero || !(WITHHOLDING_KEYS as readonly string[]).includes(a.system_key ?? "")) return null;
-  const where = a.system_key === "withholding_payable" ? "an expense, or in Tax withheld on Pay bills when a bill is paid." : "a cash sale, or in Tax withheld on Receive payment.";
-  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: tax withheld is not a line of costs. Add it with Add withholding on ${where}`;
+  const how = a.system_key === "withholding_payable" ? "Add it with Add withholding, or in Tax withheld on Pay bills when the bill is paid." : "Add it with Add withholding, or in Tax withheld on Receive payment.";
+  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: tax withheld is not a line of costs. ${how}`;
 }
 
 /** Whether a line on the account may carry a tax code: only a cost line. */

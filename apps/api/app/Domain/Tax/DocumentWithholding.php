@@ -9,8 +9,10 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Document;
+use App\Domain\Ledger\Rounding;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Requests\SaveInvoiceRequest;
+use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,13 +30,38 @@ use Illuminate\Validation\ValidationException;
  * the same two accounts as before. The whole amount sent alone (`withholding`) is still taken, as one line with no tax
  * named.
  *
+ * 180: a bill and an invoice carry it too, entered the same way, on the document's date:
+ *
+ *   Bill:      the tax withheld from the supplier goes to withholding payable; accounts payable, and what is due on
+ *              the bill, are the rest.
+ *   Invoice:   the tax the customer will withhold goes to withholding receivable; accounts receivable, and what is
+ *              due on the invoice, are the rest.
+ *   A credit note or a supplier credit gives back what its original withheld, in proportion to what it credits: worked
+ *   out here from the original's lines, never typed. It is left out (`reverse_withholding` false) when the tax was
+ *   already paid over and the certificate stands.
+ *
+ * Tax withheld on a payment (Pay bills, Receive payment) stays, for a company that withholds only when it pays.
+ *
  * The database keeps the same rules (never below zero, less than the total, none from an exempt supplier, the lines add
  * up, a withholding tax of the company); here they are said in words first. The amount is the person's, from the
  * certificate: the country pack only suggests it (WithholdingAdvice).
  */
 final class DocumentWithholding
 {
-    public const TYPES = ['expense', 'sales_receipt'];
+    /** Paid on the spot: nothing is due on one once it is posted (021, 070). */
+    public const SPOT = ['expense', 'sales_receipt'];
+
+    /** 180: owed: what is due is the total less the tax withheld. */
+    public const OWED = ['bill', 'invoice'];
+
+    /** 180: a credit gives back what its original withheld, in proportion. */
+    public const CREDITS = ['credit_note', 'vendor_credit'];
+
+    /** Every document that carries withholding (the database's list, 180). */
+    public const TYPES = ['expense', 'sales_receipt', 'bill', 'invoice', 'credit_note', 'vendor_credit'];
+
+    /** The supplier's side: withheld by the company, owed to the tax authority. The rest is the customer's side. */
+    private const PAYABLE = ['expense', 'bill', 'vendor_credit'];
 
     /** What a line with no tax named is called: an amount typed before lines were kept, or at a rate not listed. */
     public const PLAIN = 'Tax withheld';
@@ -42,8 +69,9 @@ final class DocumentWithholding
     public const MAX_LINES = 10;
 
     /**
-     * What an expense or a cash sale may send: `withholdings`, a line for each tax withheld; or `withholding`, the whole
-     * amount with no tax named; and the number of the certificate.
+     * What an expense, a cash sale, a bill or an invoice may send: `withholdings`, a line for each tax withheld; or
+     * `withholding`, the whole amount with no tax named; and the number of the certificate. A credit sends only
+     * `reverse_withholding`: whether it gives back what its original withheld.
      *
      * @return array<string, list<mixed>>
      */
@@ -57,21 +85,26 @@ final class DocumentWithholding
             'withholdings.*.tax_rate_id' => ['nullable', 'uuid', SaveInvoiceRequest::rateOfCompany()->where('kind', 'withholding')],
             'withholdings.*.base' => ['nullable', 'decimal:0,2', 'gt:0'],
             'withholdings.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
+            'reverse_withholding' => ['sometimes', 'boolean'],
         ];
     }
 
     /**
      * The withholding a document is saved with: its own row's fields (the whole amount, the certificate) and its lines.
      * What was sent, or what it had when nothing was sent. `lines` null leaves the lines as they are; a list replaces
-     * them (write()). Nothing for any other type (the column keeps its default).
+     * them (write()). Nothing for any other type (the column keeps its default). A credit's is worked out from the
+     * document it corrects (`$original`).
      *
      * @param  array<string, mixed>  $data  the validated request
      * @return array{fields: array{withholding?: string, withholding_certificate?: ?string}, lines: ?list<array<string, mixed>>}
      */
-    public static function resolve(string $type, array $data, ?Document $document, string $total, string $contactId): array
+    public static function resolve(string $type, array $data, ?Document $document, string $total, string $contactId, ?Document $original = null): array
     {
         if (! in_array($type, self::TYPES, true)) {
             return ['fields' => [], 'lines' => null];
+        }
+        if (in_array($type, self::CREDITS, true)) {
+            return self::ofCredit($type, $data, $document, $total, $original);
         }
         $lines = null;
         if (array_key_exists('withholdings', $data)) {
@@ -95,11 +128,14 @@ final class DocumentWithholding
             return ['fields' => ['withholding' => '0.00', 'withholding_certificate' => null], 'lines' => $lines];   // no tax withheld, no certificate
         }
         if (bccomp($amount, $total, 2) >= 0) {
-            throw ValidationException::withMessages(['withholding' => [$type === 'expense'
-                ? 'The tax withheld is less than the total: the rest is what the supplier is paid.'
-                : 'The tax withheld is less than the total: the rest is what the customer paid you.']]);
+            throw ValidationException::withMessages(['withholding' => ['The tax withheld is less than the total: the rest is what ' . match ($type) {
+                'expense' => 'the supplier is paid.',
+                'bill' => 'is owed to the supplier.',
+                'invoice' => 'the customer owes you.',
+                default => 'the customer paid you.',
+            }]]);
         }
-        if ($type === 'expense' && (bool) Contact::query()->whereKey($contactId)->value('withholding_exempt')) {
+        if (in_array($type, ['expense', 'bill'], true) && (bool) Contact::query()->whereKey($contactId)->value('withholding_exempt')) {
             throw ValidationException::withMessages(['withholding' => ['This supplier holds a withholding exemption certificate: no tax is withheld.']]);
         }
 
@@ -149,9 +185,136 @@ final class DocumentWithholding
         }
 
         return [
-            'account_id' => Account::system($document->type === 'expense' ? 'withholding_payable' : 'withholding_receivable')->getKey(),
+            'account_id' => Account::system(in_array($document->type, self::PAYABLE, true) ? 'withholding_payable' : 'withholding_receivable')->getKey(),
             'amount' => Money::of((string) $document->withholding, $document->currency),
         ];
+    }
+
+    /**
+     * 180: what is due on a document when nothing is paid yet: its total less the tax withheld on a bill, an invoice or a
+     * credit. An expense and a cash sale keep their total while a draft, and nothing is due once they are posted.
+     */
+    public static function due(string $type, string $total, ?string $withholding): string
+    {
+        return in_array($type, self::SPOT, true) || ! in_array($type, self::TYPES, true)
+            ? bcadd($total, '0', 2)
+            : bcsub($total, (string) ($withholding ?? '0'), 2);
+    }
+
+    /**
+     * 180: what the credits already posted for a document gave back of its withholding, what they credited of its
+     * total, and how much of that was credited by ones that gave none of it back (`without`: the tax was paid over
+     * and the certificate stands). The credit being saved is left out.
+     *
+     * @return array{withholding: string, total: string, without: string}
+     */
+    public static function creditedSoFar(Document $original, ?Document $except = null): array
+    {
+        $credits = Document::query()
+            ->where(['type' => in_array($original->type, ['bill', 'expense'], true) ? 'vendor_credit' : 'credit_note', 'original_document_id' => $original->getKey()])
+            ->whereIn('status', ['posted', 'part_paid', 'paid'])
+            ->when($except !== null && $except->exists, fn ($q) => $q->whereKeyNot($except->getKey()))
+            ->get(['id', 'total', 'withholding']);
+
+        return [
+            'withholding' => $credits->reduce(fn (string $s, Document $c) => bcadd($s, (string) $c->withholding, 2), '0.00'),
+            'total' => $credits->reduce(fn (string $s, Document $c) => bcadd($s, (string) $c->total, 2), '0.00'),
+            'without' => $credits->reduce(fn (string $s, Document $c) => bccomp((string) ($c->withholding ?? '0'), '0', 2) > 0 ? $s : bcadd($s, (string) $c->total, 2), '0.00'),
+        ];
+    }
+
+    /** 180: whether a new credit gives the withholding back when nothing is said: while its original still has something due. */
+    public static function reversedByDefault(Document $original): bool
+    {
+        return bccomp((string) ($original->withholding ?? '0'), '0', 2) > 0 && bccomp((string) $original->amount_due, '0', 2) > 0;
+    }
+
+    /**
+     * 180: a credit's withholding. Said (`reverse_withholding`), it is that; not said, a saved credit keeps what it does
+     * and a new one follows reversedByDefault(). The lines are always worked out again for the total being saved.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{fields: array{withholding: string, withholding_certificate: ?string}, lines: list<array<string, mixed>>}
+     */
+    private static function ofCredit(string $type, array $data, ?Document $document, string $total, ?Document $original): array
+    {
+        $saved = $document !== null && $document->exists;
+        $reverse = $original !== null && (array_key_exists('reverse_withholding', $data)
+            ? (bool) $data['reverse_withholding']
+            : ($saved ? bccomp((string) ($document->withholding ?? '0'), '0', 2) > 0 : self::reversedByDefault($original)));
+        $lines = $reverse ? self::inProportion($original, $total, $saved ? $document : null) : [];
+        $amount = array_reduce($lines, fn (string $sum, array $l) => bcadd($sum, (string) $l['amount'], 2), '0.00');
+
+        return ['fields' => ['withholding' => $amount, 'withholding_certificate' => null], 'lines' => $lines];
+    }
+
+    /**
+     * 180: the original's withholding lines in proportion to what a credit of `$total` credits of its total, each rounded
+     * to the cent. Never more than is left to give back after its other credits, and all that is left when this credit
+     * takes the last of the total and every credit before it gave its part back (so the cents add up). After a credit
+     * that left the tax in place, a later one gives back its own part only. Nothing when the original withheld nothing.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function inProportion(Document $original, string $total, ?Document $except = null): array
+    {
+        $kept = bcadd((string) ($original->withholding ?? '0'), '0', 2);
+        $whole = bcadd((string) $original->total, '0', 2);
+        if (bccomp($kept, '0', 2) <= 0 || bccomp($whole, '0', 2) <= 0 || bccomp($total, '0', 2) <= 0) {
+            return [];
+        }
+        $so = self::creditedSoFar($original, $except);
+        $left = bcsub($kept, $so['withholding'], 2);
+        if (bccomp($left, '0', 2) <= 0) {
+            return [];
+        }
+        $part = fn (string $of): string => (string) BigDecimal::of($of)->multipliedBy($total)->dividedBy($whole, 2, Rounding::halfUp());
+
+        // The original's lines; one saved before lines were kept (172) is one line with no tax named.
+        $source = $original->withholdings()->get();
+        $drafts = $source->isEmpty()
+            ? [['tax' => null, 'base' => null, 'amount' => $part($kept)]]
+            : $source->map(fn ($l) => [
+                'tax' => $l->tax_rate_id === null ? null : (object) ['id' => $l->tax_rate_id, 'name' => $l->name, 'rate' => $l->rate],
+                'base' => $l->base === null ? null : $part((string) $l->base),
+                'amount' => $part((string) $l->amount),
+            ])->all();
+        $drafts = array_values(array_filter($drafts, fn (array $d) => bccomp($d['amount'], '0', 2) > 0));
+        $sum = array_reduce($drafts, fn (string $s, array $d) => bcadd($s, $d['amount'], 2), '0.00');
+
+        // The last credit of the document takes all that is left, when every one before it gave its part back; any
+        // other gives its own part, and no more than is left.
+        $last = bccomp(bcadd($so['total'], $total, 2), $whole, 2) >= 0 && bccomp($so['without'], '0', 2) === 0;
+        $target = $last || bccomp($sum, $left, 2) > 0 ? $left : $sum;
+        $diff = bcsub($target, $sum, 2);
+        if ($drafts === [] && bccomp($target, '0', 2) > 0) {
+            $drafts = [['tax' => null, 'base' => null, 'amount' => $target]];
+            $diff = '0.00';
+        }
+        while (bccomp($diff, '0', 2) !== 0 && $drafts !== []) {
+            $i = count($drafts) - 1;
+            $changed = bcadd($drafts[$i]['amount'], $diff, 2);
+            if (bccomp($changed, '0', 2) > 0) {
+                $drafts[$i]['amount'] = $changed;
+                $diff = '0.00';
+            } else {
+                array_pop($drafts);
+                $diff = $changed;   // what is still to take off the lines before it
+            }
+        }
+        $sum = array_reduce($drafts, fn (string $s, array $d) => bcadd($s, $d['amount'], 2), '0.00');
+        if ($drafts === [] || bccomp($sum, $total, 2) >= 0) {
+            return [];   // something is always credited to the customer or the supplier as well
+        }
+
+        $out = [];
+        foreach ($drafts as $i => $d) {
+            // A base no more than its amount says nothing (a cent's rounding): the amount alone is kept.
+            $base = $d['base'] !== null && bccomp($d['amount'], $d['base'], 2) < 0 ? $d['base'] : null;
+            $out[] = self::line($i + 1, $d['tax'], $base, $d['amount']);
+        }
+
+        return $out;
     }
 
     /**

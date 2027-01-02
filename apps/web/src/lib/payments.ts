@@ -355,6 +355,8 @@ export interface WithholdingBill {
   goods_subtotal?: string | null;
   /** The subtotal less the lines that buy nothing (a loan repaid, drawings: lib/purchaseAccounts). Missing: all of it. */
   purchase_subtotal?: string | null;
+  /** 180: the tax withheld on the bill or invoice itself. What is due is already less it, so its payment suggests no more. */
+  withholding?: string | null;
 }
 
 /**
@@ -362,18 +364,33 @@ export interface WithholdingBill {
  * allocation × subtotal ÷ total, split into goods (allocation × goods subtotal ÷ total) and the rest, services; exact
  * decimals, each share rounded down to the cent. A line that repays a loan or records drawings is no purchase and stays
  * out (purchase_subtotal). The API works out a payment's base the same way (WithholdingBase).
+ *
+ * 180: a bill or an invoice that carries its own tax withheld stays out altogether: it was withheld on the document's
+ * date, and what is due is what is left. alreadyWithheld() says so under the field.
  */
 export function withholdingBasis(allocations: string[], bills: WithholdingBill[]): WithholdingBasis {
   let all = 0n;
   let goods = 0n;
   bills.forEach((b, i) => {
     const total = safe(b.total);
-    if (total <= 0n) return;
+    if (total <= 0n || safe(b.withholding ?? "") > 0n) return;
     const paid = safe(allocations[i] ?? "");
     all += (paid * safe(b.purchase_subtotal ?? b.subtotal)) / total;
     goods += (paid * safe(b.goods_subtotal ?? "")) / total;
   });
   return { goods: toString(goods), services: toString(all - goods) };
+}
+
+/**
+ * 180: the note under "Tax withheld" for the bills or invoices being settled that carry their own: "BILL-7 already has
+ * tax withheld on it, so nothing more is suggested for it." Empty when none of them is being paid.
+ */
+export function alreadyWithheld(allocations: string[], docs: { number?: string | null; reference?: string | null; withholding?: string | null }[]): string {
+  const names = docs.filter((d, i) => safe(d.withholding ?? "") > 0n && safe(allocations[i] ?? "") > 0n).map((d) => d.reference || d.number || "One of them");
+  if (names.length === 0) return "";
+  if (names.length === 1) return `${names[0]} already has tax withheld on it, so nothing more is suggested for it.`;
+  const shown = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${shown} already have tax withheld on them, so nothing more is suggested for them.`;
 }
 
 /** The country pack's withholding rule for one supplier (the API's withholding advice). */

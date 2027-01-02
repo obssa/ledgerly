@@ -210,7 +210,7 @@ final class DocumentWithholdingTest extends TestCase
             ['description' => 'Cleaning', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $this->account('6200')],
             ['description' => 'Withheld', 'quantity' => '1', 'unit_price' => '-50', 'account_id' => $this->account('2310')]]]), $this->h);
         $refused->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
-        $this->assertStringContainsString('Add it with Add withholding on an expense', $refused->json('errors')['lines.1.account_id'][0]);
+        $this->assertStringContainsString('Add it with Add withholding, or in Tax withheld on Pay bills', $refused->json('errors')['lines.1.account_id'][0]);
         // A line above zero on either account is fine on a bill and an expense (without a tax code: it is not a purchase).
         $this->postJson('/api/v1/expenses', $this->expense(['withholding' => '0', 'lines' => [
             ['description' => 'Withholding, November', 'quantity' => '1', 'unit_price' => '75', 'account_id' => $this->account('2310')]]]), $this->h)->assertCreated();

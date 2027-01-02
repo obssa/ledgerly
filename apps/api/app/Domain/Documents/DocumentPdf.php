@@ -268,6 +268,14 @@ final class DocumentPdf
                 . '<tr><td>Discount' . ($document->discount_type === 'percent' ? ' (' . $qty($document->discount_value) . '%)' : '') . '</td><td class="n">-' . $money($document->discount_total) . '</td></tr>'
                 . '<tr><td>Taxable subtotal</td><td class="n">' . $money($document->subtotal) . '</td></tr>'
             : '<tr><td>Subtotal</td><td class="n">' . $money($document->subtotal) . '</td></tr>';
+        // 180: the tax withheld on a bill, an invoice or a credit, line by line under the subtotal, as on the screen.
+        $withheldOn = (string) ($document->withholding ?? '0');
+        $lessWithheld = in_array($type, ['invoice', 'bill', 'credit_note', 'vendor_credit'], true) && bccomp($withheldOn, '0', 2) > 0;
+        if ($lessWithheld) {
+            foreach ($document->withholdings()->get() as $w) {
+                $totals .= '<tr><td>' . $e($w->name) . ($w->base !== null ? ' on ' . $money($w->base) : '') . '</td><td class="n">-' . $money($w->amount) . '</td></tr>';
+            }
+        }
         if ($document->out_of_scope) {
             $totals .= '<tr><td>Out of scope of tax</td><td class="n"></td></tr>';   // 110: said instead of a tax line
         } else {
@@ -290,6 +298,15 @@ final class DocumentPdf
         if ($foreign) {
             $inBase = (string) BigDecimal::of((string) $document->total)->multipliedBy((string) $document->fx_rate)->toScale(2, \App\Domain\Ledger\Rounding::halfUp());
             $totals .= '<tr><td class="muted">Total in ' . $e($base) . ' (rate ' . $e(rtrim(rtrim((string) $document->fx_rate, '0'), '.')) . ')</td><td class="n muted">' . $e($base) . ' ' . $money($inBase) . '</td></tr>';
+        }
+        // 180: the total stays what was sold or bought; what is due is the rest after the tax withheld.
+        if ($lessWithheld) {
+            $totals .= '<tr><td>Less tax withheld' . ($document->withholding_certificate ? ' (certificate ' . $e($document->withholding_certificate) . ')' : '') . '</td>'
+                . '<td class="n">-' . $money($withheldOn) . '</td></tr>';
+            if (! ($invoice && in_array($document->status, ['posted', 'part_paid', 'paid'], true))) {   // a posted invoice says its balance due below
+                $totals .= '<tr><td><strong>Total less tax withheld</strong></td><td class="n"><strong>' . $e($document->currency) . ' '
+                    . $money(bcsub((string) $document->total, $withheldOn, 2)) . '</strong></td></tr>';
+            }
         }
         // A cash sale was paid in full when it was made: its receipt says so, and how.
         if ($receipt && in_array($document->status, ['posted', 'part_paid', 'paid'], true)) {

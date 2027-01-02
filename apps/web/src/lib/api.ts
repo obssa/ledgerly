@@ -1560,6 +1560,12 @@ export interface Invoice {
   amount_due: string;
   /** 172: on the open list Receive payment reads, the goods part of the subtotal (for the withholding thresholds). */
   goods_subtotal?: string;
+  /** 180: the tax withheld on the document itself (what is due is the total less it), its certificate, and line by line. */
+  withholding?: string;
+  withholding_certificate?: string | null;
+  withholdings?: DocumentWithholdingLine[];
+  /** 180: on one that carries withholding, what its posted credits already credited of it and gave back of the tax withheld (`without`: credited giving none back). */
+  withholding_credited?: { withholding: string; total: string; without?: string | null } | null;
   /** The entry it posted (null while a draft). */
   journal_entry_id?: string | null;
   lines?: InvoiceLine[];
@@ -1742,7 +1748,7 @@ export interface ScheduledPayment {
 
 export interface ScheduledPaymentDetail extends ScheduledPayment {
   bills: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; subtotal: string; goods_subtotal?: string; purchase_subtotal?: string;
-    total: string; amount_due: string; status: string; amount: string }[];
+    total: string; amount_due: string; withholding?: string; status: string; amount: string }[];
   today: string;
   can: { pay: boolean };
 }
@@ -3120,6 +3126,9 @@ export const ledgerly = {
   /** 172: the same for an expense (whoever records expenses may ask), and for what a customer withholds from the company. */
   expenseWithholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`expenses/withholding/${encodeURIComponent(supplierId)}`, ctx),
   receivedWithholdingAdvice: (ctx: RequestOptions) => api<WithholdingAdvice>("payments-received/withholding", ctx),
+  /** 180: the same for a bill (whoever records bills may ask) and for an invoice (whoever records invoices). */
+  billWithholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`bills/withholding/${encodeURIComponent(supplierId)}`, ctx),
+  invoiceWithholdingAdvice: (ctx: RequestOptions) => api<WithholdingAdvice>("invoices/withholding", ctx),
   apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: ReportQuery = {}) =>
     api<ArAgeing>("reports/ap-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
   supplierStatement: (id: string, q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) =>

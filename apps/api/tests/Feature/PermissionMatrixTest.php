@@ -436,6 +436,8 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/expenses' => 'expenses.view',
         'POST api/v1/expenses' => 'expenses.create',
         'GET api/v1/expenses/withholding/{supplier}' => 'expenses.create',   // 172: the suggestion on the form
+        'GET api/v1/bills/withholding/{supplier}' => 'bills.create',   // 180: the suggestion on a bill
+        'GET api/v1/invoices/withholding' => 'invoices.create',   // 180: the suggestion on an invoice
         'GET api/v1/expenses/{expense}' => 'expenses.view',
         'PUT api/v1/expenses/{expense}' => 'transactions.edit',   // the fixture's is posted: edited in place, as here; a draft asks for expenses.create
         'POST api/v1/expenses/{expense}/post' => 'expenses.create',

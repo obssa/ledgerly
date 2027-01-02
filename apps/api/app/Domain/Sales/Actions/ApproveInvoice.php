@@ -86,6 +86,14 @@ final class ApproveInvoice
                     throw new LedgerException("{$original->label()} is not posted, so it cannot be credited.");
                 }
                 app(SaveInvoiceDraft::class)->assertCreditable($original, (string) $invoice->total, $invoice);
+                // 180: it gives back no more of the tax withheld than its original has left (another credit may have been
+                // posted since this one was saved).
+                if (bccomp((string) $invoice->withholding, '0', 2) > 0) {
+                    $given = \App\Domain\Tax\DocumentWithholding::creditedSoFar($original, $invoice)['withholding'];
+                    if (bccomp(bcadd($given, (string) $invoice->withholding, 2), (string) $original->withholding, 2) > 0) {
+                        throw new LedgerException("{$invoice->label()} gives back more tax withheld than {$original->label()} has left: save it again, and the amount is worked out afresh.");
+                    }
+                }
             }
 
             // A supplier bill posts with the supplier's bill number, one of a kind per supplier: a bill made from a
@@ -118,7 +126,8 @@ final class ApproveInvoice
 
             // A credit settles what its invoice (or bill) still owes; the rest stays as credit to apply later.
             if ($original !== null && in_array($original->status, ['posted', 'part_paid'], true)) {
-                $apply = Money::of((string) $invoice->total, $invoice->currency);
+                // 180: what the credit has to give is its total less the tax withheld it gives back.
+                $apply = Money::of(\App\Domain\Tax\DocumentWithholding::due((string) $invoice->type, (string) $invoice->total, (string) $invoice->withholding), $invoice->currency);
                 $due = Money::of((string) $original->amount_due, $invoice->currency);
                 $apply = $due->minus($apply)->isNegative() ? $due : $apply;
                 if (! $apply->isZero()) {
@@ -218,7 +227,7 @@ final class ApproveInvoice
             lines: $lines,
             isCreditNote: $invoice->type === 'credit_note',
             sourceType: $invoice->type === 'sales_receipt' ? 'sales_receipt' : null,
-            withheld: \App\Domain\Tax\DocumentWithholding::posting($invoice),   // 172: what the customer withheld from a cash sale
+            withheld: \App\Domain\Tax\DocumentWithholding::posting($invoice),   // 172: what the customer withheld from a cash sale; 180: or will from an invoice, and what a credit note gives back
         );
     }
 
@@ -280,7 +289,7 @@ final class ApproveInvoice
             lines: $lines,
             sourceType: $bill->type,
             selfAssessed: $selfAssessed,
-            withheld: \App\Domain\Tax\DocumentWithholding::posting($bill),   // 172: what was withheld from an expense's supplier
+            withheld: \App\Domain\Tax\DocumentWithholding::posting($bill),   // 172: what was withheld from an expense's supplier; 180: or a bill's, and what a supplier credit gives back
         );
     }
 }

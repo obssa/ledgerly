@@ -7819,6 +7819,23 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "received less than the cash sale",
    "their certificate number on a cash sale"
   ],
+  "add-withholding-to-a-bill": [
+   "add withholding to a bill",
+   "withholding line on a bill",
+   "add withholding button on the bill form",
+   "bill balance due less the tax withheld",
+   "owed to the supplier on a bill",
+   "give back the tax withheld on a supplier credit",
+   "already has tax withheld on it"
+  ],
+  "add-withholding-to-an-invoice": [
+   "add withholding to an invoice",
+   "withholding line on an invoice",
+   "add withholding button on the invoice form",
+   "invoice balance due less the tax withheld",
+   "due from the customer on an invoice",
+   "give back the tax withheld on a credit note"
+  ],
   "pay-the-authority-on-a-bill-or-an-expense": [
    "pay the withholding to the authority with a bill",
    "bill line on withholding tax payable",

@@ -1480,6 +1480,77 @@ try {
     return `expense ${number}: 3% withheld on ${money(base)} is ${money(withheld)}, total ${money(total)}, the supplier paid ${money(total - withheld)}`;
   });
 
+  await step("R2", "a bill with tax withheld added as a line: a row under the Subtotal, the supplier owed the rest, the balance due after it, withholding payable credited, and nothing more suggested when it is paid", async () => {
+    const billNo = `E2E-${stamp}-R2`;
+    let base = 0, withheld = 0, total = 0;
+    await postDocument("bill", async () => {
+      await choose("#contact_id", BILL_SUPPLIER);
+      await $("#reference").fill(billNo);
+      await choose($('select[aria-label="Category"]').first(), FUEL);
+      await $('[aria-label="Description"]').first().fill(`E2E R2 ${stamp}: tax withheld on the bill`);
+      await $('input[aria-label="Amount"]').first().fill("12000");
+      check(!(await $('section[aria-label="Withholding"]').count()), "the bill form shows a Withholding card before any withholding is added");
+
+      // + Add withholding, as on an expense: one line in a card of its own, left to follow the bill's lines.
+      await $('button[data-assist="add-withholding"]').first().click();
+      const card = $('section[aria-label="Withholding"]').first();
+      await card.waitFor();
+      await choose(card.locator('select[aria-label="Withholding tax of line 1"]'), /3%/);
+      const on = card.locator('input[aria-label="What withholding line 1 is worked out on"]');
+      const amount = card.locator('input[aria-label="Tax withheld on line 1"]');
+      for (const field of [on, amount]) { await field.fill(""); await field.blur(); }
+      await page.waitForTimeout(400);
+      const exempt = await refusals();
+      if (/exemption certificate/.test(exempt)) throw new Skip(`the supplier holds a withholding exemption certificate, so nothing is withheld: "${exempt}"`);
+      base = cents(await on.inputValue());
+      withheld = cents(await amount.inputValue());
+      check(base > 0 && withheld === Math.round(base * 0.03), `3% on ${await on.inputValue()} is worked out as "${await amount.inputValue()}"`);
+
+      // The totals: the line under the Subtotal, the Total as it is, and after it what the supplier is owed.
+      total = cents(await figure("Total"));
+      const row = await textOf($("[data-withheld-row]").first());
+      check(row.includes(`on ${money(base)}`) && cents(row.slice(row.lastIndexOf("−"))) === -withheld, `the totals say of the withholding: "${row}", not 3% on ${money(base)}, −${money(withheld)}`);
+      const owed = await textOf($("[data-withheld-rest]").first());
+      check(/^Owed to the supplier/.test(owed) && cents(owed) === total - withheld, `the totals end with "${owed}", not Owed to the supplier ${money(total - withheld)}`);
+      await $("#withholding_certificate").fill(`WHT-R2-${stamp}`.slice(0, 60));
+    });
+    check((await textOf($("h1 span.num").first())) === billNo, `the bill was posted as ${await textOf($("h1 span.num").first())}, not ${billNo}`);
+    const ours = await textOf($("h1 span.num").nth(1));
+
+    // The saved bill: the same row, the total as it was, and a balance due that is the total less the tax withheld.
+    const saved = await textOf($("[data-withheld-row]").first());
+    check(saved.includes(`on ${money(base)}`) && cents(saved.slice(saved.lastIndexOf("−"))) === -withheld, `the saved bill says of the withholding: "${saved}"`);
+    check(cents(await figure("Total")) === total, `the saved bill's total is ${await figure("Total")}, not the ${money(total)} the form showed`);
+    const less = await textOf($("[data-withheld-less]").first());
+    check(cents(less.slice(less.lastIndexOf("−"))) === -withheld, `the saved bill takes off "${less}", not the ${money(withheld)} withheld`);
+    check(cents(await figure("Balance due")) === total - withheld, `the saved bill's balance due is ${await figure("Balance due")}, not ${money(total - withheld)}`);
+    // Its entry: the tax withheld on withholding payable (the supplier is owed the rest, which is the balance above).
+    const entry = (await cellsOf("main table tr")).filter((cells) => cells.some((c) => /^2310\b|Withholding tax payable/.test(c)));
+    check(entry.some((cells) => cells.some((c) => /^\d[\d,]*\.\d{2}$/.test(c) && cents(c) === withheld)),
+      `the bill's entry has no line of ${money(withheld)} on withholding payable: ${JSON.stringify(entry)}`);
+
+    // Paying it: what is owed is the balance, and the payment suggests no second withholding for it.
+    await page.getByRole("link", { name: "Pay this bill", exact: true }).click();
+    await page.waitForURL(at("/payments-made/new"));
+    await landed();
+    await discardKept("The payment form");
+    const pay = $(`input[aria-label="Pay ${ours}"]`).first();
+    check(await pay.count(), `Pay bills lists no row for ${ours}`);
+    await pay.fill(money(total - withheld));
+    await pay.blur();
+    await page.waitForTimeout(400);
+    const hint = await textOf($("#withholding-hint").first());
+    check(hint.includes(`${billNo} already has tax withheld on it`), `under Tax withheld the payment says "${hint}", not that ${billNo} already has its tax withheld`);
+    check(!/suggested/.test(hint), `the payment still suggests withholding on a bill that carries its own: "${hint}"`);
+    check((await $("#withholding").inputValue()).trim() === "", `Tax withheld on the payment is filled with "${await $("#withholding").inputValue()}"`);
+    // Nothing is recorded here: what was typed is dropped, so the next payment form opens empty.
+    await page.reload();
+    await landed();
+    const discard = page.getByRole("button", { name: "Discard it" });
+    if (await discard.count()) await discard.first().click();
+    return `bill ${billNo}: 3% withheld on ${money(base)} is ${money(withheld)}, total ${money(total)}, balance due ${money(total - withheld)}, no second suggestion on its payment`;
+  }, []);
+
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
   // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
 

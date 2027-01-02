@@ -73,6 +73,14 @@ export function parseWithholdings(json: FormDataEntryValue | null): WithholdingI
   }));
 }
 
+/**
+ * 180: whether a credit gives back its part of the tax withheld on the document it corrects. Sent only when the form
+ * asked (a hidden marker beside the tick, so a tick taken off is "no", not "not said"): otherwise the API decides.
+ */
+export function reverseWithholdingOf(form: FormData): { reverse_withholding?: boolean } {
+  return form.has("reverse_withholding_asked") ? { reverse_withholding: form.get("reverse_withholding") === "1" } : {};
+}
+
 export function invoiceBody(form: FormData): Record<string, unknown> {
   const value = (name: string) => {
     const v = form.get(name);

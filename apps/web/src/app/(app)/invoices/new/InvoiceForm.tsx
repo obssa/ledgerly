@@ -26,7 +26,7 @@ import { Card } from "@/components/ui";
 import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, PaymentMethodSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
 import { BILL_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import { mayUse, takesTax, withholdingLineProblem } from "@/lib/purchaseAccounts";
-import { documentBasis, isGoods, linesOfSaved, MAX_LINES, percentOf, suggestedLine, WITHHELD, withheldRows, withholdingsJson, workWithholding, type SpotKind, type WithheldLine } from "@/lib/documentWithholding";
+import { documentBasis, isGoods, linesOfSaved, MAX_LINES, percentOf, suggestedLine, WITHHELD, withheldRows, withholdingsJson, workWithholding, type WithheldKind, type WithheldLine } from "@/lib/documentWithholding";
 import { suggestedWithholding, withholdingHint, withholdingOn, withholdingRate } from "@/lib/payments";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { DocumentWithholdingLine, FormField, InvoiceDetail, TaxMode, WithholdingAdvice } from "@/lib/api";
@@ -35,7 +35,7 @@ import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBas
 import { isSignedDecimal, lineSignProblem, negativeLineNote, totalProblem, type SignedKind } from "@/lib/lineSigns";
 import { DocumentTotals, taxShares } from "@/components/DocumentTotals";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { checkBillNumber, createBill } from "../../bills/actions";
+import { billWithholding, checkBillNumber, createBill } from "../../bills/actions";
 import { NumberField, TheirNumberField } from "@/components/entry/NumberField";
 import { createExpense, expenseWithholding } from "../../expenses/actions";
 import { createSalesReceipt } from "../../sales-receipts/actions";
@@ -332,16 +332,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? groupAmount(draft.deposit_amount) : "");
   // 172: tax withheld on the spot, on an expense (from the supplier) or a cash sale (by the customer): taken off what was
   // paid or received, the total as it is (lib/documentWithholding.ts). The country pack's usual amount is suggested.
-  const spot: SpotKind | null = kind === "expense" || kind === "sales_receipt" ? kind : null;
+  // 180: a bill and an invoice carry it the same way, on their own date: what is owed or due is the total less it.
+  const held: WithheldKind | null = kind === "expense" || kind === "sales_receipt" || kind === "bill" || kind === "invoice" ? kind : null;
   // 179: line by line, added with + Add withholding: the tax (one of the company's withholding taxes), what it is
   // worked out on (the lines before VAT until another amount is typed) and the amount (the rate's part of that until
   // the certificate's own is typed). A saved document opens with its lines as they were.
-  const [withholdings, setWithholdings] = useState<WithheldLine[]>(() => (spot && draft ? linesOfSaved(draft, draft.lines.reduce((t, l) => t + parse(l.line_subtotal), 0n)) : []));
+  const [withholdings, setWithholdings] = useState<WithheldLine[]>(() => (held && draft ? linesOfSaved(draft, draft.lines.reduce((t, l) => t + parse(l.line_subtotal), 0n)) : []));
   // The company's withholding taxes, and any a saved line names that is no longer offered (it keeps its name and rate).
   const withholdingTaxes = [...(options.withholdingTaxes ?? []),
     ...(draft?.withholdings ?? []).filter((l) => l.tax_rate_id !== null && l.rate !== null && !(options.withholdingTaxes ?? []).some((t) => t.id === l.tax_rate_id))
       .map((l) => ({ id: l.tax_rate_id as string, name: l.name, rate: l.rate as string }))];
-  // An expense's supplier's rule is asked for when they are chosen; a cash sale's is the same for every customer.
+  // An expense's or a bill's supplier's rule is asked for when they are chosen; a sale's is the same for every customer.
   const [adviceFor, setAdviceFor] = useState<{ id: string; advice: WithholdingAdvice | null } | null>(null);
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
   // Step 10: an expense has both, as a bill does. Sales forms have one table; the product gives the account.
@@ -493,13 +494,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // 172: the tax withheld, what it is worked out on (before VAT, as goods and services, settlement lines left out) and
   // the suggestion, held against the thresholds in the company's currency at the document's rate.
   useEffect(() => {
-    if (kind !== "expense" || options.demo || !customerId) return;
+    if ((kind !== "expense" && kind !== "bill") || options.demo || !customerId) return;
     let gone = false;
-    expenseWithholding(customerId).then((advice) => { if (!gone) setAdviceFor({ id: customerId, advice }); }).catch(() => undefined);
+    (kind === "bill" ? billWithholding(customerId) : expenseWithholding(customerId)).then((advice) => { if (!gone) setAdviceFor({ id: customerId, advice }); }).catch(() => undefined);
     return () => { gone = true; };
   }, [kind, options.demo, customerId]);
-  const advice = kind === "sales_receipt" ? options.withholding ?? null : adviceFor?.id === customerId ? adviceFor.advice : null;
-  const exemptSupplier = kind === "expense" && advice !== null && !advice.applies && advice.note.startsWith("Exempt");
+  const advice = kind === "sales_receipt" || kind === "invoice" ? options.withholding ?? null : adviceFor?.id === customerId ? adviceFor.advice : null;
+  const exemptSupplier = (kind === "expense" || kind === "bill") && advice !== null && !advice.applies && advice.note.startsWith("Exempt");
   const basis = documentBasis(valid.map((l, i) => ({
     subtotal: totals.lines[i]?.subtotal ?? 0n,
     goods: isGoods(items.find((x) => x.id === l.itemId)?.type, accounts.find((x) => x.id === l.accountId)?.subtype),
@@ -507,15 +508,15 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   })));
   // What a line is worked out on until another amount is typed: the lines before VAT, what is not a purchase left out.
   const withholdingBase = parse(basis.goods) + parse(basis.services);
-  const withheldWork = spot ? workWithholding(spot, withholdings, withholdingTaxes, withholdingBase, totals.total, exemptSupplier) : null;
+  const withheldWork = held ? workWithholding(held, withholdings, withholdingTaxes, withholdingBase, totals.total, exemptSupplier) : null;
   const withheldWrong = withheldWork?.problem ?? null;
   const withheldNow = withheldWork === null || withheldWrong ? 0n : withheldWork.amount;
   const anyBase = basis.goods !== "0.00" || basis.services !== "0.00";
   // In another currency nothing is suggested until the rate is known: the thresholds are in the company's currency.
   const fxForTax = foreign && rateOk ? plain(rate.trim()) : null;
-  const suggestable = spot !== null && advice !== null && advice.applies && anyBase && (!foreign || rateOk);
+  const suggestable = held !== null && advice !== null && advice.applies && anyBase && (!foreign || rateOk);
   const usualWithheld = suggestable && advice ? suggestedWithholding(advice, basis, fxForTax) : "";
-  const withheldHint = !spot || !advice ? null : suggestable ? withholdingHint(advice, basis, fxForTax) : advice.note;
+  const withheldHint = !held || !advice ? null : suggestable ? withholdingHint(advice, basis, fxForTax) : advice.note;
   // The suggestion as a line: its tax among the company's, on the parts above their thresholds. Offered while the
   // lines come to another amount, unless the tax is already split over several lines (that is the person's own working).
   const usualLine = (key: number) => (advice && usualWithheld ? suggestedLine(key, advice, withholdingTaxes, parse(withholdingOn(advice, basis, fxForTax)), parse(usualWithheld), withholdingBase) : null);
@@ -769,8 +770,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         : quote ? (kind === "quote" ? { intent: "send", says: "Saving marks it as sent." } : purchase ? { intent: "accept", says: "Saving issues it to the supplier." } : { intent: "accept", says: "Saving confirms it." })
           : (kind === "invoice" || kind === "bill") && options.canApprove === false ? { intent: "submit", says: "Saving sends it for approval." }
             : { intent: "approve" };
-  const footerAmount = owing ? totals.total - parse(plain(deposit)) : totals.total;
-  const balanceDue = isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total;
+  // 180: an invoice's balance is after the tax the customer withholds, as the API keeps what is due.
+  const balanceDue = totals.total - withheldNow - (isDecimal(deposit) ? parse(plain(deposit)) : 0n);
+  const footerAmount = owing ? balanceDue : totals.total;
   /** What a purchase's category line puts on its account, for the things to check; nothing on a sale or in a foreign currency. */
   const lineDebit = (l: Line): { debit?: string } => {
     if (!purchase_ || foreign || l.section !== "category" || !isDecimal(l.quantity) || !isDecimal(l.unitPrice)) return {};
@@ -930,7 +932,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       <ConfirmOnSave confirm={confirm} />
       <AcknowledgedFields kinds={acknowledged} />
       <input type="hidden" name="lines" value={linesJson} />
-      {spot && withheldWork && <input type="hidden" name="withholdings" value={withholdingsJson(withheldWork, withholdings)} />}
+      {held && withheldWork && <input type="hidden" name="withholdings" value={withholdingsJson(withheldWork, withholdings)} />}
       {adding?.what === "contact" && (
         <AddContact side={words.who} terms={terms} currencies={options.currencies} baseCurrency={options.baseCurrency} country={options.country} onClose={() => setAdding(null)}
           onAdded={(c) => {
@@ -1393,7 +1395,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-3">
               <button type="button" data-assist="add-line" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
               {/* 179: tax withheld is a line of its own, in the Withholding card under these. */}
-              {spot && <button type="button" data-assist="add-withholding" className="btn" disabled={withholdings.length >= MAX_LINES} onClick={addWithholding}>+ Add withholding</button>}
+              {held && <button type="button" data-assist="add-withholding" className="btn" disabled={withholdings.length >= MAX_LINES} onClick={addWithholding}>+ Add withholding</button>}
               {t.mode !== "sale" && <button type="button" className="btn" onClick={() => clearLines(t.mode as Line["section"])}>Clear all lines</button>}
               {/* The same class or location on every line at once. */}
               {classesBy === "line" && (
@@ -1415,11 +1417,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         ))}
 
         {/* 179: the tax withheld, a line for each tax: taken off what is paid or received, the total as it is. */}
-        {spot && withheldWork && withholdings.length > 0 && (
+        {held && withheldWork && withholdings.length > 0 && (
           <LineCard form={kind} name="withholding" title="Withholding" summary={cardSummary(withheldWork.kept.length, formatMoney(withheldWork.amount, currency))}
             problem={withheldWork.wrong || bad("withholding") || withholdings.some((l) => withholdingErrors(l.key).length > 0)}>
             <p className="px-3 pb-2 text-[13px] text-muted">
-              {WITHHELD[spot].label}. {spot === "expense" ? "It is owed to the tax authority, and the supplier is paid the rest." : "It is claimed back against profit tax, and the rest is what came in."} The total stays as it is.
+              {WITHHELD[held].label}. {WITHHELD[held].says} The total stays as it is.
             </p>
             <LineTable>
               <table className="tbl tbl-tight line-cards" data-withholding-lines="">
@@ -1488,10 +1490,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               <button type="button" className="btn" disabled={withholdings.length >= MAX_LINES} onClick={addWithholding}>+ Add withholding</button>
               {withheldWork.amount > 0n && (
                 <div className="min-w-[220px] flex-1 sm:max-w-[320px]">
-                  <label className="field-label" htmlFor="withholding_certificate">{WITHHELD[spot].certificate}</label>
+                  <label className="field-label" htmlFor="withholding_certificate">{WITHHELD[held].certificate}</label>
                   <input className={`field ${bad("withholding_certificate") ? "!border-bad" : ""}`} id="withholding_certificate" name="withholding_certificate" maxLength={60}
                     defaultValue={draft?.withholding_certificate ?? ""} aria-describedby="withholding_certificate-hint" />
-                  <p id="withholding_certificate-hint" className="mt-1 text-[12px] text-muted">{WITHHELD[spot].certificateHint}</p>
+                  <p id="withholding_certificate-hint" className="mt-1 text-[12px] text-muted">{WITHHELD[held].certificateHint}</p>
                 </div>
               )}
             </div>
@@ -1581,13 +1583,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 <dl className="num text-[13px]">
                   {words.posting.map(([label, amount]) => {
                     // 172: the money account takes what moved; the tax withheld goes to its own account beside it.
-                    const control = spot !== null && withheldNow > 0n && amount === "total";
+                    const control = held !== null && withheldNow > 0n && amount === "total";
                     const value = control ? totals.total - withheldNow : totals[amount];
                     return (
                       <Fragment key={label}>
                         <div className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(value, currency)}{inBased(value)}</dd></div>
-                        {control && spot && (
-                          <div className="flex justify-between gap-3 py-1"><dt>{WITHHELD[spot].posting}</dt><dd className="text-right">{formatAmount(withheldNow, currency)}{inBased(withheldNow)}</dd></div>
+                        {control && held && (
+                          <div className="flex justify-between gap-3 py-1"><dt>{WITHHELD[held].posting}</dt><dd className="text-right">{formatAmount(withheldNow, currency)}{inBased(withheldNow)}</dd></div>
                         )}
                       </Fragment>
                     );
@@ -1627,9 +1629,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               currency, inclusive, outOfScope: untaxed, subtotal: totals.subtotal, discount: totals.discount, taxes: byRate, tax: totals.tax, total: totals.total,
               inBase: foreign ? { currency: options.baseCurrency, total: inBase(totals.total), balance: depositable ? inBase(balanceDue) : null } : undefined,
               balance: depositable ? { label: "Balance due", amount: balanceDue } : null,
-              withheld: spot && withheldWork && !withheldWrong ? withheldRows(spot, withheldWork.kept.filter((w) => w.problem === null), totals.total) : null,
+              withheld: held && withheldWork && !withheldWrong ? withheldRows(held, withheldWork.kept.filter((w) => w.problem === null), totals.total) : null,
             }}
-              withheldNote={spot ? (
+              withheldNote={held ? (
                 <>
                   {/* What the country's rule says of this supplier or sale, and the line it would add. */}
                   {withheldHint && (

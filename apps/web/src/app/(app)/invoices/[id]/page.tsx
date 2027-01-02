@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Card, Pill } from "@/components/ui";
 import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getPaymentMethods, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft, getTaxRateNames } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
+import { savedWithheld } from "@/lib/documentWithholding";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -284,7 +285,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(invoice, rateNames, {
             inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
             balance: { label: creditNote ? "Remaining credit" : "Balance due", amount: parse(invoice.amount_due) },
+            // 180: the tax the customer withholds (a credit note: its part given back), under the Subtotal and off the balance.
+            withheld: savedWithheld(creditNote ? "credit_note" : "invoice", invoice),
           })} />
+          {!creditNote && invoice.withholding_certificate && parse(invoice.withholding ?? "0") > 0n && (
+            <p className="ml-auto max-w-[320px] text-right text-[12px] text-muted">Their withholding certificate <span className="num">{invoice.withholding_certificate}</span></p>
+          )}
           {invoice.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{invoice.notes}</p>}
           {/* On paper: how to pay and the footer line, from the company's invoice template. */}
           {!creditNote && company.invoice_template?.payment_details && (

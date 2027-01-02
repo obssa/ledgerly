@@ -9,7 +9,7 @@ import { startTransition, useActionState, useState, type FormEvent, type ReactNo
 import { Card } from "@/components/ui";
 import type { ReceiveOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, inBase, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, otherCurrencyGuess, paymentAccountChoices, paymentCurrencies, paymentInFull, paymentTotals, spreadOverOwed, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { allocationBlock, allocationCheck, alreadyWithheld, amountFollowing, exchangeNote, exchangeOnPayment, inBase, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, otherCurrencyGuess, paymentAccountChoices, paymentCurrencies, paymentInFull, paymentTotals, spreadOverOwed, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate, useRowsInBase } from "@/components/PaymentRate";
 import { CurrencyGuess } from "@/components/CurrencyGuess";
 import { AllocationSummary } from "@/components/AllocationSummary";
@@ -130,7 +130,9 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   const blocked = allocationBlock(totals, keptUpTo, "invoice");
   const over = new Map(totals.rowsOver.map((r) => [r.index, r.text]));
   // 172: what the customer usually withholds on what is settled (the country pack's rate and thresholds), as a suggestion.
-  const withheldHint = options.advice?.applies && alloc.some((a) => a.trim() !== "") ? withholdingHint(options.advice, withholdingBasis(alloc, invoices), rate.foreign ? rate.rate : null) : "On their withholding certificate";
+  // 180: an invoice that carries the tax the customer withholds is left out of it, and the field says so.
+  const withheldHint = [options.advice?.applies && alloc.some((a) => a.trim() !== "") ? withholdingHint(options.advice, withholdingBasis(alloc, invoices), rate.foreign ? rate.rate : null) : "On their withholding certificate",
+    alreadyWithheld(alloc, invoices.map((inv) => ({ number: inv.number, withholding: inv.withholding })))].filter(Boolean).join(" ");   // an invoice is known by our number
   // The exchange gain or loss the payment will book: each invoice cleared at the rate it was entered at.
   const settledAt = [
     ...invoices.map((inv, i) => ({ number: inv.number, amount: alloc[i] ?? "", rate: inv.fx_rate ?? "" })),

@@ -9,7 +9,7 @@ import { startTransition, useActionState, useState, type FormEvent, type ReactNo
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, inBase, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, otherCurrencyGuess, paymentAccountChoices, paymentCurrencies, paymentInFull, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { allocationBlock, allocationCheck, alreadyWithheld, amountFollowing, exchangeNote, exchangeOnPayment, inBase, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, otherCurrencyGuess, paymentAccountChoices, paymentCurrencies, paymentInFull, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate, useRowsInBase } from "@/components/PaymentRate";
 import { CurrencyGuess } from "@/components/CurrencyGuess";
 import { AllocationSummary } from "@/components/AllocationSummary";
@@ -178,6 +178,8 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   };
   // Goods and services of what is being paid, before VAT: each has its own threshold (lib/payments.ts).
   const basis = withholdingBasis(alloc, bills);
+  // 180: a bill that carries its own tax withheld is left out of it, and the field says so.
+  const carried = alreadyWithheld(alloc, bills);
   // Exact decimals: the amount less the limit, positive when over it.
   const overBy = advice?.cash_limit ? paymentTotals(amount, "0", [advice.cash_limit]).credit : "-1";
   const overCash = method === "cash" && currency === options.baseCurrency && !overBy.startsWith("-") && overBy !== "0.00";
@@ -315,7 +317,7 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
             hint={amountAsked ? "Type the amount paid." : !amountTyped && amount !== "" ? "What is paid above, less the tax withheld, until you type it" : "What reaches the supplier"}
             note={owedCount > 0 && amountTyped && <CurrencyGuess guess={guess(amount, owedInAll)} onUse={setAmount} />} />
           <Field name="withholding" label={`Tax withheld (${currency})`} value={withholding} onChange={setWithholding} invalid={bad("withholding")}
-            hint={advice?.applies ? withholdingHint(advice, basis, rate.foreign ? rate.rate : null) : advice?.note}
+            hint={[advice?.applies ? withholdingHint(advice, basis, rate.foreign ? rate.rate : null) : advice?.note, carried].filter(Boolean).join(" ") || undefined}
             disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")}
             note={rate.foreign && <><InBase text={inBase(withholding, rate.rate, base)} /><CurrencyGuess guess={guess(withholding, totals.allocated)} onUse={setWithholding} /></>} />
           <Field name="withholding_certificate" label="Withholding receipt number" invalid={bad("withholding_certificate")} hint="Given to the supplier" defaultValue={kept("withholding_certificate")} />

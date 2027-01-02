@@ -117,6 +117,10 @@ final class TaxPreCheck
         $base = $company->base_currency;
         $rows = DB::table('payments as p')->join('contacts as c', fn ($j) => $j->on('c.company_id', '=', 'p.company_id')->on('c.id', '=', 'p.contact_id'))
             ->where('p.company_id', (string) $company->getKey())->where(['p.direction' => 'out', 'p.status' => 'posted'])->where('p.withholding', 0)
+            // 180: a payment of a bill that carries its withholding has it already: on the bill, not on the payment.
+            ->whereNotExists(fn ($q) => $q->from('payment_allocations as a')
+                ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'a.company_id')->on('d.id', '=', 'a.document_id'))
+                ->whereColumn('a.company_id', 'p.company_id')->whereColumn('a.payment_id', 'p.id')->where('d.withholding', '>', 0))
             ->where('c.withholding_exempt', false)->whereBetween('p.payment_date', [$from, $to])
             ->whereRaw('p.amount * p.fx_rate > ?', [$above[0]])
             ->orderBy('p.payment_date')->get(['p.id', 'p.payment_date', 'p.amount', 'p.currency', 'c.name']);

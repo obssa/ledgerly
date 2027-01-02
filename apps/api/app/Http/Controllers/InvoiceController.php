@@ -34,6 +34,7 @@ final class InvoiceController extends Controller
     private function present(Document $invoice, int $status = 200): JsonResponse
     {
         $membership = $this->current->membership();
+        $invoice->loadMissing('withholdings');   // 180: the tax withheld on it, line by line
         // Worked out per call: the route keeps one controller across requests, so nothing about a document is kept on it.
         $blocked = $invoice->isPosted() ? app(EditPostedInvoice::class)->blockedReason($invoice) : null;
         // 168: brought in from the old books, and the opening balances are locked: it is never voided or renumbered.
@@ -78,6 +79,9 @@ final class InvoiceController extends Controller
             'opening_locked' => $openingLocked,
             // 150: what an edit or a void asks the person to confirm first (reconciled, matched, closed books). Not refusals.
             'edit_warnings' => $invoice->isPosted() ? $this->editWarnings($invoice->journal_entry_id) : [],
+            // 180: what its posted credit notes already credited of it, and gave back of the tax withheld on it: a new
+            // one gives back its part of the rest (the form shows it before it is saved).
+            'withholding_credited' => bccomp((string) ($invoice->withholding ?? '0'), '0', 2) > 0 ? \App\Domain\Tax\DocumentWithholding::creditedSoFar($invoice) : null,
             'retentions' => $invoice->type === 'invoice' ? app(\App\Domain\Sales\Retention::class)->of($invoice->getKey()) : [],
             'reminders' => $invoice->type === 'invoice' ? app(\App\Domain\Sales\InvoiceReminders::class)->sentFor($invoice->getKey()) : [],
         ], $status);
@@ -117,6 +121,17 @@ final class InvoiceController extends Controller
         }
 
         return response()->json($invoices);
+    }
+
+    /**
+     * 180: what the country's rules say customers usually withhold (the rate, the thresholds), for the suggestion on the
+     * invoice form, as Receive payment's (PaymentReceivedController). Whoever records invoices may ask.
+     */
+    public function withholding(\App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('invoices.create');
+
+        return response()->json($advice->received($this->current->get()));
     }
 
     public function show(Document $invoice): JsonResponse

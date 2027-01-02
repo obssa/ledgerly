@@ -177,8 +177,9 @@ final class EditPostedInvoice
         $calc['number'] = $number;
         // 172: an expense's or a cash sale's tax withheld goes with the edit (kept when not sent), checked against the new total.
         // 179: line by line; the lines not sent are kept as they are.
+        // 180: a bill's and an invoice's too; a credit note's is worked out again from its invoice.
         $withheld = \App\Domain\Tax\DocumentWithholding::resolve((string) $invoice->type, $data, $invoice, (string) $calc['totals']['total'],
-            (string) ($calc['header']['contact_id'] ?? $invoice->contact_id));
+            (string) ($calc['header']['contact_id'] ?? $invoice->contact_id), $original);
         $calc['withholding'] = $withheld['fields'];
         $calc['withholding_lines'] = $withheld['lines'];
 
@@ -222,14 +223,19 @@ final class EditPostedInvoice
             // An expense or a cash sale was paid on the spot (021, 070): nothing is due on it before or after, and no payment
             // is allocated to it.
             $onTheSpot = self::paidOnTheSpot($invoice);
+            // 180: what was due to begin with is the total less the tax withheld on it.
             $paid = $onTheSpot ? Money::zero($invoice->currency)
-                : Money::of($invoice->total, $invoice->currency)->minus(Money::of($invoice->amount_due, $invoice->currency));
+                : Money::of(\App\Domain\Tax\DocumentWithholding::due((string) $invoice->type, (string) $invoice->total, (string) $invoice->withholding), $invoice->currency)
+                    ->minus(Money::of($invoice->amount_due, $invoice->currency));
             if (! $paid->isZero() && $calc['header']['currency'] !== $invoice->currency) {
                 throw new LedgerException("{$invoice->number} is partly paid; its currency cannot change.");
             }
             $paid = Money::of($paid->amount, $calc['header']['currency']);
             $newTotal = Money::of($calc['totals']['total'], $calc['header']['currency']);
-            if ($newTotal->minus($paid)->isNegative()) {
+            // 180: what is due of the new total: less the tax withheld as edited.
+            $newDue = Money::of(\App\Domain\Tax\DocumentWithholding::due((string) $invoice->type, (string) $calc['totals']['total'],
+                (string) ($calc['withholding']['withholding'] ?? $invoice->withholding)), $calc['header']['currency']);
+            if ($newDue->minus($paid)->isNegative()) {
                 throw new LedgerException("The new total is less than the {$paid} already paid; refund or reallocate the payment first.");
             }
 
@@ -280,7 +286,7 @@ final class EditPostedInvoice
             $corrected = $replacement->entry;
 
             $invoice->forceFill($calc['totals']);
-            $invoice->amount_due = $onTheSpot ? '0.00' : $newTotal->minus($paid)->toDecimalString();
+            $invoice->amount_due = $onTheSpot ? '0.00' : $newDue->minus($paid)->toDecimalString();
             $invoice->journal_entry_id = $corrected->getKey();
             $invoice->save();
 

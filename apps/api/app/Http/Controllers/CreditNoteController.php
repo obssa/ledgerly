@@ -93,6 +93,7 @@ final class CreditNoteController extends Controller
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')],   // the company's own (row-level security)
             'restock' => ['sometimes', 'boolean'],   // the goods came back into stock (058)
+            'reverse_withholding' => ['sometimes', 'boolean'],   // 180: it gives back its part of the tax withheld on the invoice
         ], ['notes.required' => 'Say why: the reason is printed on the credit note.',
             'lines.*.quantity.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE, 'lines.*.unit_price.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE]);
 
@@ -100,7 +101,7 @@ final class CreditNoteController extends Controller
         $data = \App\Domain\Tax\CustomerExemption::withDefaults(app(CurrentCompany::class)->get(), [...$data, 'tax_mode' => $invoice->tax_mode], (string) $invoice->contact_id);
         $creditNote = $save->handle([...$data, 'prices_include_tax' => (bool) $invoice->prices_include_tax, 'tax_mode' => $invoice->tax_mode], null, $request->user()->getKey(), $invoice);
 
-        return response()->json($creditNote->load('lines'), 201);
+        return response()->json($creditNote->load(['lines', 'withholdings']), 201);
     }
 
     /** Applies credit left on a posted credit note to another open invoice of the same customer and currency. */

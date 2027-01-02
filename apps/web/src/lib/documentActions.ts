@@ -108,6 +108,8 @@ export type SummaryDoc = {
   status: string;
   total: string;
   amount_due: string;
+  /** 180: the tax withheld on an invoice, a bill or a credit of one: never due, so never "paid" either. */
+  withholding?: string | null;
   applications?: { kind: string }[] | null;
 };
 
@@ -134,7 +136,8 @@ const amountOf = (value: string | null | undefined): bigint => {
  * The few figures a person looks for first: the total, what has been paid, what is left. "Paid" is everything that
  * took the balance down except what was written off or is held back (payments, a deposit, credits used): it is called
  * "Paid or credited" once a credit is among them. A write-off, and retention the customer holds until the work is
- * complete, are each on a line of their own, never shown as paid.
+ * complete, are each on a line of their own, never shown as paid. So is the tax withheld on the document itself (180):
+ * what is due started at the total less it.
  */
 export function summaryOf(doc: SummaryDoc, apart: { writtenOff?: string | null; retained?: string | null } = {}): Summary {
   const credit = doc.type === "credit_note" || doc.type === "vendor_credit";
@@ -143,13 +146,16 @@ export function summaryOf(doc: SummaryDoc, apart: { writtenOff?: string | null; 
   const open = idle ? 0n : amountOf(doc.amount_due);
   const off = idle || credit ? 0n : amountOf(apart.writtenOff);
   const held = idle || credit ? 0n : amountOf(apart.retained);
-  const settled = total - open - off - held;
+  // An expense and a cash sale are paid on the spot, and their pages say what was withheld themselves.
+  const kept = idle || !["invoice", "bill", "credit_note", "vendor_credit"].includes(doc.type) ? 0n : amountOf(doc.withholding);
+  const settled = total - kept - open - off - held;
   const used = settled > 0n ? settled : 0n;
   const credited = (doc.applications ?? []).some((a) => a.kind === "credit_application" || a.kind === "item_application");
 
   const rows = [{ label: credit ? "Credit total" : "Total", amount: toString(total) }];
   if (!idle) {
     rows.push({ label: credit ? "Used or paid back" : credited ? "Paid or credited" : "Paid", amount: toString(used) });
+    if (kept > 0n) rows.push({ label: credit ? "Tax withheld given back" : "Tax withheld", amount: toString(kept) });
     if (held > 0n) rows.push({ label: "Retention held", amount: toString(held) });
     if (off > 0n) rows.push({ label: "Written off", amount: toString(off) });
   }

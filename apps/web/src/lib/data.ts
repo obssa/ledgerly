@@ -669,9 +669,9 @@ export interface InvoiceOptions {
   numbers?: Numbering[];
   /** For an expense: the bank, cash and wallet accounts it can be paid from. */
   moneyAccounts?: (AccountLine & { currency: string | null })[];
-  /** 172: on a cash sale, what a customer usually withholds (the country pack's rule), suggested with the totals. */
+  /** 172: on a cash sale, and (180) on an invoice, what a customer usually withholds (the country pack's rule), suggested with the totals. */
   withholding?: WithholdingAdvice | null;
-  /** 179: on an expense and a cash sale, the company's withholding taxes in force: what a withholding line names. */
+  /** 179: on an expense and a cash sale, and (180) on a bill and an invoice, the company's withholding taxes in force: what a withholding line names. */
   withholdingTaxes?: { id: string; code: string; name: string; rate: string }[];
   /** 173: on an expense and a cash sale, the company's payment methods (none: the six kinds) and whether one may be added. */
   paymentMethods?: PaymentMethodList;
@@ -720,7 +720,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
   }
   return withApi(async (ctx) => {
     // Every call at once: one round, not five (speed, 21 Dec 2026).
-    const [day, customers, accounts, rates, currencies, numbering, items, warehouses, people, terms, tags, priceLists, dimensions, country] = await Promise.all([
+    const [day, customers, accounts, rates, currencies, numbering, items, warehouses, people, terms, tags, priceLists, dimensions, country, withholding] = await Promise.all([
       getCompanyDay(), shared.customers(ctx), shared.accounts(ctx), shared.taxRates(ctx), shared.currencies(ctx), shared.numbering(ctx),
       shared.items(ctx), shared.warehouses(ctx), shared.people(ctx), shared.paymentTerms(ctx), activeTags(ctx),
       ledgerly.priceListPrices(ctx).then((r) => r.data, (error) => {
@@ -728,6 +728,9 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         throw error;
       }),
       activeDimensions(ctx), getCompanyCountry(),
+      // 180: what a customer usually withholds (the country's rule), for the invoice's suggestion; none for a quote or an
+      // order, which carry no withholding, or for a role that may not record invoices.
+      numberedAs === "invoice" ? ledgerly.invoiceWithholdingAdvice(ctx).catch(() => null) : Promise.resolve(null),
     ]);
     const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices, canAdjustStock } = day;
     const income = accounts.data.filter((a) => a.type === "income" && a.is_active).map(accountLine);
@@ -749,6 +752,8 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       taxRates: rates.data   // 164: a reverse-charge rate is for purchases only
         .filter((r) => r.kind !== "withholding" && !r.reverse_charge && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
+      withholding,
+      withholdingTaxes: withholdingTaxesIn(rates.data, today),
       vatRegistered,
       canApprove: canApproveInvoices,
       openingStock: canAdjustStock ? { today, warehouses: warehouseChoices(warehouses.data), locked: day.openingLocked } : undefined,
@@ -800,6 +805,7 @@ export async function getBillOptions(use: Exclude<PurchaseUse, "supplier"> = "bi
         .filter((r) => (r.kind === "vat" || r.kind === "tot") && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         // 164: a reverse-charge rate charges the bill no tax (the company accounts for the VAT when it is posted).
         .map((r) => ({ id: r.id, code: r.code, name: r.reverse_charge ? `${r.name} (reverse charge)` : r.name, rate: r.reverse_charge ? "0" : r.rate })),
+      withholdingTaxes: withholdingTaxesIn(rates.data, today),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country,
@@ -817,15 +823,17 @@ export async function getBillOptions(use: Exclude<PurchaseUse, "supplier"> = "bi
 export async function getExpenseOptions(): Promise<InvoiceOptions> {
   const options = await getBillOptions();
   if (options.demo) return options;
-  const [[{ data }, withholdingTaxes], paymentMethods] = await Promise.all([withApi((ctx) => Promise.all([shared.accounts(ctx), withholdingTaxesOf(ctx)])), getPaymentMethods()]);
+  const [{ data }, paymentMethods] = await Promise.all([withApi((ctx) => shared.accounts(ctx)), getPaymentMethods()]);
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
-  return { ...options, moneyAccounts: money, withholdingTaxes, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
+  return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
 }
 
-/** 179: the company's withholding taxes in force today, for the withholding lines of an expense or a cash sale. */
-async function withholdingTaxesOf(ctx: { token: string; companyId: string }): Promise<NonNullable<InvoiceOptions["withholdingTaxes"]>> {
-  const [{ today }, rates] = await Promise.all([getCompanyDay(), shared.taxRates(ctx).catch(() => ({ data: [] as TaxRate[] }))]);
-  return rates.data
+/**
+ * 179: the company's withholding taxes in force today, for the withholding lines of an expense or a cash sale, and
+ * (180) of a bill or an invoice: every form that carries them offers the same.
+ */
+function withholdingTaxesIn(rates: TaxRate[], today: string): NonNullable<InvoiceOptions["withholdingTaxes"]> {
+  return rates
     .filter((r) => r.kind === "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
     .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate }));
 }
@@ -861,10 +869,10 @@ export async function getSalesReceiptOptions(): Promise<InvoiceOptions> {
   const options = await getInvoiceOptions();
   if (options.demo) return options;
   // 172: the tax a customer usually withholds, for the suggestion; none for a role that may not receive payments.
-  const [[{ data }, withholding, withholdingTaxes], paymentMethods] = await Promise.all([
-    withApi((ctx) => Promise.all([shared.accounts(ctx), ledgerly.receivedWithholdingAdvice(ctx).catch(() => null), withholdingTaxesOf(ctx)])), getPaymentMethods()]);
+  const [[{ data }, withholding], paymentMethods] = await Promise.all([
+    withApi((ctx) => Promise.all([shared.accounts(ctx), ledgerly.receivedWithholdingAdvice(ctx).catch(() => null)])), getPaymentMethods()]);
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
-  return { ...options, moneyAccounts: money, withholding, withholdingTaxes, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
+  return { ...options, moneyAccounts: money, withholding: withholding ?? options.withholding ?? null, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */

@@ -85,12 +85,13 @@ function Documents({ rows, caption, base, id, only, total }: { rows: TaxDocument
   );
 }
 
-/** 172: where a register row opens: a payment on its own page, an expense or a cash sale on the document's. */
-const ROW_PATH: Record<string, string> = { expense: "expenses", sales_receipt: "sales-receipts" };
+/** 172: where a register row opens: a payment on its own page, an expense or a cash sale on the document's. 180: a bill, an invoice and their credits too. */
+const ROW_PATH: Record<string, string> = { expense: "expenses", sales_receipt: "sales-receipts", bill: "bills", vendor_credit: "bills", invoice: "invoices", credit_note: "invoices" };
 
 /**
  * The payments with tax withheld, and the expenses and cash sales with it (172): what was paid (gross, with VAT), what
  * the tax is on (before VAT) and the tax. A row of a return filed before expenses and cash sales were in it is a payment.
+ * 180: bills and invoices that carry it are rows too, and a credit that gave tax back is a row below zero.
  */
 function Register({ register, caption, path, who }: { register: TaxWithholdingRegister; caption: string; path: string; who: string }) {
   const base = register.base !== undefined;   // returns filed before the base was kept show the gross only
@@ -261,13 +262,13 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
         </>
         );
       })()}
-      {withholding && withheld && <Register register={withheld} caption="Payments and expenses with tax withheld from suppliers" path="payments-made" who="Supplier" />}
+      {withholding && withheld && <Register register={withheld} caption="Payments, bills and expenses with tax withheld from suppliers" path="payments-made" who="Supplier" />}
       {withholding && toAuthority && toAuthority.lines.length > 0 && (
         <WithholdingLines lines={toAuthority} caption="Paid to the tax authority on a bill or an expense"
           note="A payment of tax already withheld, as settling a return is: left out of this period's figure. Settling a return afterwards pays only what is left of it: the oldest owed is paid first." />
       )}
       {withholding && byCustomers && sheet.withheld_by_customers && sheet.withheld_by_customers.payments.length > 0 && (
-        <Register register={byCustomers} caption="Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this return)" path="payments" who="Customer" />
+        <Register register={byCustomers} caption="Tax customers withheld on payments, invoices and cash sales (a credit against profit tax, not part of this return)" path="payments" who="Customer" />
       )}
       {withholding && inAdvance && inAdvance.lines.length > 0 && (
         <WithholdingLines lines={inAdvance} caption="Tax paid in advance on a bill or an expense"

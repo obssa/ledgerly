@@ -1,12 +1,12 @@
 ---
 title: Withholding tax
-summary: Withhold tax when you pay a supplier or record an expense, give them a certificate, record tax your customers withheld from you, and file, pay and clear withholding.
+summary: Withhold tax when you pay a supplier or on a bill or an expense, give them a certificate, record tax your customers withheld from you, and file, pay and clear withholding.
 ---
 
 Withholding tax is tax you keep back from a supplier's payment and pay to the tax authority for them. In Ethiopia
 the rate is 3% of the price before VAT, or 30% when the supplier has no TIN, once a payment is above the threshold.
-Evenbooks suggests the amount, keeps a register of every payment, expense and cash sale with tax withheld, and builds
-the monthly return.
+Evenbooks suggests the amount, keeps a register of every payment, bill, invoice, expense and cash sale with tax
+withheld, and builds the monthly return.
 
 ## Before you start
 
@@ -38,6 +38,9 @@ Union is exempt.
 
 The bills are settled by the amount paid plus the tax withheld. In the payments list, the **Withholding tax** column
 shows what was kept back.
+
+A bill that already has its tax withheld on it (see [Add withholding to a bill](#add-withholding-to-a-bill)) is left out of
+the suggestion, and the hint says so: "BILL-… already has tax withheld on it, so nothing more is suggested for it."
 
 ### How the suggestion is worked out
 
@@ -137,6 +140,43 @@ The expense is in the withholding register with its number, and in the month's r
 the expense and click **Print it** next to **Tax withheld**, or **More › Withholding receipt**. It reads as a payment's
 does, with "Cancelled: the expense was voided" once it is voided.
 
+## Add withholding to a bill
+
+When the tax is kept back as soon as the bill is recorded, not when it is paid, add it on the bill itself.
+
+1. Record the bill under **Purchases › Bills** as usual. See [Bills](guide:purchases/bills).
+2. Click **+ Add withholding**, beside **+ Add line**, and check the line in the **Withholding** card: the
+   **Withholding tax**, what it is **On (before tax)** and the **Tax withheld**. It works as on an expense (see
+   [Withhold tax on an expense](#withhold-tax-on-an-expense)): the country's rule suggests the line, the hint under
+   **Totals** shows it, and a bill takes up to 10 lines.
+3. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
+4. Click **Save and close**.
+
+The totals show each withholding line under the **Subtotal**, then the **Total** (the bill, with VAT, as before), and
+after it **Less tax withheld** and **Owed to the supplier**. The bill's **Balance due** is the total less the tax
+withheld, so paying that amount settles it in full. The tax is owed to the authority from the bill's date: it is in
+that month's withholding register and return, under the bill's number.
+
+A bill from Abebe Accounting Services of ETB 12,000.00 plus VAT ETB 1,800.00, with 3% withheld (ETB 360.00):
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| The line's account, 6900 Professional fees | ETB 12,000.00 | |
+| VAT receivable | ETB 1,800.00 | |
+| Withholding tax payable | | ETB 360.00 |
+| Accounts payable | | ETB 13,440.00 |
+
+Withhold on the bill or on its payment, not on both: when you pay a bill that has tax withheld on it, nothing more is
+suggested for it.
+
+A supplier credit for such a bill gives back its part of the tax withheld: a credit for half of the bill takes back
+half of the tax, and the supplier's credit is the rest. On the credit, **Give back the tax withheld** is ticked while
+the bill still has a balance; untick it when the tax was already paid over and the receipt you gave stands. Editing a
+posted bill can change the tax withheld or take it away, and voiding the bill reverses it with the rest. Evenbooks
+refuses the same things as on an expense: tax withheld as much as the total ("The tax withheld is less than the
+total: the rest is what is owed to the supplier."), any tax withheld from an exempt supplier, and a date in a month
+whose withholding return is filed.
+
 ## When a customer withholds from you
 
 When a customer pays you less because they withheld tax:
@@ -181,6 +221,36 @@ A credit note on such a sale credits its full value and leaves the tax withheld 
 the customer's certificate still stands: refund the customer the whole amount credited. See
 [Issue a credit note](guide:sales/cash-sales#issue-a-credit-note).
 
+## Add withholding to an invoice
+
+When you know at the time of invoicing that the customer will withhold, add it on the invoice itself.
+
+1. Record the invoice under **Sales › Invoices** as usual. See [Invoices](guide:sales/invoices).
+2. Click **+ Add withholding**, beside **+ Add line**. In the **Withholding** card, check the **Withholding tax**, what
+   it is **On (before tax)** and the **Tax withheld**. The hint under **Totals** shows the usual amount, with
+   **Add withholding of …** to add the line from there.
+3. In **Their certificate number**, enter the certificate's number when you have it.
+4. Click **Save and close**.
+
+The invoice itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show each
+withholding line under the **Subtotal**, and after the **Total**, **Less tax withheld** and **Due from the customer**
+(or the **Balance due**, when the invoice takes a deposit). The printed invoice shows the same rows. What the customer
+owes is the total less the tax withheld, so their payment of that amount settles the invoice in full, and nothing more
+is suggested under **Tax withheld by the customer** on the payment.
+
+An invoice to Sheger Grand Hotel of ETB 25,000.00 plus VAT ETB 3,750.00, with 3% withheld (ETB 750.00):
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| Accounts receivable | ETB 28,000.00 | |
+| Withholding tax receivable | ETB 750.00 | |
+| Sales | | ETB 25,000.00 |
+| VAT payable | | ETB 3,750.00 |
+
+A credit note for such an invoice gives back its part of the tax withheld, and the customer's credit is the rest.
+**Give back the tax withheld** is ticked while the invoice still has a balance; untick it when the customer already
+paid the tax over and their certificate stands. Withhold on the invoice or on its payment, not on both.
+
 ## Pay the authority on a bill or an expense
 
 Most companies pay the withholding by settling the return (see
@@ -200,8 +270,8 @@ says so instead of paying twice: "Already paid: 60.00 was paid to the tax author
 BILL-12-2026-0004), which covers this return."
 
 A line below zero on either withholding account is refused, because tax withheld is never a line of costs: "A line on
-2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding on an
-expense, or in Tax withheld on Pay bills when a bill is paid."
+2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding, or
+in Tax withheld on Pay bills when the bill is paid."
 
 ## Tax paid in advance
 
@@ -245,10 +315,10 @@ file tax returns clear tax withheld or undo a clearing, and each one is in the a
    **Gross**, **Before VAT** and **Withheld**, with the totals. **Before VAT** is the price before VAT that the tax is
    on, in birr.
 
-The register lists expenses with tax withheld too: under **Supplier**, each row says **Payment** or the expense's
-number, and opens it. When customers withheld tax from you in the period, a second table lists those payments and cash
-sales, under "Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this
-return)". Below them come the lines that paid the authority or paid tax in advance, the clearings, and **Balances**:
+The register lists bills and expenses with tax withheld too: under **Supplier**, each row says **Payment** or the
+document's number, and opens it. A supplier credit that gave tax back is a row below zero. When customers withheld tax
+from you in the period, a second table lists those payments, invoices and cash sales, under "Tax customers withheld on
+payments, invoices and cash sales (a credit against profit tax, not part of this return)". Below them come the lines that paid the authority or paid tax in advance, the clearings, and **Balances**:
 what Withholding tax payable and Withholding tax receivable hold at the end of the period. Any other entry on either
 account (a manual journal, say) is listed under **Not explained by a current document**, with a **Payable** and a
 **Receivable** column.

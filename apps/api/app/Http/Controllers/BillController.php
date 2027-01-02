@@ -39,6 +39,7 @@ final class BillController extends Controller
     private function present(Document $bill, int $status = 200): JsonResponse
     {
         $membership = $this->current->membership();
+        $bill->loadMissing('withholdings');   // 180: the tax withheld on it, line by line
         $blocked = $bill->isPosted() ? app(EditPostedInvoice::class)->blockedReason($bill) : null;
         // 124: why a posted supplier credit cannot be voided now (a refund taken from it); null when it can.
         $voidBlocked = $bill->type === 'vendor_credit' ? app(VoidSupplierCredit::class)->blockedReason($bill) : null;
@@ -48,6 +49,8 @@ final class BillController extends Controller
         return response()->json([
             ...$bill->toArray(),
             // 141: the settlements standing on it (payments, credits, journals' open items), each with what un-applies it.
+            // 180: what its posted supplier credits already credited of it, and gave back of the tax withheld on it.
+            'withholding_credited' => bccomp((string) ($bill->withholding ?? '0'), '0', 2) > 0 ? \App\Domain\Tax\DocumentWithholding::creditedSoFar($bill) : null,
             'applications' => $bill->isPosted() ? app(\App\Domain\Receivables\Applications::class)->ofDocument($bill) : [],
             // 109: the term it is on, by name (a term turned off still reads back).
             'payment_terms' => $bill->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->find($bill->payment_terms_id, ['id', 'name'])?->only(['id', 'name']) : null,
@@ -114,6 +117,20 @@ final class BillController extends Controller
             ->setAttribute('purchase_subtotal', bcsub((string) $b->subtotal, $other[$b->getKey()] ?? '0', 2)));
 
         return response()->json($bills);
+    }
+
+    /**
+     * 180: what the country's rules say about withholding on a bill from this supplier (the rate, the threshold, an
+     * exemption), for the suggestion on the form, as an expense's (ExpenseController). Whoever records bills may ask.
+     */
+    public function withholding(\App\Domain\Sales\Models\Contact $supplier, \App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('bills.create');
+        if (! $supplier->is_vendor) {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
+
+        return response()->json($advice->for($this->current->get(), $supplier));
     }
 
     public function show(Document $bill): JsonResponse

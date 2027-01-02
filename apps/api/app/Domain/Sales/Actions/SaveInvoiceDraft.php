@@ -115,9 +115,14 @@ final class SaveInvoiceDraft
             $document->forceFill($calc['totals']);
             // 172: an expense's or a cash sale's tax withheld, checked against the total and the supplier it is saved with.
             // 179: line by line; the lines are written after the document, and the database adds them up at the end.
-            $withheld = \App\Domain\Tax\DocumentWithholding::resolve($type, $data, $document, (string) $calc['totals']['total'], (string) $document->contact_id);
+            // 180: a bill's and an invoice's too; a credit's is worked out from the document it corrects.
+            $withheld = \App\Domain\Tax\DocumentWithholding::resolve($type, $data, $document, (string) $calc['totals']['total'], (string) $document->contact_id, $original);
             $document->forceFill($withheld['fields']);
-            $document->amount_due = $calc['totals']['total'];
+            // 180: what is due on a bill, an invoice or a credit is its total less the tax withheld.
+            $document->amount_due = \App\Domain\Tax\DocumentWithholding::due($type, (string) $calc['totals']['total'], $withheld['fields']['withholding'] ?? null);
+            if ($type === 'invoice' && bccomp((string) ($document->deposit_amount ?? '0'), (string) $document->amount_due, 2) > 0) {
+                throw ValidationException::withMessages(['deposit_amount' => ['The deposit is more than the invoice total less the tax withheld.']]);
+            }
             $document->save();
 
             self::writeLines($document, $calc['lines']);
@@ -148,7 +153,9 @@ final class SaveInvoiceDraft
         return [
             'number' => $d->number, 'contact_id' => $d->contact_id, 'issue_date' => $date($d->issue_date), 'due_date' => $date($d->due_date),
             'currency' => $d->currency, 'total' => (string) $d->total, 'notes' => $d->notes,
-            ...(in_array($d->type, \App\Domain\Tax\DocumentWithholding::TYPES, true)
+            // 172: on an expense and a cash sale always; 180: on a bill, an invoice and a credit when there is any.
+            ...(in_array($d->type, \App\Domain\Tax\DocumentWithholding::SPOT, true)
+                || (in_array($d->type, \App\Domain\Tax\DocumentWithholding::TYPES, true) && bccomp((string) ($d->withholding ?? '0'), '0', 2) > 0)
                 ? ['withholding' => (string) $d->withholding, 'withholding_certificate' => $d->withholding_certificate,
                     // 179: each line in a few words, when it has any.
                     ...(($said = \App\Domain\Tax\DocumentWithholding::inWords($d)) !== [] ? ['withholdings' => $said] : [])] : []),

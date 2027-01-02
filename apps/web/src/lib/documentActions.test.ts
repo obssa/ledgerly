@@ -122,6 +122,23 @@ describe("summaryOf", () => {
     expect(summaryOf(sum("invoice", "paid", "100.00", "0.00", [{ kind: "credit_application" }])).rows[1].label).toBe("Paid or credited");
   });
 
+  it("keeps the tax withheld on the document out of Paid: what is due started at the total less it", () => {
+    // A bill of 2,300.00 with 60.00 withheld: 2,240.00 is owed and nothing is paid yet.
+    expect(summaryOf({ ...sum("bill", "posted", "2300.00", "2240.00"), withholding: "60.00" })).toEqual({
+      open: { label: "Balance due", amount: "2240.00" }, idle: null,
+      rows: [{ label: "Total", amount: "2300.00" }, { label: "Paid", amount: "0.00" }, { label: "Tax withheld", amount: "60.00" }],
+    });
+    // Paid in full by the 2,240.00.
+    expect(summaryOf({ ...sum("invoice", "paid", "2300.00", "0.00", [{ kind: "payment_allocation" }]), withholding: "60.00" }).rows)
+      .toEqual([{ label: "Total", amount: "2300.00" }, { label: "Paid", amount: "2240.00" }, { label: "Tax withheld", amount: "60.00" }]);
+    // A credit of half of it gives 30.00 back: 1,120.00 of credit, none used.
+    expect(summaryOf({ ...sum("credit_note", "posted", "1150.00", "1120.00"), withholding: "30.00" }).rows)
+      .toEqual([{ label: "Credit total", amount: "1150.00" }, { label: "Used or paid back", amount: "0.00" }, { label: "Tax withheld given back", amount: "30.00" }]);
+    // None, or a draft: as before.
+    expect(summaryOf({ ...sum("bill", "posted", "100.00", "100.00"), withholding: "0.00" }).rows).toHaveLength(2);
+    expect(summaryOf({ ...sum("bill", "draft", "2300.00", "2240.00"), withholding: "60.00" }).rows).toHaveLength(1);
+  });
+
   it("keeps a write-off out of Paid and on a line of its own", () => {
     const s = summaryOf(sum("invoice", "part_paid", "1000.00", "0.00", [{ kind: "payment_allocation" }]), { writtenOff: "400.00" });
     expect(s.rows).toEqual([{ label: "Total", amount: "1000.00" }, { label: "Paid", amount: "600.00" }, { label: "Written off", amount: "400.00" }]);
