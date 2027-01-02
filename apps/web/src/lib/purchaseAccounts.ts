@@ -20,9 +20,10 @@ export const REFUSED_KEYS = [
 ] as const;
 
 /**
- * 172: the withholding accounts a bill's or an expense's line may use, above zero: a line on withholding payable pays
- * the tax withheld to the authority, one on withholding receivable is tax paid in advance (at customs, say). Both are
+ * 172: the withholding accounts a bill's or an expense's line may use: a line on withholding payable pays the tax
+ * withheld to the authority, one on withholding receivable is tax paid in advance (at customs, say). Both are
  * settlements, outside the withholding base. A supplier credit and a supplier's usual account keep refusing them.
+ * Below zero, a line on withholding payable is the tax withheld from this supplier (typedWithheld).
  */
 export const WITHHOLDING_KEYS = ["withholding_payable", "withholding_receivable"] as const;
 
@@ -59,13 +60,19 @@ export function lineKind(a: Kinded): LineKind {
 }
 
 /**
- * 172: why a line on a withholding account is refused as typed, in the API's words (LineAccounts): never below zero, as
- * tax withheld is not a line of costs (179: it is added with Add withholding). Null for any other account, or a line above zero.
+ * Whether a bill's or an expense's line is tax withheld from the supplier, typed as a line (2 Jan 2027): withholding
+ * payable, below zero. It credits that account and the supplier is owed that much less; the API keeps it with the tax
+ * withheld (DocumentWithholding::fromLines), and the form shows it as the line it was typed as.
+ */
+export const typedWithheld = (a: { type?: string; system_key?: string | null }, belowZero: boolean): boolean => belowZero && a.system_key === "withholding_payable";
+
+/**
+ * 172: why a line on a withholding account is refused as typed, in the API's words (LineAccounts): one on withholding
+ * receivable is tax the company paid in advance, never below zero. Null for any other account, or a line above zero.
  */
 export function withholdingLineProblem(a: Kinded & { code?: string; name?: string }, belowZero: boolean): string | null {
-  if (!belowZero || !(WITHHOLDING_KEYS as readonly string[]).includes(a.system_key ?? "")) return null;
-  const how = a.system_key === "withholding_payable" ? "Add it with Add withholding, or in Tax withheld on Pay bills when the bill is paid." : "Add it with Add withholding, or in Tax withheld on Receive payment.";
-  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: tax withheld is not a line of costs. ${how}`;
+  if (!belowZero || a.system_key !== "withholding_receivable") return null;
+  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: it is tax you paid in advance. Tax you withhold from a supplier goes on the withholding tax payable account.`;
 }
 
 /** Whether a line on the account may carry a tax code: only a cost line. */

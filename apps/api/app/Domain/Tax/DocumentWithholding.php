@@ -7,8 +7,10 @@ namespace App\Domain\Tax;
 use App\Domain\Ledger\LineTax;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Purchases\LineAccounts;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Document;
+use App\Domain\Sales\Models\DocumentWithholdingLine;
 use App\Domain\Ledger\Rounding;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Requests\SaveInvoiceRequest;
@@ -42,6 +44,9 @@ use Illuminate\Validation\ValidationException;
  *
  * Tax withheld on a payment (Pay bills, Receive payment) stays, for a company that withholds only when it pays.
  *
+ * It may also be typed as a line of the bill or the expense (2 Jan 2027): withholding payable, below zero. That line is
+ * the same tax withheld, so it is kept as one of these, under the line's own description (fromLines()).
+ *
  * The database keeps the same rules (never below zero, less than the total, none from an exempt supplier, the lines add
  * up, a withholding tax of the company); here they are said in words first. The amount is the person's, from the
  * certificate: the country pack only suggests it (WithholdingAdvice).
@@ -62,6 +67,9 @@ final class DocumentWithholding
 
     /** The supplier's side: withheld by the company, owed to the tax authority. The rest is the customer's side. */
     private const PAYABLE = ['expense', 'bill', 'vendor_credit'];
+
+    /** The documents whose lines may hold tax withheld from the supplier, typed below zero on withholding payable. */
+    public const TYPED = ['bill', 'expense'];
 
     /** What a line with no tax named is called: an amount typed before lines were kept, or at a rate not listed. */
     public const PLAIN = 'Tax withheld';
@@ -87,6 +95,75 @@ final class DocumentWithholding
             'withholdings.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
             'reverse_withholding' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /**
+     * Tax withheld typed as a line of a bill or an expense: withholding payable, below zero ("Withholding, -300.00").
+     * It credits that account and leaves the supplier that much less, which is what tax withheld does; so it is taken
+     * out of the lines and kept with the tax withheld, no tax named, under the line's description. The withholding
+     * return, the certificate, Pay bills and a credit then count it as they count any other, and the tax on the other
+     * lines does not change. The form shows it again as the line it was typed as (isTyped()).
+     *
+     * The lines sent with Add withholding come first. When none were sent, the document's own stand, and the ones typed
+     * as lines are taken from the lines as sent now.
+     *
+     * @param  array<string, mixed>  $data  the validated request
+     * @return array<string, mixed>  the same, with the typed lines moved
+     */
+    public static function fromLines(string $type, array $data, ?Document $document = null): array
+    {
+        $lines = is_array($data['lines'] ?? null) ? array_values($data['lines']) : [];
+        if (! in_array($type, self::TYPED, true) || array_filter($lines, LineAccounts::belowZero(...)) === []) {
+            return $data;
+        }
+        $payable = Account::query()->where('system_key', 'withholding_payable')->first(['id', 'name']);
+        if ($payable === null) {
+            return $data;
+        }
+        $typed = [];
+        $rest = [];
+        foreach ($lines as $line) {
+            if (strcasecmp((string) ($line['account_id'] ?? ''), (string) $payable->getKey()) !== 0 || ! LineAccounts::belowZero($line)) {
+                $rest[] = $line;
+
+                continue;
+            }
+            $name = trim(mb_substr(trim((string) ($line['description'] ?? '')), 0, 120));
+            $typed[] = [
+                // Never the plain name, which is a line added with Add withholding that names no tax.
+                'name' => $name === '' || $name === self::PLAIN ? trim(mb_substr((string) $payable->name, 0, 120)) : $name,
+                'amount' => (string) BigDecimal::of((string) $line['quantity'])->multipliedBy((string) $line['unit_price'])
+                    ->multipliedBy(BigDecimal::one()->minus((string) ($line['discount_rate'] ?? '0')))->negated()->toScale(2, Rounding::halfUp()),
+            ];
+        }
+        if ($typed === []) {
+            return $data;
+        }
+        if ($rest === []) {
+            throw ValidationException::withMessages(['lines' => ['Add the line the tax is withheld from: tax withheld is taken off what is bought.']]);
+        }
+        if (array_key_exists('withholdings', $data)) {
+            $added = is_array($data['withholdings']) ? array_values($data['withholdings']) : [];
+        } else {
+            $own = $document !== null && $document->exists ? $document->withholdings()->get() : collect();
+            $amount = self::amount(array_key_exists('withholding', $data) ? $data['withholding'] : ($own->isEmpty() ? $document?->withholding : '0'));
+            $added = array_key_exists('withholding', $data) || $own->isEmpty()
+                ? (bccomp($amount, '0', 2) > 0 ? [['amount' => $amount]] : [])
+                : $own->reject(fn ($l) => self::isTyped($l))->map(fn ($l) => ['tax_rate_id' => $l->tax_rate_id, 'base' => $l->base, 'amount' => (string) $l->amount])->values()->all();
+        }
+        $all = [...$added, ...$typed];
+        if (count($all) > self::MAX_LINES) {
+            throw ValidationException::withMessages(['withholding' => ['A document takes up to ' . self::MAX_LINES . ' withholding lines.']]);
+        }
+        unset($data['withholding']);
+
+        return [...$data, 'lines' => $rest, 'withholdings' => $all];
+    }
+
+    /** Whether a saved line of withholding was typed as a line of the document (fromLines): no tax named, and a name of its own. */
+    public static function isTyped(DocumentWithholdingLine $line): bool
+    {
+        return $line->tax_rate_id === null && $line->name !== self::PLAIN;
     }
 
     /**
@@ -346,19 +423,22 @@ final class DocumentWithholding
             if ($base !== null && bccomp($amount, $base, 2) >= 0) {
                 throw ValidationException::withMessages(["withholdings.{$i}.amount" => ['The tax withheld is less than the amount it is worked out on.']]);
             }
-            $out[] = self::line($i + 1, $tax, $base, $amount);
+            $out[] = self::line($i + 1, $tax, $base, $amount, isset($l['name']) ? (string) $l['name'] : null);
         }
 
         return $out;
     }
 
-    /** @return array<string, mixed> one line, as its row is written */
-    private static function line(int $no, ?object $tax, ?string $base, string $amount): array
+    /**
+     * @param  ?string  $name  what a line with no tax named is called, when it was typed as a line (fromLines)
+     * @return array<string, mixed> one line, as its row is written
+     */
+    private static function line(int $no, ?object $tax, ?string $base, string $amount, ?string $name = null): array
     {
         return [
             'line_no' => $no,
             'tax_rate_id' => $tax?->id,
-            'name' => $tax === null ? self::PLAIN : (mb_substr(trim((string) $tax->name), 0, 120) ?: self::PLAIN),
+            'name' => $tax === null ? ($name ?: self::PLAIN) : (mb_substr(trim((string) $tax->name), 0, 120) ?: self::PLAIN),
             'rate' => $tax === null ? null : (string) $tax->rate,
             'base' => $base,
             'amount' => $amount,
