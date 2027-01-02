@@ -48,6 +48,7 @@ final class SalesReceiptController extends Controller
         $records = (bool) $membership?->can('invoices.create') && (bool) $membership?->can('payments.receive');
         $posted = $receipt->isPosted();
         $blocked = $posted ? app(EditPostedInvoice::class)->blockedReason($receipt) : null;
+        $receipt->loadMissing('withholdings');   // 179: the tax the customer withheld, line by line
 
         return response()->json([
             ...$receipt->toArray(),
@@ -242,9 +243,8 @@ final class SalesReceiptController extends Controller
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'notes' => ['nullable', 'string', 'max:2000'],
             // 172: the tax the customer withheld (less than the total: DocumentWithholding) and the number of the
-            // withholding certificate they gave for it. The sale's total does not change.
-            'withholding' => ['nullable', 'decimal:0,2', 'min:0'],
-            'withholding_certificate' => ['nullable', 'string', 'max:60'],
+            // withholding certificate they gave for it. The sale's total does not change. 179: a line for each tax.
+            ...\App\Domain\Tax\DocumentWithholding::rules(),
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // for stock lines
             'salesperson_id' => ['nullable', 'uuid'],   // an active member of the company: checked in SaveInvoiceDraft (044)
             'lines' => ['required', 'array', 'min:1', 'max:100'],

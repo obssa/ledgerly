@@ -13624,6 +13624,299 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T238: a withholding line is its own company's (179): row-level security hides it from another company, which changes
+-- and removes none, and refuses a line written onto another company's document.
+-- T239: a line belongs to a document of its own company and stays on it; only an expense or a cash sale has any.
+-- T240: the tax a line names is a withholding tax of its company or of its company's country: never VAT, another
+-- company's tax, or another country's.
+-- T241: a line's own figures: an amount above zero and less than its base, a rate with a tax and none without, a name,
+-- and one line of each number on a document.
+-- T242: a document's lines add up to its withholding when the transaction commits; a document with no lines keeps the
+-- amount it has (one saved before lines were kept).
+-- T243: the lines of a posted document are frozen with it: written, changed and removed only after its current version
+-- is saved to history, and frozen again once the corrected entry is in its place.
+-- T244: a draft deleted takes its lines with it.
+-- T245: the application role has no more than it needs on the table, and switches off none of its rules.
+-- One transaction, rolled back. Company A (Ethiopia) as its owner f1, supplier c8, customer c1; company B (Kenya) as f2.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from) VALUES
+  ('00000000-0000-0000-0000-000000238a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T238WHT', 'Withholding 3%', 'withholding', 0.03, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000238a02', NULL, 'ET', 'T238WHTET', 'Country withholding 2%', 'withholding', 0.02, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000238a03', '00000000-0000-0000-0000-00000000000a', 'ET', 'T238VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000238a04', NULL, 'KE', 'T238WHTKE', 'Kenya withholding 5%', 'withholding', 0.05, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000238a05', '00000000-0000-0000-0000-00000000000b', 'KE', 'T238WHTB', 'B withholding 5%', 'withholding', 0.05, '2020-01-01');
+SET LOCAL ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vacc constant uuid := '00000000-0000-0000-0000-000000000a22';
+  own  constant uuid := '00000000-0000-0000-0000-000000238a01';   -- company A's withholding tax
+  cty  constant uuid := '00000000-0000-0000-0000-000000238a02';   -- Ethiopia's
+  vat  constant uuid := '00000000-0000-0000-0000-000000238a03';   -- company A's VAT
+  ken  constant uuid := '00000000-0000-0000-0000-000000238a04';   -- Kenya's withholding tax
+  oth  constant uuid := '00000000-0000-0000-0000-000000238a05';   -- company B's
+  ex   constant uuid := '00000000-0000-0000-0000-000000238d01';   -- an expense, a draft
+  sr   constant uuid := '00000000-0000-0000-0000-000000238d02';   -- a cash sale, a draft
+  inv  constant uuid := '00000000-0000-0000-0000-000000238d03';   -- an invoice
+  px   constant uuid := '00000000-0000-0000-0000-000000238d04';   -- an expense, posted
+  old  constant uuid := '00000000-0000-0000-0000-000000238d05';   -- an expense saved before lines were kept
+  e1   constant uuid := '00000000-0000-0000-0000-000000238e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000238e02';
+  w1   constant uuid := '00000000-0000-0000-0000-000000238f01';
+  w2   constant uuid := '00000000-0000-0000-0000-000000238f02';
+  w3   constant uuid := '00000000-0000-0000-0000-000000238f03';
+  n    int;
+BEGIN
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method) VALUES
+    (ex, a, 'expense', c8, '2027-07-04', 'ETB', 2300, bank, 'cash'),
+    (sr, a, 'sales_receipt', c1, '2027-07-04', 'ETB', 2300, bank, 'cash');
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total) VALUES (inv, a, 'invoice', c1, '2027-07-04', 'ETB', 2300);
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+    VALUES (old, a, 'expense', c8, '2027-07-04', 'ETB', 1150, bank, 'cash', 30);
+
+  -- T239a: an invoice has none.
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (a, inv, 1, own, 'Withholding 3%', 0.03, 2000, 60);
+    RAISE EXCEPTION 'FAIL T239a: an invoice took a withholding line';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- T239b: nor does a line stand for another company than its document's.
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (b, ex, 1, NULL, 'Tax withheld', NULL, NULL, 60);
+    RAISE EXCEPTION 'FAIL T239b: a withholding line was written for another company than its document''s';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+
+  -- T240a: VAT, another company's tax and another country's are refused.
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (a, ex, 1, vat, 'VAT 15%', 0.15, 2000, 60);
+    RAISE EXCEPTION 'FAIL T240a: a withholding line named VAT';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (a, ex, 1, oth, 'B withholding 5%', 0.05, 2000, 60);
+    RAISE EXCEPTION 'FAIL T240a: a withholding line named another company''s tax';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (a, ex, 1, ken, 'Kenya withholding 5%', 0.05, 2000, 60);
+    RAISE EXCEPTION 'FAIL T240a: a withholding line named another country''s tax';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  -- T240b: the company's own and its country's are taken, and so is a line with no tax named; a line is not changed
+  -- to another country's tax.
+  INSERT INTO document_withholdings (id, company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES
+    (w1, a, sr, 1, own, 'Withholding 3%', 0.03, 2000, 60),
+    (w2, a, sr, 2, cty, 'Country withholding 2%', 0.02, 2000, 40),
+    (w3, a, sr, 3, NULL, 'Tax withheld', NULL, NULL, 15);
+  BEGIN
+    UPDATE document_withholdings SET tax_rate_id = ken WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T240b: a withholding line was changed to another country''s tax';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  -- T239c: a line stays on its document.
+  BEGIN
+    UPDATE document_withholdings SET document_id = ex WHERE id = w3;
+    RAISE EXCEPTION 'FAIL T239c: a withholding line moved to another document';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T239 a withholding line belongs to an expense or a cash sale of its own company and stays on it';
+  RAISE NOTICE 'PASS T240 a withholding line names a withholding tax of its company or its country, or none';
+
+  -- T241: the figures of a line.
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, ex, 1, 'Tax withheld', 0);
+    RAISE EXCEPTION 'FAIL T241a: a withholding line of nothing was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, ex, 1, 'Tax withheld', -5);
+    RAISE EXCEPTION 'FAIL T241a: a withholding line below zero was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, base, amount) VALUES (a, ex, 1, 'Tax withheld', 60, 60);
+    RAISE EXCEPTION 'FAIL T241b: a line withheld the whole of what it was worked out on';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, base, amount) VALUES (a, ex, 1, 'Tax withheld', 0, 60);
+    RAISE EXCEPTION 'FAIL T241b: a line was worked out on nothing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, amount) VALUES (a, ex, 1, own, 'Withholding 3%', 60);
+    RAISE EXCEPTION 'FAIL T241c: a line named a tax and kept no rate';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, rate, amount) VALUES (a, ex, 1, 'Tax withheld', 0.03, 60);
+    RAISE EXCEPTION 'FAIL T241c: a line kept a rate and named no tax';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, amount) VALUES (a, ex, 1, own, 'Withholding 3%', 1.5, 60);
+    RAISE EXCEPTION 'FAIL T241c: a line kept a rate of 150%%';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, ex, 1, '', 60);
+    RAISE EXCEPTION 'FAIL T241d: a line with no name was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, sr, 1, 'Tax withheld', 5);
+    RAISE EXCEPTION 'FAIL T241e: two lines of one document took the same number';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T241 a withholding line is above zero and less than its base, keeps a rate only with its tax, has a name and a number of its own';
+
+  -- T244: a draft deleted takes its lines with it (the cash sale of T240, with three).
+  DELETE FROM documents WHERE id = sr;
+  IF EXISTS (SELECT 1 FROM document_withholdings WHERE document_id = sr) THEN
+    RAISE EXCEPTION 'FAIL T244: a deleted draft left its withholding lines behind';
+  END IF;
+  RAISE NOTICE 'PASS T244 a draft deleted takes its withholding lines with it';
+
+  -- T242a: a line on a document that says nothing was withheld: refused when the transaction would commit.
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (a, ex, 1, own, 'Withholding 3%', 0.03, 2000, 60);
+    SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T242a: lines adding up to 60.00 stood on a document with nothing withheld';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- T242b: as a save writes them: the document, then its lines; they add up, and the deleted draft is no matter.
+  UPDATE documents SET withholding = 100 WHERE id = ex;
+  INSERT INTO document_withholdings (id, company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES
+    (w1, a, ex, 1, own, 'Withholding 3%', 0.03, 2000, 60),
+    (w2, a, ex, 2, NULL, 'Tax withheld', NULL, NULL, 40);
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;
+  -- T242c: from here each statement is checked at once: neither side moves away from the other.
+  BEGIN
+    UPDATE documents SET withholding = 90 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T242c: the document''s withholding moved away from its lines';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE document_withholdings SET amount = 50 WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T242c: a line changed and the lines no longer added up';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    DELETE FROM document_withholdings WHERE id = w2;
+    RAISE EXCEPTION 'FAIL T242c: a line was removed and the rest no longer added up';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, ex, 3, 'Tax withheld', 5);
+    RAISE EXCEPTION 'FAIL T242c: a line was added and the lines no longer added up';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- T242d: written again in one transaction (a draft saved a second time): checked at the end, and they add up.
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up DEFERRED;
+  DELETE FROM document_withholdings WHERE document_id = ex;
+  UPDATE documents SET withholding = 30 WHERE id = ex;
+  INSERT INTO document_withholdings (id, company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (w1, a, ex, 1, cty, 'Country withholding 2%', 0.02, 1500, 30);
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;
+  -- T242e: a document with no lines keeps the amount it has, and changes it.
+  UPDATE documents SET withholding = 45 WHERE id = old;
+  IF (SELECT withholding FROM documents WHERE id = old) <> 45 OR (SELECT withholding FROM documents WHERE id = ex) <> 30
+     OR (SELECT sum(amount) FROM document_withholdings WHERE document_id = ex) <> 30 THEN
+    RAISE EXCEPTION 'FAIL T242e: the documents did not keep what was withheld';
+  END IF;
+  RAISE NOTICE 'PASS T242 a document''s withholding lines add up to its withholding when the transaction commits; a document with none keeps its amount';
+
+  -- T243: a posted expense of 1,150.00 with 30.00 withheld, on one line (the VAT account stands in for the payable).
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up DEFERRED;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e1, a, 92381, '2027-07-04', 'ETB', 'expense');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e1, 1, sal, 1150, 0), (a, e1, 2, bank, 0, 1120), (a, e1, 3, vacc, 0, 30);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method, withholding)
+    VALUES (px, a, 'expense', 'EXP-T243', c8, '2027-07-04', 'ETB', 1150, 1150, bank, 'cash', 30);
+  INSERT INTO document_withholdings (id, company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (w2, a, px, 1, own, 'Withholding 3%', 0.03, 1000, 30);
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = px;
+  -- a: frozen: not written, changed or removed in place.
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, px, 2, 'Tax withheld', 5);
+    RAISE EXCEPTION 'FAIL T243a: a withholding line was added to a posted expense in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE document_withholdings SET amount = 25 WHERE id = w2;
+    RAISE EXCEPTION 'FAIL T243a: a posted expense''s withholding line changed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM document_withholdings WHERE id = w2;
+    RAISE EXCEPTION 'FAIL T243a: a posted expense''s withholding line was removed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- b: the edit path takes them: the current version saved, the lines written again, a new entry in its place.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T243', app_user_id() FROM documents d WHERE d.id = px;
+  DELETE FROM document_withholdings WHERE document_id = px;
+  INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES
+    (a, px, 1, own, 'Withholding 3%', 0.03, 1000, 30), (a, px, 2, NULL, 'Tax withheld', NULL, NULL, 15);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e2, a, 92382, '2027-07-04', 'ETB', 'expense');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e2, 1, sal, 1150, 0), (a, e2, 2, bank, 0, 1105), (a, e2, 3, vacc, 0, 45);
+  UPDATE documents SET withholding = 45, journal_entry_id = e2 WHERE id = px;
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;
+  IF (SELECT count(*) FROM document_withholdings WHERE document_id = px) <> 2 OR (SELECT withholding FROM documents WHERE id = px) <> 45 THEN
+    RAISE EXCEPTION 'FAIL T243b: the edit did not take the new withholding lines';
+  END IF;
+  -- c: and frozen again, the corrected entry in its place.
+  BEGIN
+    DELETE FROM document_withholdings WHERE document_id = px;
+    RAISE EXCEPTION 'FAIL T243c: the lines of an edited expense were removed with no version saved for its new entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T243 the withholding lines of a posted document change only with an edit that saves its version';
+
+  -- T245: no more than it needs, and none of the rules switched off.
+  IF has_table_privilege('ledgerly_web', 'document_withholdings', 'TRUNCATE') OR has_table_privilege('ledgerly_web', 'document_withholdings', 'TRIGGER')
+     OR has_table_privilege('ledgerly_web', 'document_withholdings', 'REFERENCES') THEN
+    RAISE EXCEPTION 'FAIL T245a: the application role holds more than it needs on the withholding lines';
+  END IF;
+  IF has_function_privilege('ledgerly_web', 'document_withholdings_checked(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL T245a: the application role may call the check that reads every company''s lines';
+  END IF;
+  BEGIN
+    ALTER TABLE document_withholdings DISABLE TRIGGER document_withholdings_valid;
+    RAISE EXCEPTION 'FAIL T245b: the application role switched off a rule of the withholding lines';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    ALTER TABLE document_withholdings DISABLE ROW LEVEL SECURITY;
+    RAISE EXCEPTION 'FAIL T245b: the application role switched off row-level security on the withholding lines';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'document_withholdings'::regclass) THEN
+    RAISE EXCEPTION 'FAIL T245c: the withholding lines have no row-level security';
+  END IF;
+  RAISE NOTICE 'PASS T245 the application role has no more than it needs on the withholding lines and switches off none of their rules';
+END $$;
+-- T238: another company sees none of them, changes and removes none, and writes none onto company A's expense.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE
+  a  constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b  constant uuid := '00000000-0000-0000-0000-00000000000b';
+  ex constant uuid := '00000000-0000-0000-0000-000000238d01';
+  n  int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM document_withholdings) THEN
+    RAISE EXCEPTION 'FAIL T238a: another company saw a withholding line of company A';
+  END IF;
+  UPDATE document_withholdings SET amount = 1;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL T238b: another company changed % withholding lines of company A', n; END IF;
+  DELETE FROM document_withholdings;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL T238b: another company removed % withholding lines of company A', n; END IF;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, ex, 9, 'Tax withheld', 1);
+    RAISE EXCEPTION 'FAIL T238c: another company wrote a withholding line onto company A''s expense as company A';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (b, ex, 9, 'Tax withheld', 1);
+    RAISE EXCEPTION 'FAIL T238c: another company wrote a withholding line of its own onto company A''s expense';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+END $$;
+-- Company A again: its lines are as they were.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$ BEGIN
+  IF (SELECT count(*) FROM document_withholdings) <> 3 OR (SELECT sum(amount) FROM document_withholdings) <> 75 THEN
+    RAISE EXCEPTION 'FAIL T238d: company A''s withholding lines are not as they were: % lines adding up to %',
+      (SELECT count(*) FROM document_withholdings), (SELECT sum(amount) FROM document_withholdings);
+  END IF;
+  RAISE NOTICE 'PASS T238 a withholding line is its own company''s: another company sees, changes, removes and writes none';
+END $$;
+ROLLBACK;
+
 -- T34: the application role cannot create objects, read partitions, or become another role
 DO $$ BEGIN
   BEGIN

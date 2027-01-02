@@ -170,6 +170,9 @@ const FIELDS: Record<string, string> = {
   paid_from: "Paid from",
   payment_method: "Payment method",
   total: "Total",
+  // 172: an expense's or a cash sale's tax withheld; 179: its lines are compared as lines.
+  withholding: "Tax withheld",
+  withholding_certificate: "Withholding certificate number",
 };
 
 /** A payment or refund edited in place (147): its own fields; what it settles is compared as its lines. */
@@ -231,6 +234,8 @@ function lineText(line: unknown): string {
   if (typeof line === "string") return line.replace(/(\d+)\.0+(?= @)/, "$1");
   if (!line || typeof line !== "object") return "";
   const l = line as Record<string, unknown>;
+  // 179: a withholding line: "Withholding tax 3% on 2000.00: 60.00".
+  if ("name" in l && "amount" in l && !("description" in l) && !("document" in l)) return `${show(l.name)}${l.base ? ` on ${show(l.base)}` : ""}: ${show(l.amount)}`;
   // What a payment settles: "INV-0007 · 300.00".
   if ("document" in l && "amount" in l && !("description" in l)) return `${show(l.document)} · ${show(l.amount)}`;
   // A journal line: "6100 Rent · Dr 450.00 · November · Abebe Traders".
@@ -286,7 +291,7 @@ export function diffStates(before: Record<string, unknown> | null, after: Record
     const to = value(key, b[key]);
     if (from !== to) out.push({ kind: "field", label, from, to });
   }
-  return [...out, ...lineChanges(before.lines ?? before.allocations, after.lines ?? after.allocations)];
+  return [...out, ...lineChanges(before.lines ?? before.allocations, after.lines ?? after.allocations), ...lineChanges(before.withholdings, after.withholdings)];
 }
 
 /** What an audit record changed: a correction carries its own field-by-field list; a draft save, before and after. */

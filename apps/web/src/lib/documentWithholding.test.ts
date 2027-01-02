@@ -1,41 +1,144 @@
 import { describe, expect, it } from "vitest";
-import { documentBasis, isGoods, withheldAmount, withheldProblem, withheldRows } from "./documentWithholding";
-import { suggestedWithholding, withholdingHint } from "./payments";
+import { documentBasis, isGoods, linesOfSaved, percentOf, savedWithheld, suggestedLine, withheldAmount, withheldAt, withheldProblem, withheldRows, withholdingsJson, workLine, workWithholding,
+  type WithheldLine } from "./documentWithholding";
+import { suggestedWithholding, withholdingHint, withholdingOn } from "./payments";
 import { parse } from "./decimal";
 import { savedTotals } from "../components/DocumentTotals";
 
 // Ethiopia's pack (ET.json): 3% of the price before VAT, goods above 20,000, services above 10,000.
 const ET = { rate: "0.03", goods_above: "20000.00", services_above: "10000.00", code: "WHT3" };
+// The company's withholding taxes, as the pack gives them.
+const TAXES = [
+  { id: "w3", code: "WHT3", name: "Withholding tax 3% (goods and services)", rate: "0.030000" },
+  { id: "w30", code: "WHT30", name: "Withholding tax 30% (supplier without TIN)", rate: "0.300000" },
+];
+const line = (over: Partial<WithheldLine> = {}): WithheldLine => ({ key: 1, taxRateId: "w3", base: null, amount: null, ...over });
 
 describe("tax withheld on an expense or a cash sale (172)", () => {
-  it("is never below zero, always less than the total, and none from an exempt supplier", () => {
+  it("is always less than the total, and none from an exempt supplier", () => {
     const total = parse("2300.00");
-    expect(withheldProblem("expense", "", total)).toBeNull();
-    expect(withheldProblem("expense", "0", total)).toBeNull();
-    expect(withheldProblem("expense", "60.00", total)).toBeNull();
-    expect(withheldProblem("expense", "1,000", total)).toBeNull();
-    expect(withheldProblem("expense", "-30", total)).toBe("The tax withheld is never below zero.");
-    expect(withheldProblem("expense", "60.005", total)).toMatch(/up to 2 decimal places/);
-    expect(withheldProblem("expense", "2300", total)).toBe("The tax withheld is less than the total: the rest is what the supplier is paid.");
-    expect(withheldProblem("sales_receipt", "2400", total)).toBe("The tax withheld is less than the total: the rest is what the customer paid you.");
-    expect(withheldProblem("expense", "60", total, true)).toBe("This supplier holds a withholding exemption certificate: no tax is withheld.");
+    expect(withheldProblem("expense", 0n, total)).toBeNull();
+    expect(withheldProblem("expense", parse("60.00"), total)).toBeNull();
+    expect(withheldProblem("expense", parse("2300.00"), total)).toBe("The tax withheld is less than the total: the rest is what the supplier is paid.");
+    expect(withheldProblem("sales_receipt", parse("2400.00"), total)).toBe("The tax withheld is less than the total: the rest is what the customer paid you.");
+    expect(withheldProblem("expense", parse("60.00"), total, true)).toBe("This supplier holds a withholding exemption certificate: no tax is withheld.");
     // A customer's exemption is no reason to refuse what they withheld: it is their certificate that counts.
-    expect(withheldProblem("sales_receipt", "60", total, true)).toBeNull();
+    expect(withheldProblem("sales_receipt", parse("60.00"), total, true)).toBeNull();
     expect(withheldAmount("1,060.50")).toBe(parse("1060.50"));
     expect(withheldAmount("-3")).toBe(0n);
   });
 
-  it("shows what was withheld and what moved under the total, which stays", () => {
-    expect(withheldRows("expense", parse("60.00"), parse("2300.00"))).toEqual({
-      label: "Tax withheld from the supplier", amount: parse("60.00"), rest: { label: "Paid to the supplier", amount: parse("2240.00") },
+  it("works a line out from its tax: the rate's part of the lines before VAT, until other figures are typed (179)", () => {
+    const base = parse("2000.00");
+    expect(withheldAt(base, "0.03")).toBe(parse("60.00"));
+    // Half a cent goes up, as the suggestion rounds: 3% of 33.50 is 1.005.
+    expect(withheldAt(parse("33.50"), "0.03")).toBe(parse("1.01"));
+    expect(withheldAt(base, null)).toBe(0n);
+    expect([percentOf("0.030000"), percentOf("0.025"), percentOf("0.30"), percentOf(null)]).toEqual(["3%", "2.5%", "30%", ""]);
+
+    // Nothing typed: the tax's rate on the document's lines.
+    expect(workLine(line(), TAXES, base)).toMatchObject({ name: "Withholding tax 3% (goods and services)", rate: "0.030000", base, usual: parse("60.00"), amount: parse("60.00"), blank: false, problem: null });
+    // Another base typed: the rate on that.
+    expect(workLine(line({ base: "1,000.00" }), TAXES, base)).toMatchObject({ base: parse("1000.00"), amount: parse("30.00"), problem: null });
+    // The certificate's own amount typed: it stands, and the rate's is still known, to go back to.
+    expect(workLine(line({ amount: "58.00" }), TAXES, base)).toMatchObject({ usual: parse("60.00"), amount: parse("58.00"), problem: null });
+    // No tax named (a rate not listed): called Tax withheld, the amount typed, a base only when one is typed.
+    expect(workLine(line({ taxRateId: "", amount: "45" }), TAXES, base)).toMatchObject({ taxRateId: null, name: "Tax withheld", rate: null, base: null, usual: null, amount: parse("45.00"), problem: null });
+    // A tax of another company is not among the taxes: the line names none.
+    expect(workLine(line({ taxRateId: "theirs", amount: "45" }), TAXES, base).taxRateId).toBeNull();
+  });
+
+  it("leaves a line with nothing in it out, and says what is wrong with one as typed, in the API's words", () => {
+    const base = parse("2000.00");
+    // Before any line has an amount there is nothing to work out: not a problem yet, and not saved.
+    expect(workLine(line(), TAXES, 0n)).toMatchObject({ blank: true, amount: 0n, problem: null });
+    expect(workLine(line({ taxRateId: "" }), TAXES, base)).toMatchObject({ blank: true, problem: null });
+    expect(workLine(line({ amount: "0" }), TAXES, base)).toMatchObject({ blank: false, at: "amount", problem: "Enter the tax withheld, above zero, or remove the line." });
+    expect(workLine(line({ taxRateId: "", base: "500" }), TAXES, base).problem).toBe("Enter the tax withheld, above zero, or remove the line.");
+    expect(workLine(line({ amount: "-30" }), TAXES, base).problem).toBe("The tax withheld is never below zero.");
+    expect(workLine(line({ amount: "60.005" }), TAXES, base).problem).toMatch(/up to 2 decimal places/);
+    expect(workLine(line({ base: "0" }), TAXES, base)).toMatchObject({ at: "base", problem: "Enter what the tax is worked out on as an amount above zero, such as 2,000.00." });
+    expect(workLine(line({ base: "100", amount: "100" }), TAXES, base)).toMatchObject({ at: "amount", problem: "The tax withheld is less than the amount it is worked out on." });
+  });
+
+  it("adds the lines up, holds the whole against the total, and sends each as plain decimals", () => {
+    const total = parse("2300.00");
+    const lines: WithheldLine[] = [line(), line({ key: 2, taxRateId: "", amount: "15" }), line({ key: 3, taxRateId: "w30" })];
+    const work = workWithholding("expense", lines, TAXES, parse("2000.00"), total);
+    // 60.00 at 3%, 15.00 typed, 600.00 at 30%.
+    expect(work).toMatchObject({ amount: parse("675.00"), problem: null, wrong: false });
+    expect(JSON.parse(withholdingsJson(work, lines))).toEqual([
+      { tax_rate_id: "w3", base: "2000.00", amount: "60.00" },
+      { tax_rate_id: null, base: null, amount: "15.00" },
+      { tax_rate_id: "w30", base: "2000.00", amount: "600.00" },
+    ]);
+    // A blank line is not sent; a line that is wrong counts for nothing and stops the save.
+    const partly = [line(), line({ key: 2, taxRateId: "" }), line({ key: 3, amount: "-5" })];
+    const second = workWithholding("expense", partly, TAXES, parse("2000.00"), total);
+    expect(second.kept.map((l) => l.key)).toEqual([1, 3]);
+    expect(second).toMatchObject({ amount: parse("60.00"), problem: null, wrong: true });
+    expect(JSON.parse(withholdingsJson(second, partly))[1]).toEqual({ tax_rate_id: "w3", base: "2000.00", amount: "-5" });
+    // The whole: less than the total, none from an exempt supplier.
+    expect(workWithholding("expense", [line({ base: "9,000", amount: "2,300" })], TAXES, 0n, total).problem).toBe("The tax withheld is less than the total: the rest is what the supplier is paid.");
+    expect(workWithholding("expense", [line()], TAXES, parse("2000.00"), total, true)).toMatchObject({ wrong: true, problem: "This supplier holds a withholding exemption certificate: no tax is withheld." });
+    expect(workWithholding("sales_receipt", [line()], TAXES, parse("2000.00"), total, true).problem).toBeNull();
+    expect(workWithholding("expense", [], TAXES, parse("2000.00"), total)).toMatchObject({ amount: 0n, wrong: false, kept: [] });
+  });
+
+  it("shows a row for each line under the Subtotal and what moved after the Total, which stays", () => {
+    const rows = withheldRows("expense", [{ key: 1, name: "Withholding tax 3% (goods and services)", base: parse("2000.00"), amount: parse("60.00") }], parse("2300.00"));
+    expect(rows).toEqual({
+      rows: [{ key: "1", name: "Withholding tax 3% (goods and services)", base: parse("2000.00"), amount: parse("60.00") }],
+      amount: parse("60.00"), rest: { label: "Paid to the supplier", amount: parse("2240.00") },
     });
-    expect(withheldRows("sales_receipt", parse("60.00"), parse("2300.00"))?.rest).toEqual({ label: "Received", amount: parse("2240.00") });
-    expect(withheldRows("expense", 0n, parse("2300.00"))).toBeNull();
+    expect(withheldRows("sales_receipt", [{ name: "Tax withheld", base: null, amount: parse("60.00") }], parse("2300.00"))?.rest).toEqual({ label: "Received", amount: parse("2240.00") });
+    expect(withheldRows("expense", [], parse("2300.00"))).toBeNull();
     // A saved expense's page shows the same rows: its total is the same 2,300.00.
-    const saved = savedTotals({ currency: "ETB", subtotal: "2000.00", tax_total: "300.00", total: "2300.00" }, null,
-      { withheld: withheldRows("expense", parse("60.00"), parse("2300.00")) });
+    const doc = { currency: "ETB", subtotal: "2000.00", tax_total: "300.00", total: "2300.00", withholding: "75.00", withholdings: [
+      { line_no: 1, tax_rate_id: "w3", name: "Withholding tax 3% (goods and services)", rate: "0.030000", base: "2000.00", amount: "60.00" },
+      { line_no: 2, tax_rate_id: null, name: "Tax withheld", rate: null, base: null, amount: "15.00" },
+    ] };
+    const saved = savedTotals(doc, null, { withheld: savedWithheld("expense", doc) });
     expect(saved.total).toBe(parse("2300.00"));
-    expect(saved.withheld?.rest.amount).toBe(parse("2240.00"));
+    expect(saved.withheld?.rows.map((r) => [r.name, r.base, r.amount])).toEqual([
+      ["Withholding tax 3% (goods and services)", parse("2000.00"), parse("60.00")], ["Tax withheld", null, parse("15.00")]]);
+    expect(saved.withheld?.rest.amount).toBe(parse("2225.00"));
+    // One saved before lines were kept: its amount as one row, Tax withheld.
+    expect(savedWithheld("sales_receipt", { total: "2300.00", withholding: "60.00" })).toEqual({
+      rows: [{ key: "1", name: "Tax withheld", base: null, amount: parse("60.00") }], amount: parse("60.00"), rest: { label: "Received", amount: parse("2240.00") },
+    });
+    expect(savedWithheld("expense", { total: "2300.00", withholding: "0.00", withholdings: [] })).toBeNull();
+  });
+
+  it("opens a saved document's lines as they were: following the tax and the document where they did, typed where they did not", () => {
+    const saved = [
+      { line_no: 1, tax_rate_id: "w3", name: "Withholding tax 3% (goods and services)", rate: "0.030000", base: "2000.00", amount: "60.00" },
+      { line_no: 2, tax_rate_id: "w3", name: "Withholding tax 3% (goods and services)", rate: "0.030000", base: "1000.00", amount: "28.00" },
+      { line_no: 3, tax_rate_id: null, name: "Tax withheld", rate: null, base: null, amount: "15.00" },
+    ];
+    expect(linesOfSaved({ withholding: "103.00", withholdings: saved }, parse("2000.00"))).toEqual([
+      { key: 1, taxRateId: "w3", base: null, amount: null },
+      { key: 2, taxRateId: "w3", base: "1,000.00", amount: "28.00" },
+      { key: 3, taxRateId: "", base: null, amount: "15.00" },
+    ]);
+    // Saved before lines were kept: the amount as one line with no tax named; nothing withheld, no line.
+    expect(linesOfSaved({ withholding: "1060.50" })).toEqual([{ key: 1, taxRateId: "", base: null, amount: "1,060.50" }]);
+    expect(linesOfSaved({ withholding: "0.00", withholdings: [] })).toEqual([]);
+  });
+
+  it("turns the country's suggestion into a line: its tax by code, on the parts above their thresholds", () => {
+    const basis = { goods: "25000.00", services: "8000.00" };
+    const on = parse(withholdingOn(ET, basis));
+    expect(on).toBe(parse("25000.00"));
+    const amount = parse(suggestedWithholding(ET, basis));
+    // Only the goods are above their threshold: the base is theirs, typed, and the amount follows the rate on it.
+    expect(suggestedLine(1, ET, TAXES, on, amount, parse("33000.00"))).toEqual({ key: 1, taxRateId: "w3", base: "25,000.00", amount: null });
+    // The whole document is above: the line follows the document.
+    expect(suggestedLine(1, ET, TAXES, parse("33000.00"), parse("990.00"), parse("33000.00"))).toEqual({ key: 1, taxRateId: "w3", base: null, amount: null });
+    // A supplier without a TIN: the 30% tax, by its code.
+    expect(suggestedLine(2, { code: "WHT30", rate: "0.30" }, TAXES, on, parse("7500.00"), on).taxRateId).toBe("w30");
+    // The company keeps no such tax: no tax named, the figures as suggested.
+    expect(suggestedLine(1, { code: "WHT5", rate: "0.05" }, TAXES, on, parse("1250.00"), on)).toEqual({ key: 1, taxRateId: "", base: "25,000.00", amount: "1,250.00" });
   });
 
   it("splits the lines into goods and services before tax, leaving out what is not a purchase", () => {

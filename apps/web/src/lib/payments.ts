@@ -411,6 +411,11 @@ function withheldOn(rule: WithholdingRule, basis: WithholdingBasis, fxRate?: str
   return above(basis.goods, rule.goods_above) + above(basis.services, rule.services_above);
 }
 
+/** 179: what the suggestion is worked out on (the parts above their thresholds), for a document's withholding line. */
+export function withholdingOn(rule: WithholdingRule, basis: WithholdingBasis, fxRate?: string | null): string {
+  return toString(withheldOn(rule, basis, fxRate));
+}
+
 /** The rate the tax withheld is of its base, in percent to two decimals at most, half up ("3", "2.61"); "0" on no base. */
 export function withholdingRate(withheld: bigint, base: bigint): string {
   if (base <= 0n) return "0";

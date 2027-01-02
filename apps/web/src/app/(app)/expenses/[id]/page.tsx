@@ -22,7 +22,7 @@ import { PageActionButton, PageActions } from "@/components/document/PageActions
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/tabs";
 import { PostingPreview } from "@/components/assist/PostingPreview";
-import { withheldRows } from "@/lib/documentWithholding";
+import { savedWithheld } from "@/lib/documentWithholding";
 import { postExpense, voidExpense } from "../actions";
 import { notPostedLine } from "@/lib/refusedPosting";
 import { refusalFor } from "@/lib/session";
@@ -143,7 +143,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(expense, rateNames, {
             totalLabel: withheld > 0n ? "Total" : "Total paid",
             inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
-            withheld: withheldRows("expense", withheld, parse(expense.total)),
+            withheld: savedWithheld("expense", expense),
           })} />
           {expense.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{expense.notes}</p>}
         </Card>

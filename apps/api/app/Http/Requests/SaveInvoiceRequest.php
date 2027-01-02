@@ -97,7 +97,7 @@ final class SaveInvoiceRequest extends FormRequest
         return function (string $attribute, mixed $value, \Closure $fail): void {
             if (is_string($value) && \Illuminate\Support\Str::isUuid($value)
                 && \Illuminate\Support\Facades\DB::table('tax_rates')->where('id', $value)->value('kind') === 'withholding') {
-                $fail('A withholding code is not a tax on a sale: what the customer withholds is entered when they pay (Receive payment), or in Tax withheld on a cash sale.');
+                $fail('A withholding code is not a tax on a sale: what the customer withholds is entered when they pay (Receive payment), or with Add withholding on a cash sale.');
             }
         };
     }

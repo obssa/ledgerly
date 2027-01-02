@@ -13,7 +13,7 @@ import { NumberSavedNote } from "@/components/entry/NumberField";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
-import { withheldRows } from "@/lib/documentWithholding";
+import { savedWithheld } from "@/lib/documentWithholding";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
@@ -166,7 +166,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
           <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(receipt, rateNames, {
             totalLabel: withheld > 0n ? "Total" : "Total received",
             inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
-            withheld: withheldRows("sales_receipt", withheld, parse(receipt.total)),
+            withheld: savedWithheld("sales_receipt", receipt),
           })} />
           {receipt.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{receipt.notes}</p>}
         </Card>

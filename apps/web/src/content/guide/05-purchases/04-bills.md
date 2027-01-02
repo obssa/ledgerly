@@ -110,8 +110,8 @@ funds, customer deposits, retained earnings and opening balance equity. Bank, wa
 either: record a [payment](guide:purchases/pay-suppliers), or an [expense](guide:purchases/expenses) paid from the
 account. Nor are the VAT and turnover tax accounts: put the tax code on the line instead. The withholding accounts are
 offered for a line above zero only: a line below zero on one is refused ("… is never below zero: tax withheld is not a
-line. Enter it in Tax withheld …"), because the tax withheld from a supplier is entered when the bill is paid, or under
-an expense's totals. A supplier credit and a supplier's usual account never use them. An account kept in another
+line of costs. Add it with Add withholding …"), because the tax withheld from a supplier is entered when the bill is
+paid, or with **+ Add withholding** on an expense. A supplier credit and a supplier's usual account never use them. An account kept in another
 currency is not offered.
 
 On a line that carries no tax, the **Tax** box is greyed and says **Not a purchase: no tax**. Such a line is also left out

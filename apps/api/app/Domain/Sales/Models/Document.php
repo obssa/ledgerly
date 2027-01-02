@@ -60,6 +60,12 @@ class Document extends Model
         return $this->hasMany(DocumentLine::class)->orderBy('line_no');
     }
 
+    /** 179: what was withheld on an expense or a cash sale, a line for each tax, in order. */
+    public function withholdings(): HasMany
+    {
+        return $this->hasMany(DocumentWithholdingLine::class)->orderBy('line_no');
+    }
+
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);

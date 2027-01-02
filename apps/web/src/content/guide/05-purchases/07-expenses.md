@@ -43,8 +43,8 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
    **Amount** and the **Tax**. Under **Item details**, add the products bought: the **Product/service**, the **Qty**, the
    **Unit**, the **Rate** and the **Tax**. A stock product also needs **Goods arrive in** (the warehouse), and a product
    tracked by batch its **Batch** and expiry date.
-9. If you kept back withholding tax, enter it under the totals in **Tax withheld from the supplier**, with the
-   **Withholding receipt number**: see [Withhold tax on an expense](guide:tax/withholding#withhold-tax-on-an-expense).
+9. If you kept back withholding tax, click **+ Add withholding** beside **+ Add line** and enter it in the
+   **Withholding** card, with the **Withholding receipt number**: see [Withhold tax on an expense](guide:tax/withholding#withhold-tax-on-an-expense).
 10. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
 11. Click **Save and close**. The expense is posted and its page opens. **Save and new** posts it and opens an empty
     expense for the next one. Or click **Save draft** to keep it without posting: see
@@ -62,8 +62,8 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | **Payment date** | When you paid. Today or earlier. |
 | **Category** | The account the line goes to, for example 6400 Vehicle and fuel. An expense, fixed asset or prepayment account, or a balance sheet account such as an accrual, a loan or drawings, as on a bill: see [Which accounts a line can use](guide:purchases/bills#which-accounts-a-line-can-use). |
 | **Tax** | The VAT on the line, if the receipt shows VAT. |
-| **Tax withheld from the supplier** | Withholding tax you kept back, under the totals. Its hint shows the rule and the suggested amount, with **Use** to take it. Less than the total; none from an exempt supplier. |
-| **Withholding receipt number** | Shown once you enter tax withheld: the number of the receipt you give the supplier. |
+| **+ Add withholding** | Adds a line for withholding tax you kept back, in the **Withholding** card under the lines: the **Withholding tax**, what it is **On (before tax)**, the **Rate** and the **Tax withheld**. The amount is worked out from the rate; type the receipt's own amount if it differs. One line for each tax withheld. Together less than the total; none from an exempt supplier. |
+| **Withholding receipt number** | In the **Withholding** card once tax is withheld: the number of the receipt you give the supplier. |
 | **Attachments** | PDF, PNG, JPEG or WebP, up to 10 MB each. |
 
 An expense has **Category details** and **Item details**, like a bill. A line can be below zero, as on a bill (a
@@ -134,8 +134,8 @@ words and as debits and credits, without saving anything. See
 
 Click an expense's number in the list. It shows who was **Paid to**, the **Date**, **Receipt**, **Paid from**, **Paid
 by**, the lines and the **Total paid**, with the journal entry it posted below. With tax withheld, it shows **Tax
-withheld** with the receipt number and **Print it** for the withholding certificate, and the totals end with **Paid to
-the supplier**. The status is **Paid** (or **Draft** or
+withheld** with the receipt number and **Print it** for the withholding certificate; the totals show each withholding
+line under the **Subtotal** and end with **Paid to the supplier**. The status is **Paid** (or **Draft** or
 **Void**). The bar at the top has **Edit** (or, on a draft, **Post** and **Edit draft**) and a **More** menu
 with **Print**, **Change number**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
 **Activity** (who recorded, edited or voided it, with every earlier version), **Files** and **Tags**. To add a photo of

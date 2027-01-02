@@ -356,6 +356,13 @@ final class TenantIsolationTest extends TestCase
             'expense with tax withheld from B\'s supplier' => ['POST', '/api/v1/expenses', ['contact_id' => $this->b['supplier'], 'paid_from_account_id' => $this->a['bank'],
                 'payment_method' => 'cash', 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'withholding' => '1.00',
                 'lines' => [['description' => 'Planted', 'quantity' => '1', 'unit_price' => '10', 'account_id' => $this->a['rent']]]]],
+            // 179: a withholding line naming another company's tax, on an expense and on a cash sale.
+            'expense with B\'s tax on a withholding line' => ['POST', '/api/v1/expenses', ['contact_id' => $this->a['supplier'], 'paid_from_account_id' => $this->a['bank'],
+                'payment_method' => 'cash', 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'withholdings' => [['tax_rate_id' => $this->b['tax_rate'], 'amount' => '1.00']],
+                'lines' => [['description' => 'Planted', 'quantity' => '1', 'unit_price' => '10', 'account_id' => $this->a['rent']]]]],
+            'cash sale with B\'s tax on a withholding line' => ['POST', '/api/v1/sales-receipts', ['contact_id' => $this->a['contact'], 'paid_from_account_id' => $this->a['bank'],
+                'payment_method' => 'cash', 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'withholdings' => [['tax_rate_id' => $this->b['tax_rate'], 'amount' => '1.00']],
+                'lines' => [['description' => 'Planted', 'quantity' => '1', 'unit_price' => '10', 'account_id' => $this->a['sales']]]]],
             'invoice line on B\'s project' => ['POST', '/api/v1/invoices', $invoice([], ['project_id' => $this->b['project']])],
             'invoice at B\'s location' => ['POST', '/api/v1/invoices', [...$invoice(), 'location_id' => $this->b['dimension']]],
             'invoice line at B\'s location' => ['POST', '/api/v1/invoices', $invoice([], ['location_id' => $this->b['dimension']])],
@@ -523,7 +530,7 @@ final class TenantIsolationTest extends TestCase
     /** @return array<string, int> */
     private function ledgerCounts(): array
     {
-        return collect(['journal_entries', 'journal_lines', 'documents', 'document_lines', 'payments', 'payment_allocations', 'audit_log', 'idempotency_keys', 'bank_transactions', 'reconciliations', 'reconciliation_lines', 'recurring_journals', 'tax_returns', 'projects', 'fixed_assets', 'assist_events'])
+        return collect(['journal_entries', 'journal_lines', 'documents', 'document_lines', 'document_withholdings', 'payments', 'payment_allocations', 'audit_log', 'idempotency_keys', 'bank_transactions', 'reconciliations', 'reconciliation_lines', 'recurring_journals', 'tax_returns', 'projects', 'fixed_assets', 'assist_events'])
             ->mapWithKeys(fn ($t) => [$t => $this->owner()->table($t)->count()])->all();
     }
 

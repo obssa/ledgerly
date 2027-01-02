@@ -176,8 +176,11 @@ final class EditPostedInvoice
         $calc['lock_version'] = $data['lock_version'] ?? null;
         $calc['number'] = $number;
         // 172: an expense's or a cash sale's tax withheld goes with the edit (kept when not sent), checked against the new total.
-        $calc['withholding'] = \App\Domain\Tax\DocumentWithholding::fields((string) $invoice->type, $data, $invoice, (string) $calc['totals']['total'],
+        // 179: line by line; the lines not sent are kept as they are.
+        $withheld = \App\Domain\Tax\DocumentWithholding::resolve((string) $invoice->type, $data, $invoice, (string) $calc['totals']['total'],
             (string) ($calc['header']['contact_id'] ?? $invoice->contact_id));
+        $calc['withholding'] = $withheld['fields'];
+        $calc['withholding_lines'] = $withheld['lines'];
 
         // Closed period: admin only, and only once it is confirmed.
         $closedUntil = $company->books_closed_until?->format('Y-m-d');
@@ -200,13 +203,13 @@ final class EditPostedInvoice
         }
 
         $edited = DB::transaction(function () use ($invoice, $calc, $reason, $userId, $company, $reopen, $closedUntil, $membership, $acknowledge, $warnings, $what) {
-            $invoice = Document::query()->with('lines')->lockForUpdate()->findOrFail($invoice->getKey());
+            $invoice = Document::query()->with(['lines', 'withholdings'])->lockForUpdate()->findOrFail($invoice->getKey());
             $invoice->assertVersion(isset($calc['lock_version']) ? (int) $calc['lock_version'] : null);
             if ($calc['number'] !== null) {
                 // The number first, as a change of its own (the database takes a renumber only when nothing else moves
                 // with it, 117 and 177); the document is then read again, under its new number and version.
                 app(RenumberDocument::class)->handle($invoice, $calc['number'], $reason, (int) $invoice->lock_version, $userId, $membership, ours: true);
-                $invoice = Document::query()->with('lines')->lockForUpdate()->findOrFail($invoice->getKey());
+                $invoice = Document::query()->with(['lines', 'withholdings'])->lockForUpdate()->findOrFail($invoice->getKey());
             }
             // Retention held is not part of what was paid: the invoice is edited once it is released (050).
             if (DB::table('invoice_retentions')->where('document_id', $invoice->getKey())->whereNull('released_on')->exists()) {
@@ -243,7 +246,7 @@ final class EditPostedInvoice
                 'document_id' => $invoice->getKey(),
                 'version' => $version,
                 'journal_entry_id' => $invoice->journal_entry_id,
-                'snapshot' => $invoice->toArray(), // header and lines exactly as they were
+                'snapshot' => $invoice->toArray(), // header, lines and withholding lines exactly as they were
                 'reason' => $reason,
                 'edited_by' => $userId,
             ]);
@@ -256,6 +259,7 @@ final class EditPostedInvoice
 
             // 3. Apply the corrected lines and put the corrected entry in the place of the original.
             SaveInvoiceDraft::writeLines($invoice, $calc['lines']);
+            \App\Domain\Tax\DocumentWithholding::write($invoice, $calc['withholding_lines']);   // 179: with the other lines, the version saved
             $invoice->fill($calc['header']);
             $invoice->forceFill($calc['withholding']);   // before the entry is built: it posts what was withheld
             if ($invoice->type === 'bill') {
@@ -281,7 +285,7 @@ final class EditPostedInvoice
             $invoice->save();
 
             // 4. Audit: every changed field, the reason and the three linked entries.
-            $changes = AuditLogger::diff($before, $this->summary($invoice->fresh('lines')->toArray()));
+            $changes = AuditLogger::diff($before, $this->summary($invoice->fresh(['lines', 'withholdings'])->toArray()));
             $this->audit->record($company->getKey(), 'edited_after_posting', $invoice->type, $invoice->getKey(),
                 array_map(fn (array $c) => $c['old'], $changes),
                 [
@@ -375,6 +379,13 @@ final class EditPostedInvoice
             fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'description', 'quantity', 'unit_price', 'discount_rate', 'tax_rate_id', 'account_id', 'line_subtotal', 'line_tax'])),
             $doc['lines'] ?? [],
         );
+        // 179: what was withheld, line by line, when it has any.
+        if (($doc['withholdings'] ?? []) !== []) {
+            $out['withholdings'] = array_map(
+                fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'tax_rate_id', 'name', 'rate', 'base', 'amount'])),
+                $doc['withholdings'],
+            );
+        }
         // An expense or a cash sale: the account it was paid from or received into, by its code and name, and how.
         if (in_array($doc['type'] ?? null, ['expense', 'sales_receipt'], true)) {
             $account = \App\Domain\Ledger\Models\Account::query()->find($doc['paid_from_account_id'] ?? null, ['id', 'code', 'name']);

@@ -26,10 +26,10 @@ import { Card } from "@/components/ui";
 import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, PaymentMethodSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
 import { BILL_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import { mayUse, takesTax, withholdingLineProblem } from "@/lib/purchaseAccounts";
-import { documentBasis, isGoods, WITHHELD, withheldAmount, withheldProblem, withheldRows, type SpotKind } from "@/lib/documentWithholding";
-import { suggestedWithholding, withholdingHint } from "@/lib/payments";
+import { documentBasis, isGoods, linesOfSaved, MAX_LINES, percentOf, suggestedLine, WITHHELD, withheldRows, withholdingsJson, workWithholding, type SpotKind, type WithheldLine } from "@/lib/documentWithholding";
+import { suggestedWithholding, withholdingHint, withholdingOn, withholdingRate } from "@/lib/payments";
 import type { ContactOption, ItemOption } from "@/lib/options";
-import type { FormField, InvoiceDetail, TaxMode, WithholdingAdvice } from "@/lib/api";
+import type { DocumentWithholdingLine, FormField, InvoiceDetail, TaxMode, WithholdingAdvice } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
 import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase, toString, type Amounts } from "@/lib/decimal";
 import { isSignedDecimal, lineSignProblem, negativeLineNote, totalProblem, type SignedKind } from "@/lib/lineSigns";
@@ -117,6 +117,8 @@ type Draft = Pick<InvoiceDetail, "id" | "contact" | "issue_date" | "due_date" | 
   paid_from_account_id?: string | null; payment_method?: string | null; payment_method_id?: string | null;
   /** 172: the tax withheld on the spot (an expense's from the supplier, a cash sale's by the customer) and its certificate. */
   withholding?: string | null; withholding_certificate?: string | null;
+  /** 179: the tax withheld line by line; none on one saved before lines were kept. */
+  withholdings?: DocumentWithholdingLine[] | null;
   /** A requisition's own: what it is for, and when it is needed (132). */
   purpose?: string | null; needed_by?: string | null };
 
@@ -331,7 +333,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // 172: tax withheld on the spot, on an expense (from the supplier) or a cash sale (by the customer): taken off what was
   // paid or received, the total as it is (lib/documentWithholding.ts). The country pack's usual amount is suggested.
   const spot: SpotKind | null = kind === "expense" || kind === "sales_receipt" ? kind : null;
-  const [withheld, setWithheld] = useState(draft?.withholding && Number(draft.withholding) > 0 ? groupAmount(draft.withholding) : "");
+  // 179: line by line, added with + Add withholding: the tax (one of the company's withholding taxes), what it is
+  // worked out on (the lines before VAT until another amount is typed) and the amount (the rate's part of that until
+  // the certificate's own is typed). A saved document opens with its lines as they were.
+  const [withholdings, setWithholdings] = useState<WithheldLine[]>(() => (spot && draft ? linesOfSaved(draft, draft.lines.reduce((t, l) => t + parse(l.line_subtotal), 0n)) : []));
+  // The company's withholding taxes, and any a saved line names that is no longer offered (it keeps its name and rate).
+  const withholdingTaxes = [...(options.withholdingTaxes ?? []),
+    ...(draft?.withholdings ?? []).filter((l) => l.tax_rate_id !== null && l.rate !== null && !(options.withholdingTaxes ?? []).some((t) => t.id === l.tax_rate_id))
+      .map((l) => ({ id: l.tax_rate_id as string, name: l.name, rate: l.rate as string }))];
   // An expense's supplier's rule is asked for when they are chosen; a cash sale's is the same for every customer.
   const [adviceFor, setAdviceFor] = useState<{ id: string; advice: WithholdingAdvice | null } | null>(null);
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
@@ -496,20 +505,38 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     goods: isGoods(items.find((x) => x.id === l.itemId)?.type, accounts.find((x) => x.id === l.accountId)?.subtype),
     purchased: !taxFree(l),
   })));
-  const withheldWrong = spot ? withheldProblem(spot, withheld, totals.total, exemptSupplier) : null;
-  const withheldNow = withheldWrong ? 0n : withheldAmount(withheld);
+  // What a line is worked out on until another amount is typed: the lines before VAT, what is not a purchase left out.
+  const withholdingBase = parse(basis.goods) + parse(basis.services);
+  const withheldWork = spot ? workWithholding(spot, withholdings, withholdingTaxes, withholdingBase, totals.total, exemptSupplier) : null;
+  const withheldWrong = withheldWork?.problem ?? null;
+  const withheldNow = withheldWork === null || withheldWrong ? 0n : withheldWork.amount;
   const anyBase = basis.goods !== "0.00" || basis.services !== "0.00";
   // In another currency nothing is suggested until the rate is known: the thresholds are in the company's currency.
   const fxForTax = foreign && rateOk ? plain(rate.trim()) : null;
   const suggestable = spot !== null && advice !== null && advice.applies && anyBase && (!foreign || rateOk);
   const usualWithheld = suggestable && advice ? suggestedWithholding(advice, basis, fxForTax) : "";
   const withheldHint = !spot || !advice ? null : suggestable ? withholdingHint(advice, basis, fxForTax) : advice.note;
+  // The suggestion as a line: its tax among the company's, on the parts above their thresholds. Offered while the
+  // lines come to another amount, unless the tax is already split over several lines (that is the person's own working).
+  const usualLine = (key: number) => (advice && usualWithheld ? suggestedLine(key, advice, withholdingTaxes, parse(withholdingOn(advice, basis, fxForTax)), parse(usualWithheld), withholdingBase) : null);
+  const offerUsual = withheldWork !== null && usualWithheld !== "" && withheldWork.kept.length <= 1 && parse(usualWithheld) !== withheldWork.amount;
+  const useUsual = () => { const line = usualLine(1); if (line) setWithholdings([line]); };
+  /** + Add withholding: the first line is the country's suggestion when there is one; otherwise the next tax not yet on a line. */
+  const addWithholding = () => setWithholdings((ls) => {
+    if (ls.length >= MAX_LINES) return ls;
+    const key = Math.max(0, ...ls.map((l) => l.key)) + 1;
+    const first = ls.length === 0 ? usualLine(key) : null;
+    if (first) return [first];
+    const free = withholdingTaxes.find((t) => !ls.some((l) => l.taxRateId === t.id));
+    return [...ls, { key, taxRateId: free?.id ?? "", base: null, amount: null }];
+  });
+  const updateWithholding = (key: number, patch: Partial<WithheldLine>) => setWithholdings((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   // Kept in this browser until saved (components/FormDrafts.tsx): the document's state (customer, dates, lines…)
   // and the fields typed straight into the form. A half-filled invoice opens again as it was left.
   const formRef = useRef<HTMLFormElement>(null);
   const keptState = useStateDraft("state",
-    { customerId, issueDate, termId, due, currency, rate, rateTyped, mode, emailTo, billTo, shipTo, discountType, discountValue, deposit, withheld, lines },
+    { customerId, issueDate, termId, due, currency, rate, rateTyped, mode, emailTo, billTo, shipTo, discountType, discountValue, deposit, withholdings, lines },
     (v) => {
       // Only what this company has: a choice of another company is dropped (lib/formDraft known).
       const ids = (list: { id: string }[]) => list.map((x) => x.id);
@@ -518,7 +545,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       const sameCurrency = kept === v.currency;
       setCustomerId(known(v.customerId, contactIds)); setIssueDate(v.issueDate); setTermId(known(v.termId, ids(terms))); setDue(v.due); setCurrency(kept);
       setRate(sameCurrency ? v.rate : ""); setRateTyped(sameCurrency && v.rateTyped); setMode(v.mode); setEmailTo(v.emailTo); setBillTo(v.billTo); setShipTo(v.shipTo);
-      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit); setWithheld(v.withheld ?? "");
+      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit);
+      // A form kept before lines of withholding (179) holds the one amount typed: it comes back as a line with no tax named.
+      const typedBefore = (v as { withheld?: string }).withheld;
+      setWithholdings(Array.isArray(v.withholdings)
+        ? v.withholdings.map((l) => ({ ...l, taxRateId: known(l.taxRateId, ids(withholdingTaxes)) }))
+        : typedBefore && typedBefore.trim() !== "" ? [{ key: 1, taxRateId: "", base: null, amount: typedBefore }] : []);
       setLines(v.lines.map((l) => ({ ...l, itemId: known(l.itemId, itemIds), accountId: known(l.accountId, accountIds, l.accountId ? firstAccount : ""), taxRateId: known(l.taxRateId, rateIds) })));
     });
   const keptFields = useFormDraft(formRef, { id: "fields", only: KEPT_FIELDS });
@@ -700,7 +732,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const signOf = (l: Line) => (filled(l) ? lineSignProblem(kind as SignedKind, { quantity: l.quantity, unitPrice: l.unitPrice, stock: stockItem(l) }) ?? withholdingLine(l) : null);
   // A total below zero (an expense's or a cash sale's at zero too), once a line has an amount.
   const totalWrong = totals.lines.some((x) => x.subtotal !== 0n) ? totalProblem(kind as SignedKind, totals.total) : null;
-  const signBlocked = Boolean(totalWrong) || Boolean(withheldWrong) || lines.some((l) => signOf(l) !== null);
+  const signBlocked = Boolean(totalWrong) || Boolean(withheldWork?.wrong) || lines.some((l) => signOf(l) !== null);
+  /** What the server said of a withholding line it refused: found by the line's place among the lines sent. */
+  const withholdingErrors = (key: number): string[] => {
+    const i = withheldWork?.kept.findIndex((w) => w.key === key) ?? -1;
+    return i < 0 || !state?.fields ? [] : Object.entries(state.fields).filter(([k]) => k.startsWith(`withholdings.${i}.`)).flatMap(([, said]) => said ?? []);
+  };
   /** Under a line's amount: why its sign is refused, what a negative line takes off the totals, or the tax on it. */
   const lineNote = (l: Line, amt: Amounts | null) => {
     const problem = signOf(l);
@@ -893,6 +930,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       <ConfirmOnSave confirm={confirm} />
       <AcknowledgedFields kinds={acknowledged} />
       <input type="hidden" name="lines" value={linesJson} />
+      {spot && withheldWork && <input type="hidden" name="withholdings" value={withholdingsJson(withheldWork, withholdings)} />}
       {adding?.what === "contact" && (
         <AddContact side={words.who} terms={terms} currencies={options.currencies} baseCurrency={options.baseCurrency} country={options.country} onClose={() => setAdding(null)}
           onAdded={(c) => {
@@ -1354,6 +1392,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             </LineTable>
             <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-3">
               <button type="button" data-assist="add-line" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
+              {/* 179: tax withheld is a line of its own, in the Withholding card under these. */}
+              {spot && <button type="button" data-assist="add-withholding" className="btn" disabled={withholdings.length >= MAX_LINES} onClick={addWithholding}>+ Add withholding</button>}
               {t.mode !== "sale" && <button type="button" className="btn" onClick={() => clearLines(t.mode as Line["section"])}>Clear all lines</button>}
               {/* The same class or location on every line at once. */}
               {classesBy === "line" && (
@@ -1373,6 +1413,90 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             </div>
           </LineCard>
         ))}
+
+        {/* 179: the tax withheld, a line for each tax: taken off what is paid or received, the total as it is. */}
+        {spot && withheldWork && withholdings.length > 0 && (
+          <LineCard form={kind} name="withholding" title="Withholding" summary={cardSummary(withheldWork.kept.length, formatMoney(withheldWork.amount, currency))}
+            problem={withheldWork.wrong || bad("withholding") || withholdings.some((l) => withholdingErrors(l.key).length > 0)}>
+            <p className="px-3 pb-2 text-[13px] text-muted">
+              {WITHHELD[spot].label}. {spot === "expense" ? "It is owed to the tax authority, and the supplier is paid the rest." : "It is claimed back against profit tax, and the rest is what came in."} The total stays as it is.
+            </p>
+            <LineTable>
+              <table className="tbl tbl-tight line-cards" data-withholding-lines="">
+                <thead>
+                  <tr>
+                    <th scope="col">Withholding tax</th>
+                    <th scope="col" className="w-[12rem] !text-right">On (before tax){cur}</th>
+                    <th scope="col" className="w-[6rem] !text-right">Rate</th>
+                    <th scope="col" className="w-[12rem] !text-right">Tax withheld{cur}</th>
+                    <th scope="col" className="w-12"><span className="sr-only">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {withholdings.map((l, i) => {
+                    const w = withheldWork.lines[i];
+                    const shown = (typed: string | null, worked: bigint | null) => typed ?? (worked !== null && worked > 0n ? groupAmount(toString(worked)) : "");
+                    const alert = (at: "base" | "amount") => (w.problem && w.at === at
+                      ? <span role="alert" data-sign-problem="" className="mt-0.5 block whitespace-normal text-left text-[12px] font-semibold text-bad">{w.problem}</span> : null);
+                    const refused = withholdingErrors(l.key);
+                    return (
+                      <tr key={l.key} className={refused.length > 0 ? "bg-bad-tint" : undefined}>
+                        <td data-label="Withholding tax" className="line-wide">
+                          {withholdingTaxes.length > 0 ? (
+                            <select aria-label={`Withholding tax of line ${i + 1}`} className="field min-w-[220px]" value={l.taxRateId}
+                              onChange={(e) => updateWithholding(l.key, { taxRateId: e.target.value })}>
+                              {withholdingTaxes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                              <option value="">Another rate: type the amount</option>
+                            </select>
+                          ) : <span className="block py-2">Tax withheld</span>}
+                        </td>
+                        <td data-label={`On (before tax)${cur}`}>
+                          <input className={`field num text-right ${w.at === "base" ? "!border-bad" : ""}`} inputMode="decimal" autoComplete="off" aria-label={`What withholding line ${i + 1} is worked out on`}
+                            value={shown(l.base, w.base)} placeholder={w.taxRateId === null ? "Not needed" : "0.00"} aria-invalid={w.at === "base" || undefined}
+                            onChange={(e) => updateWithholding(l.key, { base: e.target.value })}
+                            onBlur={(e) => { if (e.target.value.trim() === "") updateWithholding(l.key, { base: null }); }} />
+                          {alert("base")}
+                        </td>
+                        <td data-label="Rate" className="num text-right">{w.rate !== null ? percentOf(w.rate) : w.base !== null && w.amount > 0n ? `${withholdingRate(w.amount, w.base)}%` : <span className="text-muted">—</span>}</td>
+                        <td data-label={`Tax withheld${cur}`} className="text-right">
+                          <input className={`field num text-right ${w.at === "amount" ? "!border-bad" : ""}`} inputMode="decimal" autoComplete="off" aria-label={`Tax withheld on line ${i + 1}`}
+                            value={shown(l.amount, w.usual)} placeholder="0.00" aria-invalid={w.at === "amount" || undefined}
+                            onChange={(e) => updateWithholding(l.key, { amount: e.target.value })}
+                            onBlur={(e) => { if (e.target.value.trim() === "") updateWithholding(l.key, { amount: null }); }} />
+                          {/* Another amount typed than the rate gives (the certificate's): the rate's own is one click back. */}
+                          {w.problem === null && l.amount !== null && w.usual !== null && w.usual > 0n && w.amount !== w.usual && (
+                            <span className="mt-0.5 block whitespace-normal text-[12px] text-muted">
+                              {percentOf(w.rate)} is {formatAmount(w.usual, currency)}.{" "}
+                              <button type="button" className="font-semibold text-primary hover:underline" onClick={() => updateWithholding(l.key, { amount: null })}>Use it</button>
+                            </span>
+                          )}
+                          {alert("amount")}
+                          {w.problem === null && refused.map((said) => <span key={said} role="alert" className="mt-0.5 block whitespace-normal text-left text-[12px] font-semibold text-bad">{said}</span>)}
+                        </td>
+                        <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove withholding line ${i + 1}`} onClick={() => setWithholdings((ls) => ls.filter((x) => x.key !== l.key))}>×</button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </LineTable>
+            {/* The whole of it refused (not less than the total, an exempt supplier): as typed, or as the server said. */}
+            {(withheldWrong ?? state?.fields?.withholding?.[0]) && (
+              <p role="alert" {...(withheldWrong ? { "data-sign-problem": "" } : {})} className="mx-3 mt-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{withheldWrong ?? state?.fields?.withholding?.[0]}</p>
+            )}
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2 px-3 pb-2 pt-3">
+              <button type="button" className="btn" disabled={withholdings.length >= MAX_LINES} onClick={addWithholding}>+ Add withholding</button>
+              {withheldWork.amount > 0n && (
+                <div className="min-w-[220px] flex-1 sm:max-w-[320px]">
+                  <label className="field-label" htmlFor="withholding_certificate">{WITHHELD[spot].certificate}</label>
+                  <input className={`field ${bad("withholding_certificate") ? "!border-bad" : ""}`} id="withholding_certificate" name="withholding_certificate" maxLength={60}
+                    defaultValue={draft?.withholding_certificate ?? ""} aria-describedby="withholding_certificate-hint" />
+                  <p id="withholding_certificate-hint" className="mt-1 text-[12px] text-muted">{WITHHELD[spot].certificateHint}</p>
+                </div>
+              )}
+            </div>
+          </LineCard>
+        )}
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -1503,35 +1627,21 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               currency, inclusive, outOfScope: untaxed, subtotal: totals.subtotal, discount: totals.discount, taxes: byRate, tax: totals.tax, total: totals.total,
               inBase: foreign ? { currency: options.baseCurrency, total: inBase(totals.total), balance: depositable ? inBase(balanceDue) : null } : undefined,
               balance: depositable ? { label: "Balance due", amount: balanceDue } : null,
-              withheld: spot ? withheldRows(spot, withheldNow, totals.total) : null,
+              withheld: spot && withheldWork && !withheldWrong ? withheldRows(spot, withheldWork.kept.filter((w) => w.problem === null), totals.total) : null,
             }}
-              withheldControl={spot ? (
+              withheldNote={spot ? (
                 <>
-                  <div className="mt-2 flex items-center justify-between gap-2 py-1.5">
-                    <dt><label htmlFor="withholding">{WITHHELD[spot].label}</label></dt>
-                    <dd><input className={`field num !w-[120px] !py-1 text-right ${bad("withholding") || withheldWrong ? "!border-bad" : ""}`} id="withholding" name="withholding" inputMode="decimal"
-                      value={withheld} onChange={(e) => setWithheld(e.target.value)} placeholder="0.00" aria-describedby={withheldHint ? "withholding-hint" : undefined}
-                      aria-invalid={bad("withholding") || Boolean(withheldWrong) || undefined} /></dd>
-                  </div>
+                  {/* What the country's rule says of this supplier or sale, and the line it would add. */}
                   {withheldHint && (
                     <div className="pb-1 text-[12px] text-muted">
                       <dt className="sr-only">About the tax withheld</dt>
                       <dd id="withholding-hint">
                         {withheldHint}{" "}
-                        {usualWithheld && parse(usualWithheld) !== withheldAmount(withheld) && (
-                          <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setWithheld(groupAmount(usualWithheld))}>Use {formatAmount(usualWithheld, currency)}</button>
+                        {offerUsual && (
+                          <button type="button" data-use-withholding="" className="font-semibold text-primary hover:underline" onClick={useUsual}>
+                            {withheldWork && withheldWork.kept.length > 0 ? "Use" : "Add withholding of"} {formatAmount(usualWithheld, currency)}
+                          </button>
                         )}
-                      </dd>
-                    </div>
-                  )}
-                  {withheldWrong && <div role="alert" data-sign-problem="" className="pb-1 text-[12px] font-semibold text-bad"><dt className="sr-only">Tax withheld</dt><dd>{withheldWrong}</dd></div>}
-                  {withheldNow > 0n && (
-                    <div className="py-1.5">
-                      <dt><label className="field-label" htmlFor="withholding_certificate">{WITHHELD[spot].certificate}</label></dt>
-                      <dd>
-                        <input className={`field ${bad("withholding_certificate") ? "!border-bad" : ""}`} id="withholding_certificate" name="withholding_certificate" maxLength={60}
-                          defaultValue={draft?.withholding_certificate ?? ""} aria-describedby="withholding_certificate-hint" />
-                        <p id="withholding_certificate-hint" className="mt-1 text-[12px] text-muted">{WITHHELD[spot].certificateHint}</p>
                       </dd>
                     </div>
                   )}

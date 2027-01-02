@@ -60,12 +60,12 @@ export function lineKind(a: Kinded): LineKind {
 
 /**
  * 172: why a line on a withholding account is refused as typed, in the API's words (LineAccounts): never below zero, as
- * tax withheld is entered in Tax withheld, not as a line. Null for any other account, or a line above zero.
+ * tax withheld is not a line of costs (179: it is added with Add withholding). Null for any other account, or a line above zero.
  */
 export function withholdingLineProblem(a: Kinded & { code?: string; name?: string }, belowZero: boolean): string | null {
   if (!belowZero || !(WITHHOLDING_KEYS as readonly string[]).includes(a.system_key ?? "")) return null;
-  const where = a.system_key === "withholding_payable" ? " (under an expense's totals, or on Pay bills when a bill is paid)." : " on Receive payment or on a cash sale.";
-  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: tax withheld is not a line. Enter it in Tax withheld${where}`;
+  const where = a.system_key === "withholding_payable" ? "an expense, or in Tax withheld on Pay bills when a bill is paid." : "a cash sale, or in Tax withheld on Receive payment.";
+  return `A line on ${`${a.code ?? ""} ${a.name ?? "this account"}`.trim()} is never below zero: tax withheld is not a line of costs. Add it with Add withholding on ${where}`;
 }
 
 /** Whether a line on the account may carry a tax code: only a cost line. */

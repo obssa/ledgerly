@@ -30,8 +30,8 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
    it, or type your own. One already used is said as you type, with the next free number to take instead.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
    For a customer exempt from VAT, new lines start on **VAT exempt**.
-8. If the customer withheld tax, enter it under the totals in **Tax withheld by the customer**, with **Their
-   certificate number**: see [When a customer withholds on a cash sale](guide:tax/withholding#when-a-customer-withholds-on-a-cash-sale).
+8. If the customer withheld tax, click **+ Add withholding** beside **+ Add line** and enter it in the **Withholding**
+   card, with **Their certificate number**: see [When a customer withholds on a cash sale](guide:tax/withholding#when-a-customer-withholds-on-a-cash-sale).
 9. Check the **Total**, then click **Save and close**. The cash sale is posted and opens. **Save and new** posts it
    and opens an empty cash sale for the next one. Or click **Save draft** to keep it without posting: see
    [Save a draft and post it later](#save-a-draft-and-post-it-later).

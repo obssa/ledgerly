@@ -669,8 +669,10 @@ export interface InvoiceOptions {
   numbers?: Numbering[];
   /** For an expense: the bank, cash and wallet accounts it can be paid from. */
   moneyAccounts?: (AccountLine & { currency: string | null })[];
-  /** 172: on a cash sale, what a customer usually withholds (the country pack's rule), suggested under Tax withheld. */
+  /** 172: on a cash sale, what a customer usually withholds (the country pack's rule), suggested with the totals. */
   withholding?: WithholdingAdvice | null;
+  /** 179: on an expense and a cash sale, the company's withholding taxes in force: what a withholding line names. */
+  withholdingTaxes?: { id: string; code: string; name: string; rate: string }[];
   /** 173: on an expense and a cash sale, the company's payment methods (none: the six kinds) and whether one may be added. */
   paymentMethods?: PaymentMethodList;
   /** Items to pick on a line, and the warehouses stock lines use. */
@@ -815,9 +817,17 @@ export async function getBillOptions(use: Exclude<PurchaseUse, "supplier"> = "bi
 export async function getExpenseOptions(): Promise<InvoiceOptions> {
   const options = await getBillOptions();
   if (options.demo) return options;
-  const [{ data }, paymentMethods] = await Promise.all([withApi((ctx) => shared.accounts(ctx)), getPaymentMethods()]);
+  const [[{ data }, withholdingTaxes], paymentMethods] = await Promise.all([withApi((ctx) => Promise.all([shared.accounts(ctx), withholdingTaxesOf(ctx)])), getPaymentMethods()]);
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
-  return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
+  return { ...options, moneyAccounts: money, withholdingTaxes, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
+}
+
+/** 179: the company's withholding taxes in force today, for the withholding lines of an expense or a cash sale. */
+async function withholdingTaxesOf(ctx: { token: string; companyId: string }): Promise<NonNullable<InvoiceOptions["withholdingTaxes"]>> {
+  const [{ today }, rates] = await Promise.all([getCompanyDay(), shared.taxRates(ctx).catch(() => ({ data: [] as TaxRate[] }))]);
+  return rates.data
+    .filter((r) => r.kind === "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
+    .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate }));
 }
 
 /** The delivery notes, newest first (071). */
@@ -851,9 +861,10 @@ export async function getSalesReceiptOptions(): Promise<InvoiceOptions> {
   const options = await getInvoiceOptions();
   if (options.demo) return options;
   // 172: the tax a customer usually withholds, for the suggestion; none for a role that may not receive payments.
-  const [[{ data }, withholding], paymentMethods] = await Promise.all([withApi((ctx) => Promise.all([shared.accounts(ctx), ledgerly.receivedWithholdingAdvice(ctx).catch(() => null)])), getPaymentMethods()]);
+  const [[{ data }, withholding, withholdingTaxes], paymentMethods] = await Promise.all([
+    withApi((ctx) => Promise.all([shared.accounts(ctx), ledgerly.receivedWithholdingAdvice(ctx).catch(() => null), withholdingTaxesOf(ctx)])), getPaymentMethods()]);
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
-  return { ...options, moneyAccounts: money, withholding, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
+  return { ...options, moneyAccounts: money, withholding, withholdingTaxes, accountsAbove: ancestorsOfLists([options.accounts, money], data), paymentMethods };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
