@@ -20,6 +20,10 @@ import type { WithholdingBasis } from "@/lib/payments";
  * 180: a bill and an invoice carry it the same way, on the document's date: the payable or the receivable, and what is
  * due, are the total less the tax withheld. A credit note or a supplier credit gives back its part of what the document
  * it corrects withheld, worked out by the API (creditWithholding() shows it before it is saved).
+ *
+ * It may also be typed as a line of the bill or the expense itself: withholding payable, below zero (2 Jan 2027,
+ * lib/purchaseAccounts typedWithheld). It counts as any other tax withheld, under the line's own description, and goes
+ * to the API among the lines, which keeps it here; the form shows it again as the line it was typed as (wasTyped).
  */
 
 export type WithheldKind = "expense" | "sales_receipt" | "bill" | "invoice" | "credit_note" | "vendor_credit";
@@ -98,6 +102,18 @@ export interface WithheldLine {
 /** A line as the API keeps it (document_withholdings). */
 export interface SavedWithholding { line_no?: number; tax_rate_id: string | null; name: string; rate: string | null; base: string | null; amount: string }
 
+/** Tax withheld typed as a line of the bill or the expense: what it says, the account's name, and the amount without its minus. */
+export interface TypedWithholding { key: number; description: string; account: string; amount: Scaled }
+
+/** What a typed one is called, as the API names it: its description, or the account's name when it says nothing of its own. */
+export const typedName = (l: { description: string; account: string }): string => {
+  const said = l.description.trim().slice(0, 120).trim();
+  return said === "" || said === PLAIN ? l.account : said;
+};
+
+/** Whether a saved line of withholding was typed as a line of the document (the API's isTyped): no tax named, and a name of its own. */
+export const wasTyped = (l: { tax_rate_id: string | null; name: string }): boolean => l.tax_rate_id === null && l.name !== "" && l.name !== PLAIN;
+
 const plain = (v: string) => v.replace(/[,\s]/g, "");
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
 const typed = (v: string | null): v is string => v !== null && plain(v) !== "";
@@ -141,6 +157,8 @@ export interface WorkedLine {
   problem: string | null;
   /** The field the problem is in. */
   at: "base" | "amount" | null;
+  /** Typed as a line of the document: its key there, below zero so it is never one of the withholding lines' own. */
+  typed?: true;
 }
 
 /**
@@ -201,17 +219,23 @@ export interface WorkedWithholding {
   wrong: boolean;
 }
 
-export function workWithholding(kind: WithheldKind, lines: WithheldLine[], taxes: WithholdingTax[], documentBase: Scaled, total: Scaled, exempt = false): WorkedWithholding {
+/** Said when tax withheld is the only thing on a bill or an expense, in the API's words. */
+export const NOTHING_BOUGHT = "Add the line the tax is withheld from: tax withheld is taken off what is bought.";
+
+/** `typedLines`: the tax withheld typed as lines of the document, after the ones added with Add withholding, as the API keeps them. */
+export function workWithholding(kind: WithheldKind, lines: WithheldLine[], taxes: WithholdingTax[], documentBase: Scaled, total: Scaled, exempt = false, typedLines: TypedWithholding[] = []): WorkedWithholding {
   const worked = lines.map((l) => workLine(l, taxes, documentBase));
-  const kept = worked.filter((l) => !l.blank);
+  const kept = [...worked.filter((l) => !l.blank), ...typedLines.map((l): WorkedLine => ({
+    key: -l.key, taxRateId: null, name: typedName(l), rate: null, base: null, usual: null, amount: l.amount, blank: false, problem: null, at: null, typed: true }))];
   const amount = kept.reduce((sum, l) => (l.problem === null ? sum + l.amount : sum), 0n);
-  const problem = kept.length > MAX_LINES ? `A document takes up to ${MAX_LINES} withholding lines.` : withheldProblem(kind, amount, total, exempt);
+  const problem = typedLines.length > 0 && total === 0n ? NOTHING_BOUGHT
+    : kept.length > MAX_LINES ? `A document takes up to ${MAX_LINES} withholding lines.` : withheldProblem(kind, amount, total, exempt);
   return { lines: worked, kept, amount, problem, wrong: problem !== null || worked.some((l) => l.problem !== null) };
 }
 
-/** What the form sends (`withholdings`): each line's tax, what it is worked out on and the amount, as plain decimals. */
+/** What the form sends (`withholdings`): each line's tax, what it is worked out on and the amount, as plain decimals. One typed as a line goes among the lines. */
 export function withholdingsJson(work: WorkedWithholding, lines: WithheldLine[]): string {
-  return JSON.stringify(work.kept.map((w) => {
+  return JSON.stringify(work.kept.filter((w) => !w.typed).map((w) => {
     const l = lines.find((x) => x.key === w.key);
     return {
       tax_rate_id: w.taxRateId,
@@ -337,14 +361,15 @@ export function creditWithheldOf(
 /**
  * A saved document's lines, for its form. A line's amount follows its tax again when it is what the rate gives, and its
  * base follows the document when it is the document's (`documentBase`), so changing the lines changes it with them; any
- * other figure stays as it was typed. An amount saved before lines were kept is one line with no tax named.
+ * other figure stays as it was typed. An amount saved before lines were kept is one line with no tax named. With
+ * `typedApart`, those typed as lines of the document are left out: the form shows them among its lines.
  */
-export function linesOfSaved(doc: { withholding?: string | null; withholdings?: SavedWithholding[] | null }, documentBase: Scaled | null = null): WithheldLine[] {
+export function linesOfSaved(doc: { withholding?: string | null; withholdings?: SavedWithholding[] | null }, documentBase: Scaled | null = null, typedApart = false): WithheldLine[] {
   const saved = doc.withholdings ?? [];
   if (saved.length === 0) {
     return doc.withholding && parse(doc.withholding) > 0n ? [{ key: 1, taxRateId: "", base: null, amount: groupAmount(doc.withholding) }] : [];
   }
-  return saved.map((l, i) => {
+  return saved.filter((l) => !(typedApart && wasTyped(l))).map((l, i) => {
     const base = l.base === null ? null : parse(l.base);
     const follows = l.tax_rate_id !== null && base !== null && withheldAt(base, l.rate) === parse(l.amount);
     return {

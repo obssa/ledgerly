@@ -68,7 +68,9 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 
 An expense has **Category details** and **Item details**, like a bill. A line can be below zero, as on a bill (a
 discount on the receipt, a deposit returned), and the totals count it as you type; the total of an expense is above
-zero, as it is money paid. See [A line below zero](guide:sales/invoices#a-line-below-zero). A stock product bought on
+zero, as it is money paid. See [A line below zero](guide:sales/invoices#a-line-below-zero). A line below zero on
+**Withholding tax payable** is the tax you withhold from the supplier: see
+[Type it as a line](guide:tax/withholding#type-it-as-a-line). A stock product bought on
 an expense comes into the warehouse at the price paid, as on a bill. Editing the expense moves the stock to the new quantity, and voiding it
 takes the goods out again. A bundle is sold, not bought: buy its parts instead.
 

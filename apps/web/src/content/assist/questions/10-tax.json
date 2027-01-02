@@ -397,7 +397,10 @@
       "bill balance due less the tax withheld",
       "owed to the supplier on a bill",
       "give back the tax withheld on a supplier credit",
-      "already has tax withheld on it"
+      "already has tax withheld on it",
+      "type withholding as a negative line on the bill",
+      "credit withholding tax payable from a bill line",
+      "minus amount on withholding tax payable"
     ],
     "add-withholding-to-an-invoice": [
       "add withholding to an invoice",
@@ -422,8 +425,8 @@
       "bill line on withholding tax payable",
       "expense line to pay the tax authority",
       "paid to the tax authority on a bill or an expense",
-      "is never below zero: tax withheld is not a line",
-      "negative line on withholding tax payable refused",
+      "pay withheld tax with a line on withholding tax payable",
+      "a line above zero on withholding tax payable",
       "do i still settle the return after paying by bill",
       "already paid: was paid to the tax authority after this period",
       "settle pays only what is left of the withholding"

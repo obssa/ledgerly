@@ -25,11 +25,13 @@ use Illuminate\Database\Query\Builder;
  * on the line posts them), undeposited funds, money between currencies, the year-end and opening balance equity, and
  * accounts that only reduce another asset.
  *
- * The two withholding accounts (172) are open to a bill's or an expense's line above zero: a line on withholding
- * payable is tax withheld paid to the tax authority, one on withholding receivable is tax paid in advance (at customs,
- * say). Both are settlements, outside the withholding base. A line below zero on either is refused: tax withheld from a
- * supplier is added with Add withholding (179, 180), or in Tax withheld on Pay bills, never as a line of costs. A supplier credit
- * and a supplier's usual account keep refusing them.
+ * The two withholding accounts (172) are open to a bill's or an expense's line. Above zero, a line on withholding
+ * payable is tax withheld paid to the tax authority, and one on withholding receivable is tax paid in advance (at
+ * customs, say). Both are settlements, outside the withholding base. Below zero, a line on withholding payable is tax
+ * withheld from the supplier (2 Jan 2027): it credits that account and the supplier is owed, or paid, the rest. It is
+ * kept with the tax withheld, as one added with Add withholding is (DocumentWithholding::fromLines). A line below zero
+ * on withholding receivable is refused: tax paid in advance is never below zero. A supplier credit and a supplier's
+ * usual account keep refusing both accounts.
  *
  * Orders, requisitions, staff expense claims and a product's own accounts stay costs only: what is ordered or claimed
  * is a cost, never a settlement.
@@ -69,7 +71,7 @@ final class LineAccounts
         'withholding_receivable' => 'it is kept by withholding on customer payments and cash sales',
     ];
 
-    /** 172: the withholding accounts a bill's or an expense's line may use, above zero (see the class). */
+    /** 172: the withholding accounts a bill's or an expense's line may use (see the class). */
     public const WITHHOLDING_KEYS = ['withholding_payable', 'withholding_receivable'];
 
     /** Kinds the documents keep (an inventory line goes there by itself, from its product). */
@@ -126,13 +128,12 @@ final class LineAccounts
 
                     return;
                 }
-                // 172: a withholding line is a payment to the authority or tax paid in advance, so it is above zero.
-                if (preg_match('/^lines\.(\d+)\.account_id$/', $attribute, $m) === 1 && in_array($account->system_key, LineAccounts::WITHHOLDING_KEYS, true)
+                // 172: tax paid in advance is above zero. Below zero, withholding payable is the account meant: tax withheld
+                // from the supplier (DocumentWithholding::fromLines).
+                if (preg_match('/^lines\.(\d+)\.account_id$/', $attribute, $m) === 1 && $account->system_key === 'withholding_receivable'
                     && LineAccounts::belowZero($this->data['lines'][(int) $m[1]] ?? [])) {
-                    $fail("A line on {$account->code} {$account->name} is never below zero: tax withheld is not a line of costs. "
-                        . ($account->system_key === 'withholding_payable'
-                            ? 'Add it with Add withholding, or in Tax withheld on Pay bills when the bill is paid.'
-                            : 'Add it with Add withholding, or in Tax withheld on Receive payment.'));
+                    $fail("A line on {$account->code} {$account->name} is never below zero: it is tax you paid in advance. "
+                        . 'Tax you withhold from a supplier goes on the withholding tax payable account.');
 
                     return;
                 }
@@ -161,7 +162,7 @@ final class LineAccounts
             return null;   // goods returned go back to stock (059); a supplier of stock is billed there
         }
         if ($use === self::BILL && in_array($account->system_key, self::WITHHOLDING_KEYS, true)) {
-            return null;   // 172: paying the authority, or tax paid in advance (a line above zero: rule())
+            return null;   // 172: paying the authority or tax paid in advance; below zero, tax withheld (rule())
         }
         if ($use === self::COST) {
             $cost = $account->type === 'expense' || ($account->type === 'asset' && in_array($account->subtype, self::COST_ASSETS, true));

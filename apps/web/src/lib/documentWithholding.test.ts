@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditWithheldOf, creditWithholding, documentBasis, isGoods, linesOfSaved, percentOf, savedWithheld, suggestedLine, withheldAmount, withheldAt, withheldProblem, withheldRows, withholdingsJson, workLine, workWithholding,
+import { creditWithheldOf, creditWithholding, documentBasis, isGoods, linesOfSaved, NOTHING_BOUGHT, percentOf, savedWithheld, suggestedLine, typedName, wasTyped, withheldAmount, withheldAt, withheldProblem, withheldRows, withholdingsJson, workLine, workWithholding,
   type WithheldLine } from "./documentWithholding";
 import { suggestedWithholding, withholdingHint, withholdingOn } from "./payments";
 import { parse } from "./decimal";
@@ -124,6 +124,38 @@ describe("tax withheld on an expense or a cash sale (172)", () => {
     // Saved before lines were kept: the amount as one line with no tax named; nothing withheld, no line.
     expect(linesOfSaved({ withholding: "1060.50" })).toEqual([{ key: 1, taxRateId: "", base: null, amount: "1,060.50" }]);
     expect(linesOfSaved({ withholding: "0.00", withholdings: [] })).toEqual([]);
+  });
+
+  it("counts tax withheld typed as a line of the bill, under its own words, and sends it among the bill's lines only", () => {
+    // The owner's bill: a book for 10,000.00 with VAT, and "withholding payable" of -300.00 on 2310.
+    const total = parse("11500.00");
+    const typed = [{ key: 2, description: "withholding payable", account: "Withholding tax payable", amount: parse("300.00") }];
+    const work = workWithholding("bill", [], TAXES, parse("10000.00"), total, false, typed);
+    expect(work).toMatchObject({ lines: [], amount: parse("300.00"), problem: null, wrong: false });
+    expect(withholdingsJson(work, [])).toBe("[]");
+    expect(withheldRows("bill", work.kept, total)).toEqual({
+      rows: [{ key: "-2", name: "withholding payable", base: null, amount: parse("300.00") }], amount: parse("300.00"), rest: { label: "Owed to the supplier", amount: parse("11200.00") } });
+    // Beside one added with Add withholding, it comes after it, and both count.
+    const both = workWithholding("bill", [line()], TAXES, parse("10000.00"), total, false, typed);
+    expect([both.kept.map((l) => l.name), both.amount]).toEqual([["Withholding tax 3% (goods and services)", "withholding payable"], parse("600.00")]);
+    expect(JSON.parse(withholdingsJson(both, [line()]))).toEqual([{ tax_rate_id: "w3", base: "10000.00", amount: "300.00" }]);
+    // The same rules: less than the total, none from an exempt supplier, and something is bought.
+    expect(workWithholding("bill", [], TAXES, 0n, parse("300.00"), false, typed).problem).toBe("The tax withheld is less than the total: the rest is what is owed to the supplier.");
+    expect(workWithholding("bill", [], TAXES, 0n, total, true, typed).problem).toBe("This supplier holds a withholding exemption certificate: no tax is withheld.");
+    expect(workWithholding("expense", [], TAXES, 0n, 0n, false, typed)).toMatchObject({ problem: NOTHING_BOUGHT, wrong: true });
+    // Never the plain name, which is a line added with Add withholding that names no tax: that is how a saved one is told apart.
+    expect([typedName({ description: " ", account: "Withholding tax payable" }), typedName({ description: "Tax withheld", account: "Withholding tax payable" }), typedName({ description: " WHT on the book ", account: "x" })])
+      .toEqual(["Withholding tax payable", "Withholding tax payable", "WHT on the book"]);
+    const saved = [
+      { line_no: 1, tax_rate_id: null, name: "Tax withheld", rate: null, base: null, amount: "15.00" },
+      { line_no: 2, tax_rate_id: null, name: "withholding payable", rate: null, base: null, amount: "300.00" },
+      { line_no: 3, tax_rate_id: "w3", name: "withholding payable", rate: "0.030000", base: "2000.00", amount: "60.00" },
+    ];
+    expect(saved.map(wasTyped)).toEqual([false, true, false]);
+    expect(linesOfSaved({ withholding: "375.00", withholdings: saved }, null, true).map((l) => [l.key, l.taxRateId])).toEqual([[1, ""], [2, "w3"]]);
+    // Every one typed: none is left for the Withholding card, and the whole amount is not taken for one.
+    expect(linesOfSaved({ withholding: "300.00", withholdings: [saved[1]] }, null, true)).toEqual([]);
+    expect(linesOfSaved({ withholding: "300.00", withholdings: [saved[1]] })).toHaveLength(1);
   });
 
   it("turns the country's suggestion into a line: its tax by code, on the parts above their thresholds", () => {

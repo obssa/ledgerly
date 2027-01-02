@@ -178,6 +178,30 @@ A bill from Abebe Accounting Services of ETB 12,000.00 plus VAT ETB 1,800.00, wi
 Withhold on the bill or on its payment, not on both: when you pay a bill that has tax withheld on it, nothing more is
 suggested for it.
 
+### Type it as a line
+
+You can also type the tax withheld as a line of the bill or the expense, in **Category details**, with a minus:
+
+1. Enter what you bought as usual, with its tax code.
+2. Click **+ Add line**. In **Category**, choose **Withholding tax payable**, write what it is in **Description**, and
+   type the **Amount** with a minus, for example **-300.00**.
+3. Enter the **Withholding receipt number** under the lines, if you have it, and click **Save and close**.
+
+The amount is credited to **Withholding tax payable** and the supplier is owed that much less, or paid that much less
+on an expense. It is the same tax withheld as with **+ Add withholding**: it follows the same rules, and it is on the
+certificate and in the withholding return. Only the amount is yours to work out. The VAT does not change, because it is
+charged on the full price. A book for ETB 10,000.00 plus VAT ETB 1,500.00, with a line of -300.00:
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| The line's account, 5000 Cost of goods sold | ETB 10,000.00 | |
+| VAT receivable | ETB 1,500.00 | |
+| Withholding tax payable | | ETB 300.00 |
+| Accounts payable | | ETB 11,200.00 |
+
+Opened again, the form shows the line as you typed it. The saved page shows it with the totals, under the
+**Subtotal**, by your description.
+
 A supplier credit for such a bill gives back its part of the tax withheld: a credit for half of the bill takes back
 half of the tax, and the supplier's credit is the rest. On the credit, **Give back the tax withheld** is ticked while
 the bill still has a balance; untick it when the tax was already paid over and the receipt you gave stands. Editing a
@@ -303,15 +327,16 @@ is debited 35.00 and the bank credited 35.00. Had the bill's line been the whole
 says so instead of paying twice: "Already paid: 60.00 was paid to the tax authority after this period (bill
 BILL-12-2026-0004), which covers this return."
 
-A line below zero on either withholding account is refused, because tax withheld is never a line of costs: "A line on
-2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding, or
-in Tax withheld on Pay bills when the bill is paid."
+A line below zero on **Withholding tax payable** is the opposite: tax you withhold from the supplier of that bill or
+expense. See [Type it as a line](#type-it-as-a-line).
 
 ## Tax paid in advance
 
 Withholding paid ahead of the profit tax, at customs for example, goes on a bill or an expense line on **Withholding
-tax receivable**, above zero. It is listed under **Tax paid in advance on a bill or an expense** and, like tax
-customers withheld, is a credit against your profit tax, not part of the withholding return.
+tax receivable**, above zero. Below zero it is refused: "A line on 1250 Withholding tax receivable is never below zero:
+it is tax you paid in advance. Tax you withhold from a supplier goes on the withholding tax payable account." It is
+listed under **Tax paid in advance on a bill or an expense** and, like tax customers withheld, is a credit against your
+profit tax, not part of the withholding return.
 
 ## Clear tax customers withheld
 

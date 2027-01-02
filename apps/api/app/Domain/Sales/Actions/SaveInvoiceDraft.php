@@ -53,6 +53,8 @@ final class SaveInvoiceDraft
                 $original = Document::query()->findOrFail($document->original_document_id);
             }
             $type = $original !== null ? self::creditFor($original) : ($document->type ?? $newType);
+            // Tax withheld typed as a line below zero on withholding payable is kept with the tax withheld, not with the lines.
+            $data = \App\Domain\Tax\DocumentWithholding::fromLines($type, $data, $document);
             if ($original !== null) {
                 $data['contact_id'] = $original->contact_id;
                 $data['currency'] = $original->currency;
