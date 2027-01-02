@@ -9,6 +9,8 @@ import { getAuditLog, verifyAuditLog, getReportPeriod } from "@/lib/data";
 import { ExportLink } from "../reports/ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Audit log" };
 
@@ -42,18 +44,25 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
   return (
     <>
       <PageTitle title="Audit log"
-        actions={log ? <ExportLink report="audit-log" params={{ ...exportPeriod(period.picked), action: filters.action, user_id: filters.user_id, ...pf.query }} /> : undefined} />
+        actions={log ? <ExportLink nav="/audit" report="audit-log" params={{ ...exportPeriod(period.picked), action: filters.action, user_id: filters.user_id, ...pf.query }} /> : undefined} />
       {!log ? <p className="text-[14px] text-muted">The audit log is not available in the demo.</p> : (
         <>
-          <DateRangeFilter picked={period.picked} keep={q} fields={["action", "user_id", "before_id", ...filterFields("audit-log")]}>
-            <div className="min-w-[180px]"><label className="field-label" htmlFor="user_id">Who</label>
-              <select className="field" id="user_id" name="user_id" defaultValue={filters.user_id ?? ""}><option value="">Everyone</option>
-                {log.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-            <div className="min-w-[200px]"><label className="field-label" htmlFor="action">What</label>
-              <select className="field" id="action" name="action" defaultValue={filters.action ?? ""}><option value="">Everything</option>
-                {log.actions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}</select></div>
-            <FilterFields report="audit-log" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} fields={["action", "user_id", "before_id", ...filterFields("audit-log")]}>
+              <BarPanel label="Who and what" assist="report-view"
+                value={[filters.user_id ? log.people.find((p) => p.id === filters.user_id)?.name : "Everyone", filters.action ? actionLabel(filters.action) : "everything"].filter(Boolean).join(", ")}>
+                <div className={PANEL_ROW}>
+                  <div className="min-w-[180px]"><label className="field-label" htmlFor="user_id">Who</label>
+                    <select className="field" id="user_id" name="user_id" defaultValue={filters.user_id ?? ""}><option value="">Everyone</option>
+                      {log.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+                  <div className="min-w-[200px]"><label className="field-label" htmlFor="action">What</label>
+                    <select className="field" id="action" name="action" defaultValue={filters.action ?? ""}><option value="">Everything</option>
+                      {log.actions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}</select></div>
+                </div>
+              </BarPanel>
+              <FilterFields report="audit-log" filters={pf.filters} choices={pf.choices} />
+            </DateRangeFilter>
+          </ReportBar>
           <FilterChips chips={pf.chips} href={(f) => withFilters("/audit", keepOf(q), f)} clear={withFilters("/audit", keepOf(q), {})} />
           <Card className="mb-4" label="Integrity">
             <div className="flex flex-wrap items-center gap-3">

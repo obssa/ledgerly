@@ -5,6 +5,8 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getTimeEntries, getTimeOptions, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { LogTime, TimeRow } from "../projects/TimeForms";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Timesheets" };
 
@@ -26,15 +28,17 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/time"
             {options.projects.length === 0 ? <p className="text-[14px] text-muted">There are no active projects yet: <Link href="/projects" className="font-semibold text-brand hover:underline">add one</Link>.</p>
               : <LogTime projects={options.projects} projectId={filters.project_id} />}
           </Card>
-          <DateRangeFilter picked={period.picked} keep={q} fields={["project"]}>
-            <div className="min-w-[200px]">
-              <label className="field-label" htmlFor="project">Project</label>
-              <select className="field" id="project" name="project" defaultValue={filters.project_id ?? ""}>
-                <option value="">All</option>
-                {options.projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
-              </select>
-            </div>
-      </DateRangeFilter>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} fields={["project"]} button="Show">
+              <BarPanel label="Project" value={options.projects.find((p) => p.id === filters.project_id)?.name ?? "All"} assist="report-view" run="Show">
+                <label className="field-label" htmlFor="project">Project</label>
+                <select className="field" id="project" name="project" defaultValue={filters.project_id ?? ""}>
+                  <option value="">All</option>
+                  {options.projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                </select>
+              </BarPanel>
+            </DateRangeFilter>
+          </ReportBar>
           <Card className="!p-2" label="Hours">
             <h2 className="px-3 pt-2 text-[15px] font-bold">{entries.can.manage ? "Everyone's hours" : "My hours"}</h2>
             <div className="overflow-x-auto">

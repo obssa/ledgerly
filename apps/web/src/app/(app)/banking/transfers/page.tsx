@@ -5,6 +5,9 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBankAccounts, getReportPeriod, getTransfers } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { transferAmounts, transferFilters } from "@/lib/transfers";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
+import { BarSearch } from "@/components/report/BarSearch";
 
 export const metadata = { title: "Transfers" };
 
@@ -36,22 +39,28 @@ export default async function TransfersPage({ searchParams }: PageProps<"/bankin
           <Link href="/banking?tab=transfer" className="btn">Transfer drafts</Link>
           <Link href="/banking/transfers/new" className="btn btn-primary">New transfer</Link>
         </> : undefined} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["account", "status", "search"]}>
-        <div>
-          <label className="field-label" htmlFor="account">Account</label>
-          <select className="field" id="account" name="account" defaultValue={filters.account_id ?? ""}>
-            <option value="">All</option>
-            {money.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="field-label" htmlFor="status">Status</label>
-          <select className="field" id="status" name="status" defaultValue={filters.status ?? ""}>
-            <option value="">All</option><option value="posted">Posted</option><option value="voided">Voided</option>
-          </select>
-        </div>
-        <div><label className="field-label" htmlFor="search">Number or memo</label><input className="field" id="search" name="search" defaultValue={filters.search} /></div>
-      </DateRangeFilter>
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["account", "status", "search"]} button="Show">
+          <BarPanel label="Filter" count={[filters.account_id, filters.status].filter(Boolean).length} assist="report-view" run="Show">
+            <div className={PANEL_ROW}>
+              <div>
+                <label className="field-label" htmlFor="account">Account</label>
+                <select className="field" id="account" name="account" defaultValue={filters.account_id ?? ""}>
+                  <option value="">All</option>
+                  {money.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="status">Status</label>
+                <select className="field" id="status" name="status" defaultValue={filters.status ?? ""}>
+                  <option value="">All</option><option value="posted">Posted</option><option value="voided">Voided</option>
+                </select>
+              </div>
+            </div>
+          </BarPanel>
+          <BarSearch label="Number or memo" value={filters.search} />
+        </DateRangeFilter>
+      </ReportBar>
       <Card className="!p-2" label="Transfers">
         <div className="overflow-x-auto">
           <table className="tbl">

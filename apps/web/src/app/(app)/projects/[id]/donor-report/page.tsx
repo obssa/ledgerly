@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getDonorReport, getReportPeriod, getDateFormatter } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Donor report" };
 
@@ -21,9 +22,7 @@ export default async function DonorReportPage({ params, searchParams }: PageProp
     <>
       <PageTitle amountsIn crumbs={<><Link href={back} className="num hover:underline">{r.project.code}</Link></>}
         title="Donor report" />
-      <DateRangeFilter picked={period.picked} keep={q} fields={[]}>
-
-      </DateRangeFilter>
+      <ReportBar><DateRangeFilter bar picked={period.picked} keep={q} /></ReportBar>
       <Card className="mb-4" label="Grant">
         <div className="mb-3 text-center">
           <div className="text-[17px] font-extrabold">{r.project.name}</div>

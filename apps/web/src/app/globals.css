@@ -137,6 +137,23 @@ fieldset {
   .bar-panel-wide {
     @apply right-0 w-auto;
   }
+  /* A phone: the row stays one row and scrolls sideways (the next button shows at the edge); a panel takes the bar's
+     whole width. */
+  @media (max-width: 639.98px) {
+    .report-bar-row {
+      @apply -mx-4 flex-nowrap overflow-x-auto px-4 py-1;
+      scrollbar-width: none;
+    }
+    .report-bar-row > *,
+    .report-bar-row > form[data-period-form] > * {
+      flex-shrink: 0;
+    }
+    .report-bar > .report-bar-row .bar-panel {
+      left: 0 !important;
+      right: 0;
+      width: auto;
+    }
+  }
   .bar-panel-foot {
     @apply mt-4 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3;
   }

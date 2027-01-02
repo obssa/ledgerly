@@ -15,6 +15,7 @@ import { RETURN_LABEL } from "@/lib/tax";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters, type AnyFilterKey } from "@/lib/reportFilters";
 import { ExportLink } from "../reports/ReportsNav";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Tax centre" };
 
@@ -44,7 +45,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
 
   return (
     <>
-      <PageTitle amountsIn title="Tax centre" actions={sheet ? <ExportLink report="tax-worksheet" params={{ ...(kind === "vat" ? {} : { kind }), ...exportPeriod(period.picked), ...pf.query }} /> : undefined} />
+      <PageTitle amountsIn title="Tax centre" actions={sheet ? <ExportLink nav={kind === "withholding" ? "/tax?kind=withholding" : "/tax"} report="tax-worksheet" params={{ ...(kind === "vat" ? {} : { kind }), ...exportPeriod(period.picked), ...pf.query }} /> : undefined} />
       <Segmented label="Return" items={KINDS.map(([v, l]) => ({ key: v, href: `/tax?${new URLSearchParams({ ...(v === "vat" ? {} : { kind: v }), ...periodQuery(period.picked) })}`, label: l, active: kind === v }))} />
       {notVat && (
         <p role="status" className="mb-4 max-w-[900px] rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
@@ -64,18 +65,22 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
         ) : (
           <>
             {/* The period asked for is refused (over a year, or ending before it starts): the reason, and the filter to choose another. */}
-            <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind"]}>
-              <input type="hidden" name="kind" value={kind} />
-            </DateRangeFilter>
+            <ReportBar>
+              <DateRangeFilter bar picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind"]}>
+                <input type="hidden" name="kind" value={kind} />
+              </DateRangeFilter>
+            </ReportBar>
             <p role="alert" className="max-w-[900px] rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{centre.refused} Choose another period above.</p>
           </>
         )
       ) : (
         <>
-          <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind", ...filterFields("tax-worksheet")]}>
-            <input type="hidden" name="kind" value={kind} />
-            <FilterFields report="tax-worksheet" filters={pf.filters} choices={pf.choices} rates={rates} hide={hide} />
-      </DateRangeFilter>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind", ...filterFields("tax-worksheet")]}>
+              <input type="hidden" name="kind" value={kind} />
+              <FilterFields report="tax-worksheet" filters={pf.filters} choices={pf.choices} rates={rates} hide={hide} />
+            </DateRangeFilter>
+          </ReportBar>
           <FilterChips chips={pf.chips} href={(f) => withFilters("/tax", keep, f)} clear={withFilters("/tax", keep, {})} />
           {(centre.calendar.overdue > 0 || centre.calendar.due_soon > 0) && (
             <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-[13px] font-semibold ${centre.calendar.overdue > 0 ? "bg-bad-tint text-bad" : "bg-warn-tint text-warn"}`}>

@@ -10,6 +10,9 @@ import { entryLabel, sourceHref, sourceWord } from "@/lib/journal";
 import { pickSource } from "@/lib/journalSources";
 import { SourceSelect } from "@/components/SourceSelect";
 import { Cur } from "@/components/CompanyCurrency";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
+import { BarSearch } from "@/components/report/BarSearch";
 
 export const metadata = { title: "Journal entries" };
 
@@ -65,13 +68,19 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
           </div>
         </Card>
       )}
-      <DateRangeFilter picked={period.picked} keep={q} fields={["versions", "search", "source"]}>
-        <SourceSelect value={filters.source} />
-        <div><label className="field-label" htmlFor="search">Memo or journal no.</label><input className="field" id="search" name="search" defaultValue={filters.search} /></div>
-        <label className="flex h-[42px] items-center gap-2 text-sm" title="An edited entry is listed once, under its number, as it stands now. Tick to list the versions before each edit as well, marked Replaced; they are always kept.">
-          <input type="checkbox" name="versions" value="1" defaultChecked={filters.versions === "1"} className="size-4" /> Show earlier versions of edited entries
-        </label>
-      </DateRangeFilter>
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["versions", "search", "source"]}>
+          <BarPanel label="Filter" count={[filters.source, filters.versions === "1"].filter(Boolean).length} assist="report-view">
+            <div className={PANEL_ROW}>
+              <SourceSelect value={filters.source} />
+              <label className="flex h-[42px] items-center gap-2 text-sm" title="An edited entry is listed once, under its number, as it stands now. Tick to list the versions before each edit as well, marked Replaced; they are always kept.">
+                <input type="checkbox" name="versions" value="1" defaultChecked={filters.versions === "1"} className="size-4" /> Show earlier versions of edited entries
+              </label>
+            </div>
+          </BarPanel>
+          <BarSearch label="Memo or journal no." value={filters.search} />
+        </DateRangeFilter>
+      </ReportBar>
       <Card className="!p-2" label="Entries">
         <div className="overflow-x-auto">
           <table className="tbl">

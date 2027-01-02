@@ -9,7 +9,7 @@ export const vatReturn: Tour = {
   steps: [
     { title: "Prepare the VAT return", text: "The tax centre works out your VAT return from the invoices, bills and expenses you posted. This tour shows how to check it before you file. It changes nothing." },
     { target: "nav[aria-label=\"Return\"]", title: "Which return", text: "VAT opens first. The other tabs are the withholding tax and turnover tax returns." },
-    { target: "form[aria-label=\"Report period\"]", title: "Report period", text: "Choose the month the return is for, usually Last month, and press Run report." },
+    { target: "[data-assist=\"report-period\"]", title: "Report period", text: "Open this to choose the month the return is for, usually Last month, and press Run report." },
     { target: "section[aria-label=\"Figures\"]", title: "Figures", text: "Output VAT is what you charged on sales. Input VAT is what you reclaim on purchases. The difference is what is due to the tax authority, or a credit carried forward." },
     { target: "section[aria-label=\"By rate\"]", title: "By rate", optional: true, text: "The taxable amount and the tax at each rate, for sales and for purchases. Press an amount to list only the documents at that rate." },
     { target: "section[aria-label=\"Sales documents\"]", title: "Sales documents", optional: true, text: "Every invoice and sale in the return, with its taxable amount and tax. Check that nothing is missing and nothing is there twice." },

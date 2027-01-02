@@ -50,9 +50,9 @@ The list is titled **My hours**, or **Everyone's hours** if you manage projects.
 
 To narrow the list:
 
-1. In **Report period**, choose a period.
-2. In **Project**, choose one project, or **All**.
-3. Click **Run report**.
+1. Click **Period** and choose one in **Report period**.
+2. Click **Project** and choose one project, or **All**.
+3. Click **Show**.
 
 The **Total** row adds up the hours shown.
 

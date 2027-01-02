@@ -15,6 +15,7 @@ import { GrantForm } from "../GrantForm";
 import { ProjectForm } from "../ProjectForm";
 import { BillTime } from "../TimeForms";
 import { AddMilestone, MilestoneControls } from "../MilestoneForms";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Project" };
 
@@ -62,9 +63,10 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         title={<>{p.name} <Pill tone={p.status === "active" ? "good" : p.status === "on_hold" ? "warn" : "neutral"}>{STATUS[p.status] ?? p.status}</Pill></>} />
       <PageTabs label="This project" path={path} query={q} tabs={tabs} open={tab} />
       {(tab === "overview" || tab === "transactions") && (
-        <DateRangeFilter picked={range.picked} keep={q} fields={[]}>
-          {(period.from || period.to) && <Link href={tab === "overview" ? path : `${path}?tab=${tab}`} className="btn">All time</Link>}
-        </DateRangeFilter>
+        <ReportBar>
+          <DateRangeFilter bar picked={range.picked} keep={q} button="Show" />
+          {(period.from || period.to) && <Link href={tab === "overview" ? path : `${path}?tab=${tab}`} className="bar-button no-underline">All time</Link>}
+        </ReportBar>
       )}
       {tab === "overview" && (<>
       <Card className="mb-4" label="Profit">

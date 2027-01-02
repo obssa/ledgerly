@@ -14,7 +14,8 @@ type Option = { key: string; label: string; group?: string };
  *
  * `bar`: the form stands in a report's toolbar (components/report/ReportBar). The period is the toolbar's first
  * button: it says the period the page shows ("Period · This fiscal year to date") and opens the panel where it is
- * changed; every child is a panel with a Run report of its own (Compare, Filter, View), and a refused period opens
+ * changed; every child is a panel with a Run report of its own (Compare, Filter, View) or a list's search (BarSearch),
+ * and a refused period opens
  * the period's panel whichever button was pressed. Without `bar` the fields stand in a row that ends with the form's
  * button, and the children are fields of that row.
  */

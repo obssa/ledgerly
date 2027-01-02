@@ -98,7 +98,8 @@ the payment, the expense, the deposit, the invoice. A line with no number of its
 Every reconciliation of every account is in one list:
 
 1. Go to **Banking › Reconciliations**.
-2. To narrow the list, choose an **Account**, a **Status**, or a period in **Statement ends**, and click **Show**.
+2. To narrow the list, click **Filter** and choose an **Account** or a **Status**, or click **Period** and choose one in
+   **Statement ends**. Then click **Show**.
 3. Click the date in **Statement ends** to open that reconciliation's report. One that is **In progress** opens its
    workspace instead. Click the account's name to open that account's **Reconcile** tab.
 

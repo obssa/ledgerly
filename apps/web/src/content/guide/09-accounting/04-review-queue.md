@@ -55,7 +55,7 @@ You need to be an accountant, approver, owner or admin. Others can see the queue
 The entry leaves the queue. Its review is kept with who reviewed it, the note, and the reasons it was flagged, and it is
 recorded in the audit log. An entry is reviewed once.
 
-To see entries already reviewed, tick **Show reviewed entries too**. The **Review** column then shows **By** and the
+To see entries already reviewed, click **View**, tick **Show reviewed entries too** and click **Show**. The **Review** column then shows **By** and the
 reviewer's name, with the note under it.
 
 > [!TIP]

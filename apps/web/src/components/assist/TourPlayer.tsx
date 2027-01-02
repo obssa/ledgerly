@@ -172,7 +172,9 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
       if (shown && !brought) {
         brought = true;
         const r = shown.getBoundingClientRect();
-        if (r.top < under + 12 || r.bottom > window.innerHeight - 96) {
+        // A toolbar's button may stand past the side of a phone's screen: its row scrolls sideways.
+        const aside = r.width <= window.innerWidth && (r.left < 0 || r.right > window.innerWidth);
+        if (r.top < under + 12 || r.bottom > window.innerHeight - 96 || aside) {
           const margin = shown.style.scrollMarginTop;
           shown.style.scrollMarginTop = `${Math.round(under) + 20}px`;
           shown.scrollIntoView({

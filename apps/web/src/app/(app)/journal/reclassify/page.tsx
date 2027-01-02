@@ -5,6 +5,8 @@ import { getGeneralLedger, getJournalOptions, getReportPeriod } from "@/lib/data
 import { journalChoices } from "@/lib/journal";
 import { AccountOptions } from "@/components/AccountOptions";
 import { ReclassifyForm } from "../JournalForms";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Reclassify lines" };
 
@@ -24,15 +26,17 @@ export default async function ReclassifyPage({ searchParams }: PageProps<"/journ
       <PageTitle crumbs={<>Reclassify</>} title="Reclassify lines" />
       {!options ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <>
-          <DateRangeFilter picked={period.picked} keep={q} fields={["account_id"]}>
-            <div className="min-w-[240px]">
-              <label className="field-label" htmlFor="account_id">Lines of</label>
-              <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
-                <option value="">Choose an account…</option>
-                <AccountOptions accounts={accounts} all={above} />
-              </select>
-            </div>
-      </DateRangeFilter>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} fields={["account_id"]}>
+              <BarPanel label="Lines of" value={account ? `${account.code} ${account.name}` : "Choose an account"} assist="report-view" open={!filters.account_id}>
+                <label className="field-label" htmlFor="account_id">Lines of</label>
+                <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
+                  <option value="">Choose an account…</option>
+                  <AccountOptions accounts={accounts} all={above} />
+                </select>
+              </BarPanel>
+            </DateRangeFilter>
+          </ReportBar>
           {gl?.truncated && <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Only the first lines of a long period are shown: choose a shorter period.</p>}
           {filters.account_id && (
             <Card label="Lines to move">

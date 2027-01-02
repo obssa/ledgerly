@@ -343,7 +343,7 @@ file tax returns clear tax withheld or undo a clearing, and each one is in the a
 ## Check the withholding return
 
 1. Go to **Tax › Withholding**, or open **Tax › Tax centre** and click **Withholding tax**.
-2. In **Report period**, choose the month and click **Run report**.
+2. Click **Period**, and in **Report period** choose the month and click **Run report**.
 3. Read **Withheld from suppliers** and **Due to the authority**.
 4. Check **Payments, bills and expenses with tax withheld from suppliers**: each row's **Date**, **Supplier**,
    **TIN**, **Certificate**, **Gross**, **Before VAT** and **Withheld**, with the totals. **Before VAT** is the price
