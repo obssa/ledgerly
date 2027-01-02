@@ -5,14 +5,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { setWithholdingCertificate } from "@/app/(app)/renumber-actions";
 import { LineText } from "@/components/LineText";
-
-/** What the number is called on each side: a customer's certificate, or the receipt the company gives a supplier. */
-export const CERTIFICATE_WORDS = {
-  theirs: { title: "Their certificate number", label: "Their certificate number", enter: "Enter certificate number", change: "Change certificate number",
-    why: "The customer's withholding certificate often arrives with their payment or after it." },
-  ours: { title: "Withholding receipt number", label: "Withholding receipt number", enter: "Enter receipt number", change: "Change receipt number",
-    why: "The number of the withholding receipt you give the supplier." },
-} as const;
+import { CERTIFICATE_WORDS } from "@/lib/documentWithholding";
 
 /**
  * The certificate number of the tax withheld on a posted invoice, bill, expense or cash sale, from the More menu's
