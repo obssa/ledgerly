@@ -3,16 +3,8 @@
 import { useEffect } from "react";
 
 /**
- * The drop-down menus (the company switcher, the person's menu, a document's More, a report's toolbar panels) are
- * <details> elements, which stay open until clicked again. This closes them as a menu should: a click anywhere else,
- * a link chosen in the menu (the page it opens may be this one, drawn again under the menu), or Escape (focus goes
- * back to the menu's button).
- *
- * Not closed by: the buttons of a guided tour, which point at what an open panel holds ([data-tour-layer]); a link
- * inside [data-stay-open], which changes what the open panel itself shows (a report's column order).
- *
- * A toolbar's panel (components/report/BarPanel) is also put under its own button as it opens, or as near to it as
- * the bar's width lets it. Without JavaScript it opens at the bar's left end.
+ * A toolbar's panel (components/report/BarPanel) is put under its own button as it opens, or as near to it as the
+ * bar's width lets it. Without JavaScript it opens at the bar's left end.
  */
 function place(details: HTMLDetailsElement) {
   const panel = details.querySelector<HTMLElement>(":scope > .bar-panel:not(.bar-panel-wide)");
@@ -23,6 +15,15 @@ function place(details: HTMLDetailsElement) {
   panel.style.left = `${Math.round(Math.max(0, Math.min(left, bar.clientWidth - panel.offsetWidth)))}px`;
 }
 
+/**
+ * The drop-down menus (the company switcher, the person's menu, a document's More, a report's toolbar panels) are
+ * <details> elements, which stay open until clicked again. This closes them as a menu should: a click anywhere else,
+ * a link chosen in the menu (the page it opens may be this one, drawn again under the menu), or Escape (focus goes
+ * back to the menu's button).
+ *
+ * Not closed by: the buttons of a guided tour, which point at what an open panel holds ([data-tour-layer]); a link
+ * inside [data-stay-open], which changes what the open panel itself shows (a report's column order).
+ */
 export function DismissMenus() {
   useEffect(() => {
     const open = () => [...document.querySelectorAll<HTMLDetailsElement>("details[data-menu][open]")];

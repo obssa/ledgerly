@@ -108,8 +108,7 @@ what was **Not yet on the statement**, and who completed it and when. The newest
 You can reach the same list from other places:
 
 - **Search**: press <kbd>Ctrl</kbd> <kbd>K</kbd> and type "reconciliation".
-- **Reports**: on any report click **All reports**, then **Show**, and under **Banking** click **Reconciliation
-  reports**.
+- **Reports**: on any report click **All reports**, and under **Banking** click **Reconciliation reports**.
 - **Banking › Bank and cash**: click **Reconciliations** at the top. In the **Reconciled** column, **Reconciled
   through** opens that account's latest report.
 - An account's **Reconcile** tab: click **All reconciliation reports**.
@@ -119,12 +118,12 @@ You can reach the same list from other places:
 
 Open the report, then at the top:
 
-- **Print or save as PDF** opens your browser's print window. The page prints with your company's name, the account
+- **Print** opens your browser's print window, where you can also save it as a PDF. The page prints with your company's name, the account
   and the statement date at the top, and without the menu or the undo form.
-- **Download CSV** or **Download Excel** gives a file with the summary, then the **Cleared** lines and the lines **In
+- **Export**, then **Download CSV** or **Download Excel**, gives a file with the summary, then the **Cleared** lines and the lines **In
   the books, not yet on the statement**, each with its total.
 
-The list at **Banking › Reconciliations** has the same three buttons: the file holds the reconciliations you
+The list at **Banking › Reconciliations** has the same two buttons: the file holds the reconciliations you
 filtered to, one per row. Each print and download is recorded in the audit log.
 
 ## What happens in your books

@@ -26,9 +26,9 @@ The statement starts with the **Balance brought forward**, lists every invoice, 
 balance, and ends with what the customer **Owes** at the end of the period. Click a number to open that document.
 When an invoice carries the customer's own number (their order number), **Customer ref.** shows it beside **No.**.
 
-- **Customize: columns** lets you add columns such as the journal number, the open balance, the foreign amount,
+- **Columns** lets you add columns such as the journal number, the open balance, the foreign amount,
   currency and rate, or who created each line.
-- **Download CSV** and **Download Excel** export it.
+- **Export** gives it as a CSV or an Excel file, and **Print** prints it or saves it as a PDF.
 - **Filter** shows some lines only: a **Number**, a **Transaction type** (such as **Payments received**), **Words** or an
   **Amount from** and **to**. Each line keeps its running balance from the whole statement, and the balance brought
   forward and what is owed at the end stay the customer's own. A supplier's statement works the same way.
@@ -57,7 +57,7 @@ once: choose one customer, or **Overdue**, to see the rest.
 
 ### Print statements
 
-Click **Print or save as PDF**. Each statement prints on its own page.
+Click **Print**, and in your browser's print window choose your printer or **Save as PDF**. Each statement prints on its own page.
 
 ### Email statements
 

@@ -69,7 +69,7 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
         <DateRangeFilter bar picked={period.picked} keep={q} fields={["columns", "measure", "rows", ...COMPARE_FIELDS, ...filterFields("custom")]}>
           <CompareFilter slots={cmp.slots} diff={diff} />
           <FilterFields report="custom" filters={pf.filters} choices={pf.choices} hide={["account_type"]} />
-          <BarPanel label="View" value={`${CUSTOM_ROWS.find(([k]) => k === o.rows)?.[1] ?? "Account"} by ${(CUSTOM_COLUMNS.find(([k]) => k === o.columns)?.[1] ?? "total").toLowerCase()}`} assist="report-view">
+          <BarPanel label="View" value={`By ${(CUSTOM_ROWS.find(([k]) => k === o.rows)?.[1] ?? "Account").toLowerCase()}${o.columns === "total" ? "" : `, ${(CUSTOM_COLUMNS.find(([k]) => k === o.columns)?.[1] ?? "").toLowerCase()}`}`} assist="report-view">
             <div className={PANEL_ROW}>
               {select("rows", "Rows", CUSTOM_ROWS, o.rows)}
               {select("columns", "Columns", CUSTOM_COLUMNS, o.columns)}

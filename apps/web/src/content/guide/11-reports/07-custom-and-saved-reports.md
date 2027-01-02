@@ -11,8 +11,8 @@ standard or custom, can be saved with its settings, so it opens in one click, an
 The custom report adds up the ledger lines of a period the way you choose.
 
 1. Open **All reports** and click **Custom report** (under Management).
-2. Choose the **Report period**.
-3. Set the choices:
+2. Click **Period** and choose the **Report period**.
+3. Click **View** and set the choices:
 
 | Field | Choices |
 | --- | --- |
@@ -50,7 +50,7 @@ You can compare a custom report with other periods (see
 ## Save a report
 
 1. Run the report with the period and options you want, for example the AR ageing summary with 15-day periods.
-2. Click **Save** at the top right. The **Saved and scheduled reports** page opens with the form filled in.
+2. Click **Export** at the top right, then **Save this report**. The **Saved and scheduled reports** page opens with the form filled in.
 3. In **Name**, keep the report's name or type your own, for example "Weekly debtors".
 4. Check **Report** and **Period**. For a report at a date the field reads **At the end of**.
 5. In **Email it to me**, choose **Not sent**, **Every Monday** or **On the 1st of each month**.
@@ -80,7 +80,7 @@ Profit and loss, balance sheet, trial balance, general ledger (for an account or
 changes in equity, financial health, profit by location, class or project, the custom report, sales and purchases
 analysis, AR and AP ageing, inventory valuation, stock movement, stock ageing, and the transaction lists (transaction
 list by date, invoice list, open invoices, bill list, unpaid bills, payments received and payments made). Reports
-without a **Save** button, such as the journal report, cannot be saved.
+with no **Save this report** under **Export**, such as the journal report, cannot be saved.
 
 ## Open a saved report
 

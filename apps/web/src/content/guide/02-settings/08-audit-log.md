@@ -78,9 +78,9 @@ break the chain from that point on.
 
 At the top right of the page:
 
-- **Download CSV** or **Download Excel**: the entries for the period, person and action you chose, including the
+- **Export**, then **Download CSV** or **Download Excel**: the entries for the period, person and action you chose, including the
   internet address of each.
-- **Print or save as PDF**: the entries shown, ready to print or save.
+- **Print**: the entries shown, ready to print or save.
 
 Every download and print of a report, this one included, is itself recorded in the audit log as **Report exported**.
 
