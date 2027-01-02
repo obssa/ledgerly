@@ -204,6 +204,18 @@ you leave an amount field it shows two decimals, 1,234,567.50. Quantities and ho
 exchange rates and percentages stay exactly as you type them. A comma is always a thousands separator: type a point
 for decimals. Amounts already saved show the same way when you open a document to edit it.
 
+### Which currency an amount is in
+
+Every amount names its currency, also when your company uses only one:
+
+- **In a field you type in**, the code stands inside the field, before the figure: ETB 1,250.00. On a document in
+  another currency it is that document's code, and on a bank or cash account kept in another currency, the account's.
+- **In a table**, the column's heading names it: **Amount (ETB)**, **Debit (ETB)**, **Unit price (USD)**. Where the
+  rows of a list can be in different currencies, each amount carries its own code instead.
+- **On a total**, the code stands before the figure: **Total banked ETB 12,400.00**.
+- **On a page whose figures are all in one currency** (fixed assets, leases, a project, the tax centre), one line
+  under the title says so: *Amounts in ETB*.
+
 ## Long names and descriptions
 
 Nothing on a form scrolls sideways. A line's description, and every memo, note and reason, wraps onto a new line when

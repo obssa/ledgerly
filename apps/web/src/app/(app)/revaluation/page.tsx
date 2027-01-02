@@ -8,6 +8,7 @@ import { formatAmount } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
 import { drCr } from "@/lib/ledger";
 import { PostRevaluation } from "./PostRevaluation";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Currency revaluation" };
 
@@ -70,7 +71,7 @@ export default async function RevaluationPage({ searchParams }: PageProps<"/reva
                   <>
                     <div className="mt-4 overflow-x-auto">
                       <table className="tbl">
-                        <thead><tr><th scope="col">What</th><th scope="col">Kind</th><th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">In the books</th><th scope="col" className="!text-right">At the rate</th><th scope="col" className="!text-right">Difference</th></tr></thead>
+                        <thead><tr><th scope="col">What</th><th scope="col">Kind</th><th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">In the books<Cur /></th><th scope="col" className="!text-right">At the rate<Cur /></th><th scope="col" className="!text-right">Difference<Cur /></th></tr></thead>
                         <tbody>
                           {preview.preview.lines.map((l, i) => (
                             <tr key={i}>
@@ -95,7 +96,7 @@ export default async function RevaluationPage({ searchParams }: PageProps<"/reva
             <h2 className="px-3 pt-2 text-[15px] font-bold">Revaluations</h2>
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">At</th><th scope="col">Rates</th><th scope="col">Journal no.</th><th scope="col">Reversed</th><th scope="col">By</th><th scope="col" className="!text-right">Net</th></tr></thead>
+                <thead><tr><th scope="col">At</th><th scope="col">Rates</th><th scope="col">Journal no.</th><th scope="col">Reversed</th><th scope="col">By</th><th scope="col" className="!text-right">Net<Cur /></th></tr></thead>
                 <tbody>
                   {runs.data.length === 0 && <tr><td colSpan={6} className="text-muted">No revaluation yet.</td></tr>}
                   {runs.data.map((r) => (

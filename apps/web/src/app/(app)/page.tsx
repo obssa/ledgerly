@@ -355,7 +355,7 @@ function Banks({ banks }: { banks: BankAccount[] | null }) {
                   <span className="block truncate text-[13.5px] font-semibold">{a.name}</span>
                   <span className="block text-[12px] text-muted">{KIND_LABEL[a.kind]} · {a.currency}</span>
                 </span>
-                <span className="num text-[13.5px] font-semibold">{formatAmount(a.balance, a.currency)}</span>
+                <span className="num text-[13.5px] font-semibold">{formatAmount(a.balance)}</span>
               </Link>
             </li>
           ))}
@@ -369,7 +369,7 @@ function Ageing({ title, ageing, currency, href, link, contactHref }: { title: s
   const t = ageing.totals;
   const parts = ([
     ["Not yet due", t.current], ["1–30 days", t.days_1_30], ["31–60 days", t.days_31_60], ["61–90 days", t.days_61_90], ["Over 90 days", t.over_90],
-  ] as const).map(([label, v]) => ({ label, value: Number(v), text: formatAmount(v, currency) }));
+  ] as const).map(([label, v]) => ({ label, value: Number(v), text: formatAmount(v) }));
   const total = parts.reduce((s, p) => s + Math.max(0, p.value), 0);
   const top = [...ageing.rows].sort((a, b) => Number(b.total) - Number(a.total)).slice(0, 4);
   return (
@@ -385,7 +385,7 @@ function Ageing({ title, ageing, currency, href, link, contactHref }: { title: s
                 <Link href={`${contactHref}/${r.contact_id}`} className="truncate font-semibold text-ink no-underline hover:text-brand">{r.name}</Link>
                 <span className="flex items-center gap-2">
                   {Number(r.over_90) > 0 && <Pill tone="bad">90+ days</Pill>}
-                  <span className="num font-semibold">{formatAmount(r.total, currency)}</span>
+                  <span className="num font-semibold">{formatAmount(r.total)}</span>
                 </span>
               </li>
             ))}
@@ -461,7 +461,7 @@ function DemoBanks() {
         {demoAccounts.map((a) => (
           <li key={a.name} className="flex items-center justify-between border-b border-line-soft py-3">
             <div><div className="text-sm font-semibold">{a.name}</div><div className="text-[13px] text-muted">{a.note}</div></div>
-            <div className="num font-semibold">{formatAmount(a.balance, "ETB")}</div>
+            <div className="num font-semibold">{formatAmount(a.balance)}</div>
           </li>
         ))}
       </ul>

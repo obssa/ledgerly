@@ -341,7 +341,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
       {retention && (
         <ActionDialog name="retention" title="Retention" intro="What the customer holds back on this invoice until the work is complete.">
-          <RetentionPanel invoiceId={invoice.id} retentions={invoice.retentions ?? []} canManage={Boolean(invoice.can.retain)} canHold={owed && Number(invoice.amount_due) > 0} />
+          <RetentionPanel invoiceId={invoice.id} currency={invoice.currency} retentions={invoice.retentions ?? []} canManage={Boolean(invoice.can.retain)} canHold={owed && Number(invoice.amount_due) > 0} />
         </ActionDialog>
       )}
       {canRepeat && (
@@ -361,7 +361,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
       {hasWriteOffs && writeOffs && (
         <ActionDialog name="write-off" title="Write off a bad debt" wide>
-          <BadDebtPanel invoiceId={invoice.id} writeOffs={writeOffs.data} canManage={writeOffs.can.write_off} owed={owed ? invoice.amount_due : "0"} issueDate={invoice.issue_date} />
+          <BadDebtPanel invoiceId={invoice.id} currency={invoice.currency} writeOffs={writeOffs.data} canManage={writeOffs.can.write_off} owed={owed ? invoice.amount_due : "0"} issueDate={invoice.issue_date} />
         </ActionDialog>
       )}
       {applies && (

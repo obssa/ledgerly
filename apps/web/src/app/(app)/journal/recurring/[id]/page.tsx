@@ -7,6 +7,7 @@ import { formatAmount } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
 import { FREQUENCIES, journalChoices } from "@/lib/journal";
 import { RecurringForm, RecurringStep } from "../../JournalForms";
+import { Cur, BaseMoney } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Recurring journal" };
 
@@ -31,7 +32,7 @@ export default async function RecurringJournalPage({ params }: PageProps<"/journ
           <div><dt className="text-muted">Repeats</dt><dd>{REPEATS[t.frequency] ?? t.frequency}</dd></div>
           <div><dt className="text-muted">Next entry</dt><dd className="num">{t.is_active ? <Dt v={t.next_on} /> : "—"}</dd></div>
           <div><dt className="text-muted">Last entry by</dt><dd className="num"><Dt v={t.ends_on} empty="No end" /></dd></div>
-          <div><dt className="text-muted">Amount</dt><dd className="num font-semibold">{formatAmount(t.total)}</dd></div>
+          <div><dt className="text-muted">Amount</dt><dd className="num font-semibold"><BaseMoney v={t.total} /></dd></div>
           <div><dt className="text-muted">Posted</dt><dd className="num">{t.posted_count}{t.last_posted_on ? `, last for ${fmtDate(t.last_posted_on)}` : ""}</dd></div>
           <div><dt className="text-muted">Posts as</dt><dd>{t.posts_as ?? "—"}</dd></div>
         </dl>
@@ -64,7 +65,7 @@ export default async function RecurringJournalPage({ params }: PageProps<"/journ
         <Card className="!p-2" label="Lines">
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
+              <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col" className="!text-right">Debit<Cur /></th><th scope="col" className="!text-right">Credit<Cur /></th></tr></thead>
               <tbody>
                 {(t.lines ?? []).map((l, i) => (
                   <tr key={i}>

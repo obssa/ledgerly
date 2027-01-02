@@ -7,6 +7,7 @@ import type { ProjectMilestone } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { addMilestone, billMilestone, removeMilestone } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { MoneyInput } from "@/components/MoneyInput";
 
 type Option = { id: string; code: string; name: string; parent_id?: string | null };
 
@@ -27,7 +28,7 @@ export function AddMilestone({ projectId, hasContractValue }: { projectId: strin
       <div className="flex flex-wrap items-end gap-2.5">
         <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="m-name">Milestone</label>
           <input className="field" id="m-name" name="name" maxLength={200} required placeholder="For example: Foundations complete" /></div>
-        <div><label className="field-label" htmlFor="m-amount">Amount</label><input className="field num w-[140px]" id="m-amount" name="amount" inputMode="decimal" /></div>
+        <div><label className="field-label" htmlFor="m-amount">Amount</label><MoneyInput wrap="w-[180px]" id="m-amount" name="amount" /></div>
         {hasContractValue && (
           <div><label className="field-label" htmlFor="m-percent">or % of contract</label><input className="field num w-[110px]" id="m-percent" name="percent" inputMode="decimal" data-format="off" /></div>
         )}

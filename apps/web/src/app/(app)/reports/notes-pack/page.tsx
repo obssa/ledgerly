@@ -33,7 +33,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
   }
   const cur = notes.currency;
   const row = (label: string, amount: string | null | undefined, strong = false) => (
-    <tr className={strong ? "font-bold" : undefined}><td>{label}</td><td className="num text-right">{amount == null ? "" : formatAmount(amount, cur)}</td></tr>
+    <tr className={strong ? "font-bold" : undefined}><td>{label}</td><td className="num text-right">{amount == null ? "" : formatAmount(amount)}</td></tr>
   );
 
   return (
@@ -100,7 +100,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
               <thead><tr><th scope="col">Equity</th><th scope="col" className="!text-right">Opening</th><th scope="col" className="!text-right">Movement</th><th scope="col" className="!text-right">Closing</th></tr></thead>
               <tbody>
                 {ce.lines.map((l) => (
-                  <tr key={l.name}><td>{l.name}</td><td className="num text-right">{formatAmount(l.opening, cur)}</td><td className="num text-right">{formatAmount(l.movement, cur)}</td><td className="num text-right">{formatAmount(l.closing, cur)}</td></tr>
+                  <tr key={l.name}><td>{l.name}</td><td className="num text-right">{formatAmount(l.opening)}</td><td className="num text-right">{formatAmount(l.movement)}</td><td className="num text-right">{formatAmount(l.closing)}</td></tr>
                 ))}
               </tbody>
             </table>

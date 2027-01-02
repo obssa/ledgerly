@@ -12,6 +12,7 @@ import type { FormState } from "@/lib/forms";
 import { disposeAsset, impairAsset, revalueAsset, runDepreciation, saveAsset } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import { LineText } from "@/components/LineText";
+import { MoneyInput } from "@/components/MoneyInput";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -139,7 +140,7 @@ export function RevalueAsset({ id, bookValue, accounts, above, kept }: {
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
         <div><label className="field-label" htmlFor="rev-date">Date</label><DateInput className="field num" id="rev-date" name="date" max={today} defaultValue={today} required /></div>
-        <div><label className="field-label" htmlFor="rev-fair">Fair value</label><input className="field num" id="rev-fair" name="fair_value" inputMode="decimal" required /></div>
+        <div><label className="field-label" htmlFor="rev-fair">Fair value</label><MoneyInput id="rev-fair" name="fair_value" required /></div>
         <div>
           <label className="field-label" htmlFor="rev-surplus">Surplus kept on</label>
           <select className="field" id="rev-surplus" name="surplus_account_id" defaultValue={usual ?? ""} disabled={Boolean(kept)} required>
@@ -167,7 +168,7 @@ export function ImpairAsset({ id, bookValue }: { id: string; bookValue: string }
       <p className="text-[13px] text-muted">Carried at {bookValue}. If it is worth less (damaged, idle, obsolete), write it down by the difference.</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
         <div><label className="field-label" htmlFor="imp-date">Date</label><DateInput className="field num" id="imp-date" name="date" max={today} defaultValue={today} required /></div>
-        <div><label className="field-label" htmlFor="imp-amount">Write down by</label><input className="field num" id="imp-amount" name="amount" inputMode="decimal" required /></div>
+        <div><label className="field-label" htmlFor="imp-amount">Write down by</label><MoneyInput id="imp-amount" name="amount" required /></div>
       </div>
       <div><label className="field-label" htmlFor="imp-reason">Why it is worth less</label><LineText className="field" id="imp-reason" name="reason" maxLength={500} required placeholder="Dropped; board replaced" /></div>
       <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Posting…" : "Write it down"}</button>
@@ -185,7 +186,7 @@ export function DisposeAsset({ id, bookValue, banks }: { id: string; bookValue: 
       <input type="hidden" name="id" value={id} />
       <div className="flex flex-wrap items-end gap-2.5">
         <div><label className="field-label" htmlFor="dispose_date">Date it went</label><DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="dispose_date" name="date" max={todayIn()} defaultValue={todayIn()} required /></div>
-        <div><label className="field-label" htmlFor="proceeds">Sold for</label><input className={`field num w-[140px] ${bad("proceeds") ? "!border-bad" : ""}`} id="proceeds" name="proceeds" inputMode="decimal" placeholder="0.00 if scrapped" /></div>
+        <div><label className="field-label" htmlFor="proceeds">Sold for</label><MoneyInput wrap="w-[180px]" className={bad("proceeds") ? "!border-bad" : ""} id="proceeds" name="proceeds" placeholder="0.00 if scrapped" /></div>
         <div className="min-w-[200px]">
           <label className="field-label" htmlFor="bank_account_id">Paid into</label>
           <select className={`field ${bad("bank_account_id") ? "!border-bad" : ""}`} id="bank_account_id" name="bank_account_id" defaultValue="">

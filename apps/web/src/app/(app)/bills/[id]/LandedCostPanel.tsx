@@ -10,6 +10,7 @@ import type { LandedCosts } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { applyLandedCost } from "../actions";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /**
  * Module 4: landed costs (060). On a bill for freight, duty or clearing: add it to the cost of the goods another bill
@@ -69,7 +70,7 @@ export function LandedCostPanel({ billId, landed, base }: { billId: string; land
             </div>
             <div>
               <label className="field-label" htmlFor="lc_amount">Amount</label>
-              <input className="field num w-[130px]" id="lc_amount" name="amount" inputMode="decimal" placeholder={landed.left} />
+              <MoneyInput wrap="w-[170px]" currency={base} id="lc_amount" name="amount" placeholder={landed.left} />
             </div>
             <div>
               <label className="field-label" htmlFor="lc_date">Date</label>

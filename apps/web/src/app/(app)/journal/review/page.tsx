@@ -8,6 +8,7 @@ import { getReviewQueue, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
 import { ReviewEntry } from "../JournalForms";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Review queue" };
 
@@ -49,7 +50,7 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/jour
                 <thead>
                   <tr>
                     <th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Why</th><th scope="col">Posted</th>
-                    <th scope="col" className="!text-right">Amount</th><th scope="col">Review</th>
+                    <th scope="col" className="!text-right">Amount<Cur /></th><th scope="col">Review</th>
                   </tr>
                 </thead>
                 <tbody>

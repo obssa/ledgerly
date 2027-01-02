@@ -51,7 +51,7 @@ export default async function ChangesInEquityPage({ searchParams }: PageProps<"/
         <ReportsNav current="/reports/changes-in-equity" />
         {!soce ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label="Statement of changes in equity">
-            <ReportHeader title="Statement of changes in equity" period={rangeLabel(period.picked, period.ctx)} filters={[`Profit for the period ${formatAmount(soce.net_profit, soce.currency)}`, lines ? "Equity at the end of each period" : null, comparedWith, ...pf.labels]} />
+            <ReportHeader title="Statement of changes in equity" period={rangeLabel(period.picked, period.ctx)} filters={[`Profit for the period ${formatAmount(soce.net_profit)}`, lines ? "Equity at the end of each period" : null, comparedWith, ...pf.labels]} />
             <NarrowedNote filters={pf.filters} filtered={soce.filtered} />
             {lines ? <CompareTable first="Equity" lines={lines} headers={headers} diff={diff}
               // Equity at the end of each period: the account's lines up to that day. The line of retained earnings and
@@ -63,15 +63,15 @@ export default async function ChangesInEquityPage({ searchParams }: PageProps<"/
                   {soce.lines.map((l) => (
                     <tr key={l.name}>
                       <td>{l.code && <span className="num text-muted">{l.code} </span>}{l.name}</td>
-                      <td className="num text-right">{formatAmount(l.opening, soce.currency)}</td>
+                      <td className="num text-right">{formatAmount(l.opening)}</td>
                       <td className="num text-right"><DrillAmount value={l.movement} href={l.code ? equityHref("movement", l.code, ranges[0], here, drill) : null} /></td>
                       <td className="num text-right"><DrillAmount value={l.closing} href={l.code ? equityHref("closing", l.code, ranges[0], here, drill) : null} /></td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t-2 border-ink font-bold"><td>Total equity</td><td className="num text-right">{formatAmount(soce.opening, soce.currency)}</td>
-                    <td className="num text-right">{formatAmount(soce.movement, soce.currency)}</td><td className="num text-right">{formatAmount(soce.closing, soce.currency)}</td></tr>
+                  <tr className="border-t-2 border-ink font-bold"><td>Total equity</td><td className="num text-right">{formatAmount(soce.opening)}</td>
+                    <td className="num text-right">{formatAmount(soce.movement)}</td><td className="num text-right">{formatAmount(soce.closing)}</td></tr>
                 </tfoot>
               </table>
             </div>)}

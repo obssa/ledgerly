@@ -35,7 +35,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             <thead>
               <tr>
                 <th scope="col">Name</th><th scope="col">TIN</th><th scope="col">Terms</th>
-                <th scope="col" className="!text-right">Credit limit</th><th scope="col" className="!text-right">Owes{base && ` (${base})`}</th>
+                <th scope="col" className="!text-right">Credit limit{base && ` (${base})`}</th><th scope="col" className="!text-right">Owes{base && ` (${base})`}</th>
               </tr>
             </thead>
             <tbody>

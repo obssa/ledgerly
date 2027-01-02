@@ -51,8 +51,8 @@ describe("tax maths (mirrors TaxCalculator)", () => {
 
 describe("formatting", () => {
   it("groups thousands without float conversion", () => {
-    expect(formatAmount("501745.00", "ETB")).toBe("501,745.00");
-    expect(formatAmount("1234567.5", "UGX")).toBe("1,234,567.50");
+    expect(formatAmount("501745.00")).toBe("501,745.00");
+    expect(formatAmount("1234567.5")).toBe("1,234,567.50");
   });
 
   it("converts to the Ethiopian calendar", () => {

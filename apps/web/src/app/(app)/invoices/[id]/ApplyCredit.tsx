@@ -32,7 +32,7 @@ export function ApplyCredit({ creditNoteId, left, invoices, bills = false, avail
       ) : (
         <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
           <input type="hidden" name="credit_note_id" value={creditNoteId} />
-          <ApplyAmountFields a={apply} documents={invoices} noun={bills ? "bill" : "invoice"} selectName="invoice_id" selectId="apply-to" amountId="apply-amount"
+          <ApplyAmountFields a={apply} documents={invoices} noun={bills ? "bill" : "invoice"} selectName="invoice_id" selectId="apply-to" amountId="apply-amount" currency={currency}
             invalid={Boolean(state?.fields?.amount)} />
           <DialogFooter cancelDisabled={pending}>
             <button type="submit" className="btn btn-primary" disabled={pending || Boolean(apply.problem)}>{pending ? "Applying…" : "Apply credit"}</button>

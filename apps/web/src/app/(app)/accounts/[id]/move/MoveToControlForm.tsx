@@ -10,6 +10,7 @@ import { formatAmount } from "@/lib/format";
 import { moveNote } from "@/lib/moveToControl";
 import { changeAccount, moveToControl } from "../../actions";
 import { LineText } from "@/components/LineText";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /**
  * The small form behind "Move to Accounts payable" (or receivable): whose account, the date and the amount (the whole
@@ -106,8 +107,8 @@ function MoveForm({ offer, people, today, back, onAgain }: { offer: MoveOffer; p
         </div>
         <div>
           <label className="field-label" htmlFor="amount">Amount</label>
-          <input className={`field num w-[170px] text-right ${bad("amount")}`} id="amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required
-            aria-describedby="amount-hint" />
+          <MoneyInput wrap="w-[210px]" className={`text-right ${bad("amount")}`} id="amount" name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} required
+ aria-describedby="amount-hint" />
           <p id="amount-hint" className="mt-1.5 text-[13px] text-muted">The account holds {formatAmount(offer.amount)}</p>
         </div>
       </div>

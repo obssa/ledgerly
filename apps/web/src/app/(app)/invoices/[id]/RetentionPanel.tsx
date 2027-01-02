@@ -9,12 +9,13 @@ import type { InvoiceRetention } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
 import { holdRetention, releaseRetention } from "../actions";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /**
  * Module 9a, construction: retention the customer holds back on this invoice until the work is complete. Held, it is
  * owed later rather than now; released, the invoice owes it again.
  */
-export function RetentionPanel({ invoiceId, retentions, canHold, canManage }: { invoiceId: string; retentions: InvoiceRetention[]; canHold: boolean; canManage: boolean }) {
+export function RetentionPanel({ invoiceId, retentions, canHold, canManage, currency }: { invoiceId: string; currency: string; retentions: InvoiceRetention[]; canHold: boolean; canManage: boolean }) {
   const [holdState, hold, holding] = useActionState(holdRetention, undefined);
   const [releaseState, release, releasing] = useActionState(releaseRetention, undefined);
   const state = useLatestState(holdState, releaseState);
@@ -40,7 +41,7 @@ export function RetentionPanel({ invoiceId, retentions, canHold, canManage }: { 
         <ActionForm action={hold} state={holdState} pending={holding} className="mt-4 flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={invoiceId} />
           <div><label className="field-label" htmlFor="r-percent">%</label><input className="field num w-[70px]" id="r-percent" name="percent" inputMode="decimal" data-format="off" placeholder="10" /></div>
-          <div><label className="field-label" htmlFor="r-amount">or amount</label><input className="field num w-[110px]" id="r-amount" name="amount" inputMode="decimal" /></div>
+          <div><label className="field-label" htmlFor="r-amount">or amount</label><MoneyInput wrap="w-[150px]" currency={currency} id="r-amount" name="amount" /></div>
           <div><label className="field-label" htmlFor="r-held">Held on</label><DateInput className="field" id="r-held" name="held_on" max={today} defaultValue={today} required /></div>
           <button type="submit" className="btn btn-primary" disabled={holding}>{holding ? "Saving…" : "Hold"}</button>
         </ActionForm>

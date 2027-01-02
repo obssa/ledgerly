@@ -3,6 +3,7 @@ import { Dt } from "@/components/Dt";
 import { Card, PageTitle } from "@/components/ui";
 import { getUnbilledGoods } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Received, not billed" };
 
@@ -25,7 +26,7 @@ export default async function UnbilledGoodsPage() {
               <thead>
                 <tr><th scope="col">Purchase order</th><th scope="col">Supplier</th><th scope="col">Line</th><th scope="col">Last arrived</th>
                   <th scope="col" className="!text-right">Received</th><th scope="col" className="!text-right">Billed</th>
-                  <th scope="col" className="!text-right">Waiting for a bill</th><th scope="col" className="!text-right">Value</th></tr>
+                  <th scope="col" className="!text-right">Waiting for a bill</th><th scope="col" className="!text-right">Value<Cur /></th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => (

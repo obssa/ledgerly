@@ -15,6 +15,8 @@ import { reconcileTotals } from "@/lib/reconcile";
 import { discardReconciliation, saveReconciliation, startReconciliation, undoReconciliation } from "./actions";
 import { LineText } from "@/components/LineText";
 import { FieldButton } from "@/components/FieldButton";
+import { Cur } from "@/components/CompanyCurrency";
+import { MoneyInput } from "@/components/MoneyInput";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -29,7 +31,7 @@ const grouped = (v: string) => {
 };
 
 /** Start reconciling: the statement's last date and its closing balance, as printed on it. */
-export function StartReconciliation({ accountId, opening, today }: { accountId: string; opening: string; today: string }) {
+export function StartReconciliation({ accountId, opening, today, currency }: { accountId: string; currency: string; opening: string; today: string }) {
   const [state, action, pending] = useActionState(startReconciliation, undefined);
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-start gap-4">
@@ -41,7 +43,7 @@ export function StartReconciliation({ accountId, opening, today }: { accountId: 
       </div>
       <div>
         <label className="field-label" htmlFor="ending_balance">Ending balance on the statement</label>
-        <input className="field num" id="ending_balance" name="ending_balance" inputMode="decimal" required placeholder="0.00" aria-describedby="opening-hint" />
+        <MoneyInput currency={currency} id="ending_balance" name="ending_balance" required placeholder="0.00" aria-describedby="opening-hint" />
       </div>
       <FieldButton><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Starting…" : "Start reconciling"}</button></FieldButton>
       <p id="opening-hint" className="col-span-full text-[13px] text-muted">Starts from <span className="num">{grouped(opening)}</span>, where the last reconciliation ended. Entries already matched to statement lines are ticked for you.</p>
@@ -98,7 +100,7 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
                 <input type="checkbox" aria-label="Tick every entry" checked={all}
                   onChange={(e) => setTicked(Object.fromEntries(lines.map((l) => [l.journal_line_id ?? "", e.target.checked])))} />
               </th>
-              <th scope="col">Date</th><th scope="col">Type</th><th scope="col">No.</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">Amount</th>
+              <th scope="col">Date</th><th scope="col">Type</th><th scope="col">No.</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">Amount<Cur code={r.account.currency} /></th>
             </tr>
           </thead>
           <tbody>

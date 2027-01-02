@@ -13,6 +13,7 @@ import { PageActionButton, PageActions } from "@/components/document/PageActions
 import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { submitExpenseClaim } from "../actions";
 import { CLAIM_STATUS } from "../status";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Expense claim" };
 
@@ -77,7 +78,7 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
           <div className="overflow-x-auto">
             <table className="tbl">
               {/* Each receipt's amount includes its tax: the tax taken out of it, and what is left before tax. */}
-              <thead><tr><th scope="col">What it was</th><th scope="col" className="!text-right">Net</th><th scope="col" className="!text-right">Tax included</th><th scope="col" className="!text-right">Paid</th></tr></thead>
+              <thead><tr><th scope="col">What it was</th><th scope="col" className="!text-right">Net<Cur code={claim.currency} /></th><th scope="col" className="!text-right">Tax included<Cur code={claim.currency} /></th><th scope="col" className="!text-right">Paid<Cur code={claim.currency} /></th></tr></thead>
               <tbody>
                 {(claim.lines ?? []).map((l) => (
                   <tr key={l.line_no}>

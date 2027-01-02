@@ -23,6 +23,7 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { TRACKED_COLUMNS, TRACKED_FORMS, trackedColumns } from "@/lib/trackedColumns";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS, CHECKS_SHOWN, QUESTIONS_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentMethod, addPaymentTerm, savePaymentMethod, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
+import { MoneyInput } from "@/components/MoneyInput";
 
 type Settings = CompanySettings & { demo: boolean };
 
@@ -310,7 +311,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
         {([["invoice_above", "Invoices above"], ["bill_above", "Bills above"], ["journal_above", "Manual journals above"]] as const).map(([key, label]) => (
           <div key={key}>
             <label className="field-label" htmlFor={`approval-${key}`}>{label}</label>
-            <input className="field num" id={`approval-${key}`} name={`approval.${key}`} inputMode="decimal" defaultValue={settings.approval?.[key] ?? ""} placeholder="No limit" />
+            <MoneyInput id={`approval-${key}`} name={`approval.${key}`} defaultValue={settings.approval?.[key] ?? ""} placeholder="No limit" />
           </div>
         ))}
       </fieldset>
@@ -470,8 +471,8 @@ export function ClaimRatesForm({ settings }: { settings: Settings }) {
           <legend className="mb-2 text-[15px] font-bold">{k.label}</legend>
           <div>
             <label className="field-label" htmlFor={`claims-${k.key}-rate`}>{k.rate}</label>
-            <input className="field num" id={`claims-${k.key}-rate`} name={`claims.${k.key}.rate`} inputMode="decimal"
-              defaultValue={settings.claims?.[k.key]?.rate ?? ""} placeholder={`None, e.g. ${k.example}`} aria-invalid={Boolean(save.state?.fields?.[`claims.${k.key}.rate`]) || undefined} />
+            <MoneyInput id={`claims-${k.key}-rate`} name={`claims.${k.key}.rate`}
+ defaultValue={settings.claims?.[k.key]?.rate ?? ""} placeholder={`None, e.g. ${k.example}`} aria-invalid={Boolean(save.state?.fields?.[`claims.${k.key}.rate`]) || undefined} />
           </div>
           <div>
             <label className="field-label" htmlFor={`claims-${k.key}-account`}>Expense account</label>

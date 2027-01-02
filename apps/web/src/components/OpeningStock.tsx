@@ -1,6 +1,7 @@
 import { DateInput } from "@/components/DateInput";
 import type { OpeningStockChoices } from "@/lib/openingStock";
 import { pickWarehouse } from "@/lib/warehouses";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /**
  * What a new stock product has on hand: how many, what one cost, where, and as of when. Left empty it starts at zero.
@@ -37,7 +38,7 @@ export function OpeningStock({ id, stock, tracking = "none", hidden = false, war
         </div>
         <div>
           <label className="field-label" htmlFor={`${id}-cost`}>Cost of one</label>
-          <input className={cls("unit_cost")} id={`${id}-cost`} name="opening.unit_cost" inputMode="decimal" aria-invalid={bad("unit_cost") || undefined} aria-describedby={`${id}-cost-hint`} />
+          <MoneyInput className={bad("unit_cost") ? "!border-bad" : ""} id={`${id}-cost`} name="opening.unit_cost" aria-invalid={bad("unit_cost") || undefined} aria-describedby={`${id}-cost-hint`} />
           <p id={`${id}-cost-hint`} className="mt-1 text-[12px] text-muted">What one cost you, not its sale price.</p>
           {said("unit_cost")}
         </div>

@@ -8,6 +8,7 @@ import { explainPosting } from "@/lib/assist/narrative/posting";
 import type { Part } from "@/lib/assist/narrative/words";
 import { formatAmount } from "@/lib/format";
 import { useAssist } from "./store";
+import { Cur } from "@/components/CompanyCurrency";
 
 /*
  * "What will this do to my books?" on a saved draft (the assistant, step 11). Pressing it asks the API for the entry the
@@ -63,8 +64,8 @@ export function PostingPreview({ kind, id, action, waiting = false }: { kind: Pr
                     <thead>
                       <tr>
                         <th scope="col">Account</th>
-                        <th scope="col" className="!text-right">Debit</th>
-                        <th scope="col" className="!text-right">Credit</th>
+                        <th scope="col" className="!text-right">Debit<Cur code={got.currency} /></th>
+                        <th scope="col" className="!text-right">Credit<Cur code={got.currency} /></th>
                       </tr>
                     </thead>
                     <tbody>

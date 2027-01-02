@@ -37,6 +37,7 @@ import type { NamedAccount } from "@/lib/accountTree";
 import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reviewEntry, saveRecurring } from "./actions";
 import { ImportLinesDialog, type ImportAnswer } from "./ImportLines";
 import { readJournalRows } from "@/lib/journalImport";
+import { Cur } from "@/components/CompanyCurrency";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -150,8 +151,8 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                   less, so a line still fits on one row on a laptop. */}
               <th scope="col" className="w-8">#</th>
               <th scope="col" className={used.length > 0 ? "w-[20%] min-w-[180px]" : "w-[24%] min-w-[200px]"}>Account</th>
-              <th scope="col" className={`${used.length > 0 ? "w-[8.5rem]" : "w-[9.5rem]"} !text-right`}>Debit{currency ? ` (${currency})` : ""}</th>
-              <th scope="col" className={`${used.length > 0 ? "w-[8.5rem]" : "w-[9.5rem]"} !text-right`}>Credit{currency ? ` (${currency})` : ""}</th>
+              <th scope="col" className={`${used.length > 0 ? "w-[8.5rem]" : "w-[9.5rem]"} !text-right`}>Debit<Cur code={currency} /></th>
+              <th scope="col" className={`${used.length > 0 ? "w-[8.5rem]" : "w-[9.5rem]"} !text-right`}>Credit<Cur code={currency} /></th>
               <th scope="col" className={used.length > 0 ? "min-w-[160px]" : "min-w-[180px]"}>Description</th>
               {names && <th scope="col" className={used.length > 0 ? "w-[14%] min-w-[140px]" : "w-[16%] min-w-[150px]"}>Name</th>}
               {showTax && <th scope="col" className={used.length > 0 ? "w-[9.5rem]" : "w-[11rem]"}>Tax</th>}
@@ -516,7 +517,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
       )}
       {!editing && <ImportLinesDialog hasLines={lines.some((l) => !blankLine(l))} onRows={importRows} />}
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date} taxRates={options.taxRates}
-        currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount
+        currency={currency} grow canAddAccount
         fill={fill} onNote={(text) => setFillNotes((n) => (n.includes(text) ? n : [...n, text]))} hide={hide} />
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0">
@@ -619,7 +620,7 @@ export function ReclassifyForm({ lines, accounts, above = [], fromAccountId }: {
       <Message state={state} />
       <div className="overflow-x-auto">
         <table className="tbl">
-          <thead><tr><th scope="col"><span className="sr-only">Move</span></th><th scope="col">Date</th><th scope="col">Journal no.</th><th scope="col">What</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
+          <thead><tr><th scope="col"><span className="sr-only">Move</span></th><th scope="col">Date</th><th scope="col">Journal no.</th><th scope="col">What</th><th scope="col" className="!text-right">Debit<Cur /></th><th scope="col" className="!text-right">Credit<Cur /></th></tr></thead>
           <tbody>
             {lines.length === 0 && <tr><td colSpan={6} className="text-muted">No lines in this period.</td></tr>}
             {lines.map((l) => (

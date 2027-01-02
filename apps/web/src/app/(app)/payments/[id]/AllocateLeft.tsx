@@ -23,7 +23,7 @@ export function AllocateLeft({ id, left, documents, made = false, currency, else
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <ActionProblem state={state} />
       <input type="hidden" name="id" value={id} />
-      <ApplyAmountFields a={apply} documents={documents} noun={noun} selectName="document_id" selectId="document_id" amountId="alloc_amount"
+      <ApplyAmountFields a={apply} documents={documents} noun={noun} selectName="document_id" selectId="document_id" amountId="alloc_amount" currency={currency}
         invalid={Boolean(state?.fields?.amount)} />
       <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || Boolean(apply.problem)}>{pending ? "Applying…" : `Apply to the ${noun}`}</button>

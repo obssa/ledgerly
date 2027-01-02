@@ -65,22 +65,22 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
   return (
     <>
     <dl className={className}>
-      <div className={row}><dt>{f.inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(f.subtotal, f.currency)}</dd></div>
+      <div className={row}><dt>{f.inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(f.subtotal)}</dd></div>
       {discountControl ? (
         <div className="flex items-center justify-between gap-2 py-1.5">
           <dt className="flex items-center gap-2">{discountControl}</dt>
-          <dd className="num">{f.discount > 0n ? `−${formatAmount(f.discount, f.currency)}` : "—"}</dd>
+          <dd className="num">{f.discount > 0n ? `−${formatAmount(f.discount)}` : "—"}</dd>
         </div>
       ) : f.discount > 0n && (
-        <div className={row}><dt>{f.discountLabel ?? "Discount"}</dt><dd className="num">−{formatAmount(f.discount, f.currency)}</dd></div>
+        <div className={row}><dt>{f.discountLabel ?? "Discount"}</dt><dd className="num">−{formatAmount(f.discount)}</dd></div>
       )}
       {discountNote && <div className="pb-1 text-[12px] text-muted"><dt className="sr-only">About the discount</dt><dd>{discountNote}</dd></div>}
-      {f.discount > 0n && <div className={row}><dt>Taxable subtotal</dt><dd className="num">{formatAmount(f.subtotal - f.discount, f.currency)}</dd></div>}
+      {f.discount > 0n && <div className={row}><dt>Taxable subtotal</dt><dd className="num">{formatAmount(f.subtotal - f.discount)}</dd></div>}
       {/* 179: each tax withheld, and what it is on (before tax): Withholding tax 3% on 10,000.00. Not part of the Total. */}
       {f.withheld?.rows.map((w) => (
         <div key={w.key} className={row} data-withheld-row="">
-          <dt>{w.name}{w.base !== null && <> <span className="text-muted">on {formatAmount(w.base, f.currency)}</span></>}</dt>
-          <dd className="num">−{formatAmount(w.amount, f.currency)}</dd>
+          <dt>{w.name}{w.base !== null && <> <span className="text-muted">on {formatAmount(w.base)}</span></>}</dt>
+          <dd className="num">−{formatAmount(w.amount)}</dd>
         </div>
       ))}
       {withheldNote}
@@ -90,24 +90,24 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
           // Each rate's tax, and what it is on (before tax): VAT 15% on 1,000.00.
           ? f.taxes.map((g) => (
             <div key={g.id} className={row}>
-              <dt>{g.name} <span className="text-muted">on {formatAmount(g.base, f.currency)}</span></dt><dd className="num">{formatAmount(g.tax, f.currency)}</dd>
+              <dt>{g.name} <span className="text-muted">on {formatAmount(g.base)}</span></dt><dd className="num">{formatAmount(g.tax)}</dd>
             </div>
           ))
-          : <div className={row}><dt>Tax</dt><dd className="num">{formatAmount(f.tax, f.currency)}</dd></div>}
+          : <div className={row}><dt>Tax</dt><dd className="num">{formatAmount(f.tax)}</dd></div>}
       <div className="mt-1.5 flex justify-between border-t-2 border-ink pt-3 text-lg font-extrabold"><dt>{totalLabel}</dt><dd className="num">{formatMoney(f.total, f.currency)}</dd></div>
-      {f.inclusive && f.tax !== 0n && <div className={small}><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(f.tax, f.currency)}</dd></div>}
+      {f.inclusive && f.tax !== 0n && <div className={small}><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(f.tax)}</dd></div>}
       {f.inBase && f.inBase.total !== null && (
         <div className={small}><dt>{totalLabel} in {f.inBase.currency}</dt><dd className="num">{formatMoney(f.inBase.total, f.inBase.currency)}</dd></div>
       )}
-      {f.withheld && f.balance && <div className={row} data-withheld-less=""><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>}
+      {f.withheld && f.balance && <div className={row} data-withheld-less=""><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount)}</dd></div>}
       {depositControl ?? (f.deposit !== undefined && f.deposit > 0n && (
-        <div className={row}><dt>Deposit</dt><dd className="num">−{formatAmount(f.deposit, f.currency)}</dd></div>
+        <div className={row}><dt>Deposit</dt><dd className="num">−{formatAmount(f.deposit)}</dd></div>
       ))}
       {f.balance && <div className={`${row} font-semibold`}><dt>{f.balance.label}</dt><dd className="num">{formatMoney(f.balance.amount, f.currency)}</dd></div>}
       {f.balance && f.inBase && f.inBase.balance !== undefined && f.inBase.balance !== null && (
         <div className={small}><dt>{f.balance.label} in {f.inBase.currency}</dt><dd className="num">{formatMoney(f.inBase.balance, f.inBase.currency)}</dd></div>
       )}
-      {f.withheld && !f.balance && <div className={small} data-withheld-less=""><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>}
+      {f.withheld && !f.balance && <div className={small} data-withheld-less=""><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount)}</dd></div>}
       {f.withheld && !f.balance && <div className={`${row} font-semibold`} data-withheld-rest=""><dt>{f.withheld.rest.label}</dt><dd className="num">{formatMoney(f.withheld.rest.amount, f.currency)}</dd></div>}
       {rows}
     </dl>
