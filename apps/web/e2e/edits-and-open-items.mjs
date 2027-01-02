@@ -1622,6 +1622,58 @@ try {
     return `bill ${billNo}: certificate printed from the bill, receipt number now ${receipt}, By tax adds up to ${money(whole)} in ${rows.length} row(s)`;
   }, ["R2"]);
 
+  await step("R4", "a bill with tax withheld typed as a line below zero on withholding payable: taken as typed, the supplier owed that much less, the VAT on the full price, and the line there again when the bill is opened to edit", async () => {
+    const billNo = `E2E-${stamp}-R4`;
+    const says = `withholding payable ${stamp}`;
+    const lineRows = () => $('section[aria-label="Category details"] tbody tr');
+    let total = 0, subtotal = 0;
+    await postDocument("bill", async () => {
+      await choose("#contact_id", BILL_SUPPLIER);
+      await $("#reference").fill(billNo);
+      await choose($('select[aria-label="Category"]').first(), FUEL);
+      await $('[aria-label="Description"]').first().fill(`E2E R4 ${stamp}: a book`);
+      await $('input[aria-label="Amount"]').first().fill("10000");
+      await page.waitForTimeout(300);
+      [total, subtotal] = [cents(await figure("Total")), cents(await figure("Subtotal"))];
+
+      // The line typed as anyone would: the account, what it is, and a minus before the amount.
+      await $('button[data-assist="add-line"]').first().click();
+      const line = lineRows().last();
+      await choose(line.locator('select[aria-label="Category"]'), /^2310\b/);
+      await line.locator('[aria-label="Description"]').fill(says);
+      await line.locator('input[aria-label="Amount"]').fill("-300");
+      await page.waitForTimeout(400);
+      const refused = await refusals();
+      if (/exemption certificate/.test(refused)) throw new Skip(`the supplier holds a withholding exemption certificate, so nothing is withheld: "${refused}"`);
+      check(!(await $("[data-sign-problem]").count()), `the line below zero is refused: "${await textOf($("[data-sign-problem]").first()).catch(() => "")}"`);
+      const note = await textOf(line.locator("[data-typed-withheld]"));
+      check(/credited to 2310\b.*owed this much less/.test(note), `under the line the form says "${note}"`);
+
+      // The price and its VAT stay; the line is a row of its own, and the supplier is owed the rest.
+      check(cents(await figure("Subtotal")) === subtotal && cents(await figure("Total")) === total, `the line changed the subtotal to ${await figure("Subtotal")} or the total to ${await figure("Total")}`);
+      const row = await textOf($("[data-withheld-row]").first());
+      check(row.startsWith(says) && cents(row.slice(row.lastIndexOf("−"))) === -30000, `the totals say of the line: "${row}"`);
+      const owed = await textOf($("[data-withheld-rest]").first());
+      check(/^Owed to the supplier/.test(owed) && cents(owed) === total - 30000, `the totals end with "${owed}", not Owed to the supplier ${money(total - 30000)}`);
+      check(!(await $('section[aria-label="Withholding"]').count()), "the line opened a Withholding card as well");
+    });
+    check((await textOf($("h1 span.num").first())) === billNo, `the bill was posted as ${await textOf($("h1 span.num").first())}, not ${billNo}`);
+    const path = pathOf();
+    check(cents(await figure("Balance due")) === total - 30000, `the saved bill's balance due is ${await figure("Balance due")}, not ${money(total - 30000)}`);
+    const entry = (await cellsOf("main table tr")).filter((cells) => cells.some((c) => /^2310\b|Withholding tax payable/.test(c)));
+    check(entry.some((cells) => cells.some((c) => /^\d[\d,]*\.\d{2}$/.test(c) && cents(c) === 30000)), `the bill's entry has no line of 300.00 on withholding payable: ${JSON.stringify(entry)}`);
+
+    // Opened to edit: the same two lines, the second as it was typed, and nothing in a Withholding card.
+    await open(`${path}/edit`);
+    await discardKept("The bill's edit form");
+    const last = lineRows().last();
+    check((await lineRows().count()) === 2, `the bill opens with ${await lineRows().count()} category lines, not two`);
+    check((await last.locator('[aria-label="Description"]').inputValue()) === says && cents(await last.locator('input[aria-label="Amount"]').inputValue()) === -30000,
+      `the line opens as "${await last.locator('[aria-label="Description"]').inputValue()}" ${await last.locator('input[aria-label="Amount"]').inputValue()}`);
+    check(!(await $('section[aria-label="Withholding"]').count()), "the bill opens with the line in a Withholding card");
+    return `bill ${billNo}: -300.00 typed on withholding payable, total ${money(total)}, balance due ${money(total - 30000)}, and the line there again to edit`;
+  });
+
   // ----- S. A bank deposit out of scope of tax, and the columns of its form -----
   await step("S1", "a bank deposit out of scope of tax: the Tax column goes, nothing is added to what is typed, and the saved deposit says so", async () => {
     await open("/banking/deposits/new");
