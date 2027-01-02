@@ -102,14 +102,16 @@ export function depositTotals(payments: string[], lines: DepositLineInput[], cas
 
 /**
  * The lines the API is sent (blank rows left out), in the API's shape. Out of scope of tax (182, `untaxed`): no line
- * sends its tax code, as the API would keep none.
+ * sends its tax code, as the API would keep none. A class, location or project column turned off for the deposit form
+ * (`off`, Settings › Forms) sends nothing either.
  */
-export function depositLinesBody(lines: DepositLineInput[], untaxed = false): Record<string, string>[] {
+export function depositLinesBody(lines: DepositLineInput[], untaxed = false, off: readonly ("class" | "location" | "project")[] = []): Record<string, string>[] {
+  const hidden = new Set<string>(off.map((kind) => `${kind}_id`));
   return lines.filter((l) => !blankDepositLine(l)).map((l) => {
     const out: Record<string, string> = { account_id: l.account_id, amount: cleanAmount(l.amount) ?? l.amount.trim() };
     for (const k of ["contact_id", "description", "method", "reference", "location_id", "class_id", "project_id", "tax_rate_id"] as const) {
       const v = l[k].trim();
-      if (v && !(untaxed && k === "tax_rate_id")) out[k] = v;
+      if (v && !(untaxed && k === "tax_rate_id") && !hidden.has(k)) out[k] = v;
     }
     if (l.payment_method_id) out.payment_method_id = l.payment_method_id;
     return out;

@@ -129,6 +129,8 @@ final class JournalController extends Controller
         $this->authorizeCompany('journals.create');
         $data = $request->validate([...ManualJournal::rules($this->current->today()), 'reverse_on' => ['nullable', 'date_format:Y-m-d', 'after:date']],
             [...self::MESSAGES, 'reverse_on.after' => 'A journal reverses on a day after its own date.']);
+        // A class, location or project turned off for the journal form (Settings › Forms) is not stored on a line.
+        $data['lines'] = \App\Domain\Sales\FormContent::tracked($this->current->get(), 'journal', $data['lines']);
         $reverseOn = $data['reverse_on'] ?? null;
         if ($reverseOn !== null && $reverseOn > (new DateTimeImmutable($data['date']))->modify('+1 year')->format('Y-m-d')) {
             throw ValidationException::withMessages(['reverse_on' => ['A journal reverses within a year of its date.']]);
@@ -162,6 +164,8 @@ final class JournalController extends Controller
         $this->authorizeCompany('journals.create');
         $data = $request->validate([...ManualJournal::rules($this->current->today()), 'reason' => ['required', 'string', 'min:3', 'max:500']],
             [...self::MESSAGES, 'reason.required' => 'Say what changed and why: it is kept with the edit.']);
+        // As when it was made: a column turned off for the journal form is not stored.
+        $data['lines'] = \App\Domain\Sales\FormContent::tracked($this->current->get(), 'journal', $data['lines']);
         $acknowledge = $this->acknowledged($request);
         if (($blocked = $edit->blockedReason($entry)) !== null) {
             throw ValidationException::withMessages(['entry' => [$blocked]]);

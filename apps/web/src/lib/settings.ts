@@ -1,4 +1,5 @@
 import type { AuthenticatorPolicy, FormField } from "./api";
+import { TRACKED_COLUMNS, TRACKED_FORMS } from "./trackedColumns";
 /**
  * Turns the company settings form into the body of PUT /company. Only fields that are on the form are sent: a field
  * that is locked (disabled once anything is posted) is not submitted, so it is left as it is. An emptied optional
@@ -129,7 +130,10 @@ export const FORM_FIELDS: { key: FormField; label: string; sales: boolean; purch
   { key: "line_account", label: "Income account on each line (otherwise the product's)", sales: true, purchases: false },
 ];
 
-/** Customize from the form: each field for sales and purchases, tracking, and up to three custom fields (empty names dropped). */
+/**
+ * Customize from the form: each field for sales and purchases, tracking, the columns of the bank deposit and journal
+ * entry forms, and up to three custom fields (empty names dropped).
+ */
 export function formContentBody(form: FormData): Record<string, unknown> {
   const on = (name: string) => form.get(name) === "on";
   const pick = (v: FormDataEntryValue | null, allowed: string[]) => (typeof v === "string" && allowed.includes(v) ? v : "off");
@@ -144,6 +148,7 @@ export function formContentBody(form: FormData): Record<string, unknown> {
     track_classes: pick(form.get("track_classes"), ["off", "transaction", "line"]),
     track_locations: pick(form.get("track_locations"), ["off", "transaction", "line"]),
     custom_fields: custom,
+    ...Object.fromEntries(TRACKED_FORMS.map((f) => [f.key, Object.fromEntries(TRACKED_COLUMNS.map((c) => [c.key, on(`${f.key}.${c.key}`)]))])),
   };
 }
 

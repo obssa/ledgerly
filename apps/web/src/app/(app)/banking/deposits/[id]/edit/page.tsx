@@ -1,7 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/Link";
 import { PageTitle } from "@/components/ui";
-import { getBankDeposit, getBankDepositOptions } from "@/lib/data";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
+import { getBankDeposit, getBankDepositOptions, getCompanyDay } from "@/lib/data";
+import { trackedColumns } from "@/lib/trackedColumns";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { DepositForm } from "../../DepositForm";
 
@@ -16,7 +18,7 @@ export default async function EditBankDepositPage({ params, searchParams }: Page
   const { id } = await params;
   const { ack } = await searchParams;
   const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
-  const [deposit, options] = await Promise.all([getBankDeposit(id), getBankDepositOptions(id)]);
+  const [deposit, options, day] = await Promise.all([getBankDeposit(id), getBankDepositOptions(id), getCompanyDay()]);
   if (!deposit || !options) notFound();
   if (!deposit.can.edit) redirect(`/banking/deposits/${encodeURIComponent(id)}`);
 
@@ -24,8 +26,8 @@ export default async function EditBankDepositPage({ params, searchParams }: Page
     <>
       <PageTitle crumbs={[
         <Link key="d" href={`/banking/deposits/${encodeURIComponent(id)}`} className="hover:underline">Deposit {deposit.number}</Link>]}
-        title={`Edit deposit ${deposit.number}`} />
-      <DepositForm options={options} deposit={deposit} acknowledged={acknowledged} />
+        title={`Edit deposit ${deposit.number}`} actions={<CustomizeFormLink section="form-columns" />} />
+      <DepositForm options={options} deposit={deposit} acknowledged={acknowledged} columns={trackedColumns(day.formContent, "bank_deposit")} />
     </>
   );
 }

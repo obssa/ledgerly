@@ -58,6 +58,10 @@ one field at the top, for the whole transaction). The document's page and its PD
 You can also answer this when you create the company: see [Set up your company](guide:getting-started/set-up-your-company#track-by-class-or-location). A new class or location
 can also be added from the form itself. See [Forms and numbering](guide:settings/forms-and-numbering#track-classes-and-locations).
 
+Bank deposits and journal entries need no setting to show them: their lines have a **Class**, a **Location** and a
+**Project** column as soon as there is one to choose. To take a column off either form, untick it under
+**Bank deposit and journal entry** in **Settings › Forms**. See [Forms and numbering](guide:settings/forms-and-numbering#columns-on-the-bank-deposit-and-journal-entry).
+
 ## Turn one off
 
 When a branch closes or a project ends:

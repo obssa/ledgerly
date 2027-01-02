@@ -656,7 +656,9 @@
       "i deposited the day's cash",
       "loan or supplier refund banked on the same slip",
       "what entry does a deposit post",
-      "what is total banked on a deposit"
+      "what is total banked on a deposit",
+      "customize this form on a bank deposit",
+      "take the class column off a deposit"
     ],
     "a-customer-or-supplier-with-something-open": [
       "the customer on my deposit line has open invoices",

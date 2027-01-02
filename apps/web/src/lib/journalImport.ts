@@ -87,6 +87,8 @@ export interface ImportContext {
   prefs: DatePrefs;
   /** The number the first imported line takes on the form (after the lines already there, when they are kept). */
   firstLine?: number;
+  /** The class, location or project columns turned off for the journal entry form: a file's column of one is not read. */
+  off?: readonly ("class" | "location" | "project")[];
 }
 
 /** One journal read from a file: its lines, what could not be placed, and its own date, number, memo and currency if it gives them. */
@@ -147,8 +149,10 @@ export function readJournalRows(rows: string[][], ctx: ImportContext): ImportOut
   const body = filled.slice(headAt + 1);
   const at = new Map<Field, number>();
   const ignored: string[] = [];
+  const off: readonly string[] = ctx.off ?? [];
   fieldsOf(head.cells).forEach((f, i) => {
-    if (f && !at.has(f)) at.set(f, i);
+    if (f && off.includes(f)) ignored.push(`${head.cells[i].trim()} (turned off for this form under Settings, Forms)`);
+    else if (f && !at.has(f)) at.set(f, i);
     else if (!f && head.cells[i].trim() !== "") ignored.push(head.cells[i].trim());
   });
   const cell = (cells: string[], f: Field) => (at.has(f) ? (cells[at.get(f)!] ?? "").trim() : "");

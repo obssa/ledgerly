@@ -20,6 +20,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
+import { TRACKED_COLUMNS, TRACKED_FORMS, trackedColumns } from "@/lib/trackedColumns";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS, CHECKS_SHOWN, QUESTIONS_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentMethod, addPaymentTerm, savePaymentMethod, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
@@ -804,7 +805,8 @@ const DOC_TYPES: Record<string, string> = {
 
 /**
  * Customize (111): which fields the invoice and bill forms show, for sales and for purchases; how classes and
- * locations are tracked (off, one for the whole document, or one per line); and up to three custom fields.
+ * locations are tracked (off, one for the whole document, or one per line); the columns the bank deposit and journal
+ * entry forms show on their lines (2 Jan 2027); and up to three custom fields.
  */
 export function FormContentPanel({ settings }: { settings: Settings }) {
   const [state, action, pending] = useActionState(saveFormContent, undefined);
@@ -856,6 +858,30 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
           <strong>One for the whole transaction</strong>: one choice at the top of the form for all its lines.{" "}
           <strong>Off</strong>: not asked. Changing this keeps what was recorded: a line without its own takes its document&apos;s.
         </p>
+        <h3 id="form-columns" className="mt-5 scroll-mt-20 text-[15px] font-bold">Bank deposit and journal entry</h3>
+        <p className="mt-1 text-[13px] text-muted">
+          The columns the lines of these two forms show. A column turned off is not asked, and a deposit or journal saved after that
+          keeps nothing in it; one saved before keeps what it has until it is edited. A column shows once there is a class,
+          location or project to choose.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="tbl mt-2">
+            <thead><tr><th scope="col">Column</th>{TRACKED_FORMS.map((f) => <th key={f.key} scope="col" className="!text-center">{f.label}</th>)}</tr></thead>
+            <tbody>
+              {TRACKED_COLUMNS.map((col) => (
+                <tr key={col.key}>
+                  <td>{col.label}</td>
+                  {TRACKED_FORMS.map((f) => (
+                    <td key={f.key} className="text-center">
+                      <input type="checkbox" name={`${f.key}.${col.key}`} defaultChecked={trackedColumns(c, f.key)[col.key]}
+                        aria-label={`${col.label}, ${f.label.toLowerCase()} form`} className="size-4" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <h3 className="mt-5 text-[15px] font-bold">Custom fields</h3>
         <p className="mt-1 text-[13px] text-muted">Up to three, such as a PO number or crop year. Leave a name empty to remove it.</p>
         {[0, 1, 2].map((i) => {

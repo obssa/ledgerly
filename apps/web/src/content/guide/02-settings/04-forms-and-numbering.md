@@ -1,6 +1,6 @@
 ---
 title: Forms and numbering
-summary: Choose the fields your sales and purchase forms show, add custom fields, and decide how each kind of document is numbered.
+summary: Choose the fields your sales and purchase forms show, the columns of the bank deposit and journal entry, add custom fields, and decide how each kind of document is numbered.
 ---
 
 **Settings › Forms** keeps your forms as simple as your business needs. Turn on only the fields you use (a discount, a
@@ -50,6 +50,24 @@ December 2026 were moved to **On each line**; switch back here if you prefer it.
 
 The classes and locations themselves are listed under **Settings › Tracking**. See
 [Tracking](guide:settings/tracking).
+
+### Columns on the bank deposit and journal entry
+
+A bank deposit and a journal entry have no sales or purchase side, so they have a small table of their own,
+**Bank deposit and journal entry**. Each line of these two forms can carry a **Class**, a **Location** and a
+**Project**, and all three start ticked.
+
+- Untick a column under **Bank deposit** or **Journal entry** to take it off that form. The other form keeps its own
+  choice.
+- A column that is off is not asked, and nothing is saved in it. A deposit or journal saved before keeps what it has
+  until someone edits it: the edit is saved the way the form is now.
+- A column shows only when there is something to choose: at least one class, location or project under
+  **Settings › Tracking**.
+- **Import lines** on a journal entry does not read a **Class**, **Location** or **Project** column of the file while
+  that column is off, and says so in its note.
+
+**Customize this form**, in the title row of a bank deposit or a journal entry, opens this table. It is for these two
+forms only: a recurring journal keeps all three columns.
 
 ### Add custom fields
 

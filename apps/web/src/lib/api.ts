@@ -305,7 +305,12 @@ export interface FormContent {
   track_classes: "off" | "transaction" | "line";
   track_locations: "off" | "transaction" | "line";
   custom_fields: { name: string; sales: boolean; purchases: boolean; print: boolean }[];
+  /** The columns the bank deposit and the journal entry forms show on their lines (2 Jan 2027). Left out: all shown. */
+  bank_deposit?: Record<TrackedColumn, boolean>;
+  journal?: Record<TrackedColumn, boolean>;
 }
+/** A tracking column of a line: its class, location or project. */
+export type TrackedColumn = "class" | "location" | "project";
 export type FormField = "service_date" | "sku" | "shipping" | "email_cc_bcc" | "message_on_statement" | "discount" | "deposit" | "tags" | "attachments" | "line_account";
 
 /** Amounts are (110): exclusive of tax, inclusive of tax, or out of scope of tax. */

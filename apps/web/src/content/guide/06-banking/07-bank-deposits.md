@@ -32,7 +32,9 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
    the bank kept. Money with VAT or turnover tax in it, such as takings with no invoice behind them, takes a **Tax**
    code: see [Tax on a deposit line](#tax-on-a-deposit-line). A customer or supplier chosen in **Received from** shows
    what they have open under the line: see
-   [A customer or supplier with something open](#a-customer-or-supplier-with-something-open).
+   [A customer or supplier with something open](#a-customer-or-supplier-with-something-open). If your company uses
+   classes, locations or projects, each line has a column for them. **Customize this form**, in the title row, takes
+   off one you do not use: see [Forms and numbering](guide:settings/forms-and-numbering#columns-on-the-bank-deposit-and-journal-entry).
 6. If you kept some cash back, choose where it goes in **Cash back goes to** (petty cash, for example), and type the
    **Cash back amount** and a **Cash back memo**.
 7. Type a **Memo** if the deposit needs one. It can run to several lines.

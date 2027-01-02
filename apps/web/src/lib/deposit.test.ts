@@ -94,6 +94,13 @@ describe("tax codes on other money (171)", () => {
     expect(depositLinesFrom(kept)[0]).toMatchObject({ amount: "1,000.00", tax_rate_id: "v15" });
   });
 
+  it("a class, location or project column turned off for the form is not sent", () => {
+    const lines = [line({ account_id: "eq", amount: "100", class_id: "c1", location_id: "l1", project_id: "p1", description: "Slip 12" })];
+    expect(depositLinesBody(lines)[0]).toEqual({ account_id: "eq", amount: "100", description: "Slip 12", location_id: "l1", class_id: "c1", project_id: "p1" });
+    expect(depositLinesBody(lines, false, ["class", "project"])[0]).toEqual({ account_id: "eq", amount: "100", description: "Slip 12", location_id: "l1" });
+    expect(depositLinesBody(lines, false, ["class", "location", "project"])[0]).toEqual({ account_id: "eq", amount: "100", description: "Slip 12" });
+  });
+
   it("out of scope of tax (182): no line sends or counts its tax code, and the choice is one of the three", () => {
     const lines = [line({ account_id: "eq", amount: "1,000", tax_rate_id: "v15" }), line({ account_id: "fee", amount: "-50" })];
     expect(depositLinesBody(lines, true)).toEqual([{ account_id: "eq", amount: "1000" }, { account_id: "fee", amount: "-50" }]);

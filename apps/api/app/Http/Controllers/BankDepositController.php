@@ -140,7 +140,7 @@ final class BankDepositController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorizeCompany('banking.deposit');
-        $data = $request->validate($this->rules());
+        $data = $this->asTheFormKeeps($request->validate($this->rules()));
         $deposit = $this->deposits->save($data, $request->user()->getKey(), $this->current->membership());
 
         return response()->json($this->present($deposit), 201);
@@ -151,7 +151,7 @@ final class BankDepositController extends Controller
     {
         $this->authorizeCompany('banking.deposit');
         $replaces = $this->find($bankDeposit);
-        $data = $request->validate([...$this->rules(), 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+        $data = $this->asTheFormKeeps($request->validate([...$this->rules(), 'reason' => ['required', 'string', 'min:3', 'max:500']]));
         $deposit = $this->deposits->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']), $this->acknowledged($request));
 
         return response()->json($this->present($deposit));
@@ -165,6 +165,20 @@ final class BankDepositController extends Controller
 
         return response()->json($this->present($this->deposits->void($deposit, trim($data['reason']), $request->user()->getKey(), $this->current->membership(),
             $this->acknowledged($request))));
+    }
+
+    /**
+     * The deposit as its form keeps it: a class, location or project the company turned off for the deposit form
+     * (Settings › Forms) is not stored on a line, whatever was sent.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function asTheFormKeeps(array $data): array
+    {
+        return is_array($data['lines'] ?? null)
+            ? [...$data, 'lines' => \App\Domain\Sales\FormContent::tracked($this->current->get(), 'bank_deposit', $data['lines'])]
+            : $data;
     }
 
     /** One of the company's deposits, loaded through the company-scoped model after the permission check (CLAUDE.md rules 2 and 4). */
