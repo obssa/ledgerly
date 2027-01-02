@@ -209,7 +209,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const quote = kind === "quote" || kind === "sales_order" || purchase || requisition;
   // A quote already sent, or an order already confirmed, is revised: its earlier version is kept, with what changed.
   const revision = quote && draft !== undefined && draft.status !== "draft";
-  // A posted invoice, bill, expense or cash sale corrected in place: it keeps its number and shows the new figures; the version before stays in its History.
+  // A posted invoice, bill, expense or cash sale corrected in place: it keeps its number (unless another is typed) and shows the new figures; the version before stays in its History.
   const correcting = (kind === "invoice" || kind === "bill" || kind === "expense" || kind === "sales_receipt") && draft !== undefined && draft.status === "posted";
   const [state, action, pending] = useActionState(kind === "bill" ? createBill : kind === "expense" ? createExpense : kind === "sales_receipt" ? createSalesReceipt
     : requisition ? saveRequisition : purchase ? savePurchaseOrder : quote ? saveQuote : createInvoice, undefined);
@@ -925,8 +925,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           <Card label="Editing a posted document" className="border-brand/40 bg-brand-tint/40">
             <h2 className="text-[17px] font-bold">Editing a posted {words.noun}</h2>
             <p className="mt-1.5 max-w-[760px] text-[13px] text-muted">
-              Change what is wrong and save: the books and every report show the new figures. The {words.noun} keeps its number, and its
-              history keeps the version before this change with your name, the time and the reason.
+              Change what is wrong and save: the books and every report show the new figures. The {words.noun} keeps its number unless
+              you type another, and its history keeps the version before this change with your name, the time and the reason.
             </p>
             <div className="mt-3 max-w-[640px]">
               <label className="field-label" htmlFor="reason">Reason for the change</label>
@@ -1049,12 +1049,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               </>
             )}
             {/* Our own number: the next in the sequence for the document's date, or the person's own, checked as it is
-                typed (Custom transaction numbers; each once). A bill has two: the supplier's (Bill no.) and ours. */}
-            {!revision && !correcting && (
+                typed (Custom transaction numbers; each once). A bill has two: the supplier's (Bill no.) and ours. Posted
+                (or sent, or confirmed) it still takes another: the one it had stays in its history. */}
+            {!(requisition && revision) && (
               <NumberField key={numberKey} type={kind} label={kind === "bill" ? "Our no." : words.numberLabel} date={requisition ? undefined : issueDate}
                 saved={draft?.number ?? ""} suggested={suggested} suggestedFor={today} manual={manual} custom={custom} exceptId={draft?.id}
                 locked={requisition && draft ? "A requisition keeps the number it was given." : undefined} invalid={bad("number")}
-                what={kind === "bill" ? "Ours, for your records." : undefined} />
+                what={kind === "bill" ? "Ours, for your records." : undefined} history={revision || correcting} />
             )}
             {!requisition && <div>
               <label className="field-label" htmlFor="issue_date">{({ invoice: "Invoice date", bill: "Bill date", expense: "Payment date", sales_receipt: "Sale date", quote: "Quote date",
@@ -1455,8 +1456,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 )}
                 <p className="mt-3 text-[13px] text-muted">
                   {kind === "bill" ? "The Bill no. is the supplier's; Our no. is the next in the sequence, or your own."
-                    : kind === "expense" && correcting ? "The expense keeps its number."
-                    : kind === "sales_receipt" && correcting ? "The cash sale keeps its number."
+                    : kind === "expense" && correcting ? "The expense keeps its number unless you type another."
+                    : kind === "sales_receipt" && correcting ? "The cash sale keeps its number unless you type another."
                     : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
                   {kind === "invoice"
                     ? "Where e-invoicing applies, posting also queues it for the tax authority."

@@ -7,9 +7,10 @@ import { renumberDocument } from "@/app/(app)/renumber-actions";
 import { LineText } from "@/components/LineText";
 
 /**
- * Another number for a posted document, from the More menu's pop-up. A posted invoice or credit note changes its
- * number, and a bill or supplier credit the supplier's number (its Bill no.), with a reason; the number before stays
- * in the history. Behind a menu and asked for a reason, so it is never changed by accident.
+ * Another number for a posted document, from the More menu's pop-up. A posted invoice, credit note, expense or cash
+ * sale changes its number, and a bill or supplier credit the supplier's number (its Bill no.), with a reason; the
+ * number before stays in the history. Behind a menu and asked for a reason, so it is never changed by accident. (The
+ * edit form of a posted document carries its number too: another typed there is taken with the edit.)
  */
 export function ChangeNumber({ id, current, field, noun }: { id: string; current: string; field: "number" | "reference"; noun: string }) {
   const [state, action, pending] = useActionState(renumberDocument, undefined);

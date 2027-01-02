@@ -280,7 +280,8 @@ The rest is in the **More** menu:
 
 ![The More menu open on a posted invoice](shot:sales-invoice-more)
 
-- **Change number** gives the invoice another number, with a reason kept under **Activity**.
+- **Change number** gives the invoice another number, with a reason kept under **Activity**. When you edit a posted
+  invoice, you can also type another number in **Invoice no.** on the form: it is taken with your other changes.
 - **Make recurring** sets it up as a recurring invoice. See [Recurring invoices](guide:sales/recurring-invoices).
 - **Send to more customers** makes a copy of this invoice for each customer you tick, dated the same day and due by
   their own terms. Tick **Post them now** to post them, or leave them as drafts. All are made, or none.

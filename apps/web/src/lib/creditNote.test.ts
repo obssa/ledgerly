@@ -52,6 +52,13 @@ describe("the edit of a posted credit note, as sent", () => {
       });
   });
 
+  it("sends the number the form shows, so another one typed is taken with the edit", () => {
+    const body = creditNoteEditBody(form([["contact_id", "c1"], ["currency", "ETB"], ["issue_date", "2026-11-10"], ["notes", "Returned"], ["reason", "Wrong price"],
+      ["number", " CN-BOOK-12 "], ["lines", lines]]));
+    expect(body.number).toBe("CN-BOOK-12");
+    expect("number" in creditNoteEditBody(form([["contact_id", "c1"], ["currency", "ETB"], ["issue_date", "2026-11-10"], ["notes", "Returned"], ["reason", "Wrong price"], ["lines", lines]]))).toBe(false);
+  });
+
   it("sends the class and location when the form has them, and no version it does not know", () => {
     const body = creditNoteEditBody(form([["contact_id", "c1"], ["currency", "USD"], ["issue_date", "2026-11-10"], ["notes", "Returned"], ["reason", "Wrong price"],
       ["class_id", "k1"], ["location_id", "l1"], ["lock_version", ""], ["lines", lines]]));

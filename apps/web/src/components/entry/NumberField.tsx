@@ -16,11 +16,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  *  - Typed, it is checked as it is typed: one already used is said at once, with the next free one to take instead.
  *    Saving checks again.
  *  - From a book (manual numbering) there is no next number: it is always typed.
+ *  - Already in the books, or with the other party (a posted document being edited, a sent quote or a confirmed order
+ *    being revised): it keeps its number unless another is typed, and the one it had stays in its history.
  *
  * An untouched number is not kept with an unfinished form (data-draft="off"): when the form opens again it shows the
  * next number as it is then, never one that has been taken since.
  */
-export function NumberField({ type, label, date, saved = "", suggested, suggestedFor = "", manual, custom, exceptId, locked, invalid, what }: {
+export function NumberField({ type, label, date, saved = "", suggested, suggestedFor = "", manual, custom, exceptId, locked, invalid, what, history = false }: {
   /** The kind of document, as the API names it ("invoice", "expense", "vendor_credit"). */
   type: string;
   label: string;
@@ -42,6 +44,8 @@ export function NumberField({ type, label, date, saved = "", suggested, suggeste
   invalid?: boolean;
   /** What this number is, where the form has two (a bill's own number beside the supplier's). */
   what?: string;
+  /** Posted, sent or confirmed already: a number typed here replaces it, and the one it had is kept in its history. */
+  history?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [next, setNext] = useState(saved ? "" : suggested);
@@ -105,6 +109,7 @@ export function NumberField({ type, label, date, saved = "", suggested, suggeste
   const flagged = invalid || taken;
 
   const hint = locked ? locked
+    : saved && history ? (readOnly ? "It keeps its number." : "It keeps this number unless you type another: each number once, and the one it had stays in its history.")
     : saved ? (readOnly ? "Given when it was first saved." : "Given when it was first saved. Type another to change it: each number once.")
     : manual ? "From your book: each number once."
     : !custom ? "Next in the sequence."

@@ -11,8 +11,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * POST documents/{document}/number: another number for a posted invoice, credit note, bill or supplier credit, kept
- * in its history (RenumberDocument, 117). The same permission as editing a posted document.
+ * POST documents/{document}/number: another number for a posted invoice, credit note, bill, supplier credit, expense
+ * or cash sale, kept in its history (RenumberDocument, 117 and 177). The same permission as editing a posted document.
  */
 final class RenumberController extends Controller
 {

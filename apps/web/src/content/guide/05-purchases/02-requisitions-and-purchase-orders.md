@@ -136,7 +136,7 @@ it and its goods received notes) and **Files**. To keep the supplier's quotation
 
 > [!TIP]
 > To change an issued order (a new price, one more line), click **Revise**. The supplier already has the order, so
-> saving keeps the earlier version with what changed, and the number stays. You can revise until goods are received or
+> saving keeps the earlier version with what changed, and the number stays unless you type another. You can revise until goods are received or
 > a bill is made from it.
 
 ## See what is still to come

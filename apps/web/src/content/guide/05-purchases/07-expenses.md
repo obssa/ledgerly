@@ -129,7 +129,7 @@ by**, the lines and the **Total paid**, with the journal entry it posted below. 
 withheld** with the receipt number and **Print it** for the withholding certificate, and the totals end with **Paid to
 the supplier**. The status is **Paid** (or **Draft** or
 **Void**). The bar at the top has **Edit** (or, on a draft, **Post expense** and **Edit draft**) and a **More** menu
-with **Print**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
+with **Print**, **Change number**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
 **Activity** (who recorded, edited or voided it, with every earlier version), **Files** and **Tags**. To add a photo of
 the receipt, click **Files**, then **Choose files**.
 
@@ -146,14 +146,26 @@ the receipt, click **Files**, then **Choose files**.
 ### Edit a posted expense
 
 1. Open the expense and click **Edit**, in the bar at the top or in **More › Fix a mistake**.
-2. Change what is wrong: **Paid to**, the **Receipt number**, **Paid from**, **Payment method**, the **Payment date**, the
-   **Currency**, the lines, the amounts, the tax or the **Notes**.
+2. Change what is wrong: **Paid to**, the **Receipt number**, the **Expense no.**, **Paid from**, **Payment method**, the
+   **Payment date**, the **Currency**, the lines, the amounts, the tax or the **Notes**.
 3. Type the **Reason for the change**, for example "The receipt says 2,500, not 2,000".
 4. Click **Save changes**.
 
 The expense and its entry keep their numbers and show the new figures. An edit is not a reversal: the expenses list,
 the ledger, the account's register and the reports show the expense once, as it stands. The version before stays in
 its **Activity**, with who changed it, when and why. A posted expense is never turned back into a draft.
+
+### Change the number of a posted expense
+
+A posted expense can take another number, for example the one on your payment voucher.
+
+- To change only the number: click **More**, then **Change number**. Type the new number and why, and click **Save new
+  number**. The amounts and the books stay as they are.
+- To change it with other things: click **Edit** and type the new number in **Expense no.** with your other changes.
+
+Each number is used once: one that another expense already has is refused while you type it. The number it had stays in
+its **Activity**, with who changed it, when and why. A void expense keeps its number. Where your company keeps to the
+sequence (Settings, Numbering, with custom numbers off), the number cannot be typed.
 
 ### When Evenbooks asks before an edit or a void
 

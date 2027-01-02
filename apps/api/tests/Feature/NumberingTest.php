@@ -144,18 +144,23 @@ final class NumberingTest extends TestCase
         $this->approve($id)->assertOk()->assertJsonPath('number', 'A-000123');
     }
 
-    public function test_a_posted_number_never_changes_and_voiding_keeps_it(): void
+    public function test_a_posted_number_changes_only_when_another_is_typed_on_its_edit_and_voiding_keeps_it(): void
     {
         // Not cleared by the tax authority (the Ethiopian connector keeps it queued), so editing and voiding are open.
         config(['einvoicing.force_sandbox' => false]);
         $this->company(['fiscal_year_start_month' => 7]);
         $id = $this->draft()->json('id');
         $this->approve($id)->assertOk();
-
-        $this->putJson("/api/v1/invoices/{$id}", $this->body(['number' => 'INV-9999', 'reason' => 'Renumber']), $this->h)
-            ->assertUnprocessable()->assertJsonValidationErrors('number');
-        $this->postJson("/api/v1/invoices/{$id}/void", ['reason' => 'Entered twice'], $this->h)->assertOk();
         $this->assertSame('INV-11-2026-0001', $this->owner()->table('documents')->where('id', $id)->value('number'));
+
+        // 177: another number typed on the edit of a posted invoice is taken, with the edit's reason (it was refused
+        // before). NumberChangeTest has the history, the audit record and the refusal of a number already used.
+        $this->putJson("/api/v1/invoices/{$id}", $this->body(['number' => 'INV-9999', 'reason' => 'Renumber']), $this->h)
+            ->assertOk()->assertJsonPath('number', 'INV-9999');
+
+        // Voiding never changes it: the number is kept.
+        $this->postJson("/api/v1/invoices/{$id}/void", ['reason' => 'Entered twice'], $this->h)->assertOk();
+        $this->assertSame('INV-9999', $this->owner()->table('documents')->where('id', $id)->value('number'));
     }
 
     /** @param array<string, mixed> $settings */

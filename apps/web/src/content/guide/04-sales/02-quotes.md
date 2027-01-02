@@ -124,7 +124,8 @@ sent quote is marked accepted first.
 ## Change or cancel a quote
 
 - A draft: click **Edit draft**, change what you need and save.
-- A sent quote: click **Revise**. Evenbooks keeps the earlier version with what changed, and the number stays. Type
+- A sent quote: click **Revise**. Evenbooks keeps the earlier version with what changed, and the number stays unless
+  you type another in **Quote no.** (each number once; the earlier version keeps the one it had). Type
   what changed in **What changed (kept with the earlier version)** and click **Save the revision**. The quote's page
   then says how many times it was revised.
 - To withdraw it: click **More**, then **Cancel the quote**. Type the reason and click **Cancel the quote**.

@@ -7,7 +7,8 @@ import { refresh } from "next/cache";
 import { getSession } from "@/lib/session";
 
 /**
- * Another number for a posted invoice, credit note, bill or supplier credit (API 117, RenumberDocument). The API checks
+ * Another number for a posted invoice, credit note, bill, supplier credit, expense or cash sale (API 117 and 177,
+ * RenumberDocument). The API checks
  * the permission, that the number is free, the tax authority and a closed period, saves the version as it was and
  * records the change in the audit log; a bill's is the supplier's number (its Bill no.).
  */

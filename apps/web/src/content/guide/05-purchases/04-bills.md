@@ -228,6 +228,7 @@ top of its page, which stays in sight while you scroll:
 - **More** has the rest, and lists only what can be done with the bill as it is:
   - **Schedule payment**: see [Pay suppliers](guide:purchases/pay-suppliers).
   - **Change number**: correct the supplier's **Bill no.** with a reason. The amounts and the books stay as they are.
+    To change **Our no.** on a posted bill, click **Edit** and type another: the one it had stays in its history.
   - **Fix a mistake**: the ways to put the bill right for the state it is in (below).
   - **Record a supplier credit**: see [Supplier credits](guide:purchases/supplier-credits).
   - **Landed cost**: on a posted bill for freight, duty or clearing, add its cost to the goods another bill brought in.

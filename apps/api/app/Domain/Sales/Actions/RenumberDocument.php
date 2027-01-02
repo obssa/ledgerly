@@ -17,10 +17,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Gives a posted document another number, without losing the old one (117):
+ * Gives a posted document another number, without losing the old one (117, and 177 for expenses and cash sales):
  *
- *   - invoices and credit notes change our number; bills and supplier credits change the supplier's number, which is
- *     what a bill shows as its Bill no. (ours stays in the background, in sequence);
+ *   - invoices, credit notes, expenses and cash sales change our number; bills and supplier credits change the
+ *     supplier's number, which is what a bill shows as its Bill no. Their own number (Our no.) changes too when it is
+ *     asked for by name ($ours), as the edit form of a posted bill does;
  *   - the document as it stood is saved to document_versions first, in the same transaction (the database refuses a
  *     renumber without it), and an audit record keeps from, to, who and why;
  *   - the ledger is not touched: the journal entry is the same, and reports read the number from the document.
@@ -35,6 +36,7 @@ final class RenumberDocument
     public const FIELDS = [
         'invoice' => ['number', 'invoice'], 'credit_note' => ['number', 'credit note'],
         'bill' => ['reference', 'bill'], 'vendor_credit' => ['reference', 'supplier credit'],
+        'expense' => ['number', 'expense'], 'sales_receipt' => ['number', 'cash sale'],   // 177
     ];
 
     public function __construct(
@@ -52,13 +54,17 @@ final class RenumberDocument
             && ! EInvoiceSubmission::query()->where('document_id', $document->getKey())->whereIn('status', ['cleared', 'submitted'])->exists();
     }
 
-    public function handle(Document $document, string $to, string $reason, ?int $lockVersion, string $userId, Membership $membership): Document
+    /** @param bool $ours our own number, whatever the type: a bill's or a supplier credit's Our no., not the supplier's number */
+    public function handle(Document $document, string $to, string $reason, ?int $lockVersion, string $userId, Membership $membership, bool $ours = false): Document
     {
         if (! isset(self::FIELDS[$document->type])) {
-            throw new LedgerException('Only invoices, credit notes, bills and supplier credits take another number.');
+            throw new LedgerException('Only invoices, credit notes, bills, supplier credits, expenses and cash sales take another number this way.');
         }
         [$field, $noun] = self::FIELDS[$document->type];
         $label = $field === 'reference' ? ucfirst($noun) . ' no.' : ucfirst($noun) . ' number';
+        if ($ours && $field === 'reference') {
+            [$field, $label] = ['number', "own number of the {$noun}"];
+        }
         $to = trim($to);
         if (! $document->isPosted()) {
             throw new LedgerException(
@@ -85,7 +91,7 @@ final class RenumberDocument
             }
         }
 
-        if ($document->type === 'bill') {
+        if ($document->type === 'bill' && $field === 'reference') {
             // One of a kind per supplier, as when the bill was entered.
             app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $document->contact_id, $to, $document->getKey(), field: 'number');
         }

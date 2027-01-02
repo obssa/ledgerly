@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * invoice's (SaveInvoiceDraft::calculate). Neither posts anything and neither is owed: amount_due stays 0.
  *
  * A quote can be revised while it waits for the customer's answer, a sales order after it is confirmed: the
- * version the customer saw is kept first in document_versions, with the reason, and the number stays.
+ * version the customer saw is kept first in document_versions, with the reason, and the number stays unless another
+ * is typed: a free one is taken, on the terms of a renumber (177), so the earlier number is in that version.
  */
 final class SaveQuote
 {
@@ -70,25 +71,36 @@ final class SaveQuote
             \App\Domain\Sales\LineSigns::assertStockQuantities($type, $data['lines']);
             $calc = $this->drafts->calculate($data);
             \App\Domain\Sales\LineSigns::assertTotal($type, $calc['totals']['total']);   // a line may be below zero, the total not
-            // Once it has gone to the customer (or been confirmed) its number stays; a draft takes a typed number in manual mode.
-            $calc['header']['number'] = $document !== null && $document->status !== 'draft'
-                ? $document->number
-                : $this->drafts->draftNumber($data, $document, $type);
+            // A saved one keeps its number unless another is typed (draftNumber): each number once, and only where the
+            // company allows its own numbers. That holds once it has gone to the customer or been confirmed too (below).
+            $calc['header']['number'] = $this->drafts->draftNumber($data, $document, $type);
             // The customer's PO number (reference) stays on a quote or an order: it prints and carries to the invoice (step 6).
             unset($calc['header']['paid_from_account_id'], $calc['header']['payment_method'], $calc['header']['payment_method_id']);
 
             $revised = $document !== null && $document->status !== 'draft';
+            $before = $document?->only(['number', 'status', 'total']);
             if ($revised) {
-                DocumentVersion::query()->create([
+                $version = [
                     'document_id' => $document->getKey(),
                     'version' => (int) DocumentVersion::query()->where('document_id', $document->getKey())->max('version') + 1,
                     'snapshot' => $document->load('lines')->toArray(),   // what the customer saw
                     'reason' => isset($data['reason']) && mb_strlen(trim((string) $data['reason'])) >= 3 ? trim((string) $data['reason']) : 'Revised',
                     'edited_by' => $userId,
-                ]);
+                ];
+                if ($calc['header']['number'] !== $document->number) {
+                    // Another number typed on a revision (177). The database lets a number change past draft only as a
+                    // renumber: the version holding the old number saved in this transaction, at the database's own time
+                    // (created_at defaults to now(), which is how 117 knows it), and then the number alone. The rest of
+                    // the revision follows as for any other.
+                    DB::table('document_versions')->insert(['company_id' => $document->company_id,
+                        ...$version, 'snapshot' => json_encode($version['snapshot'], JSON_THROW_ON_ERROR)]);
+                    $document->number = $calc['header']['number'];
+                    $document->save();
+                } else {
+                    DocumentVersion::query()->create($version);
+                }
             }
 
-            $before = $document?->only(['number', 'status', 'total']);
             $document ??= new Document(['type' => $type, 'created_by' => $userId]);
             if ($source !== null) {
                 $document->forceFill(['source_document_id' => $source->getKey()]);

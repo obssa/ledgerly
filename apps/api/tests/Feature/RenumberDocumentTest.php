@@ -11,7 +11,8 @@ use Tests\TestCase;
 
 /**
  * Another number for a posted document (117, RenumberDocument): invoices and credit notes change
- * our number, bills and supplier credits the supplier's (a bill's Bill no.). The old number stays in the document's
+ * our number (expenses and cash sales too: 177, NumberChangeTest), bills and supplier credits the supplier's (a bill's
+ * Bill no.). The old number stays in the document's
  * history and the audit log; the ledger does not move; a void document, a number registered with the tax authority,
  * and a number already used are refused. Roles: PermissionMatrixTest. Database rules: T152.
  */
@@ -98,7 +99,8 @@ final class RenumberDocumentTest extends TestCase
     public function test_void_draft_and_other_types_keep_their_numbers(): void
     {
         $this->renumber($this->c['draft'], ['number' => 'X-1', 'reason' => 'Try'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
-        $this->renumber($this->c['expense'], ['number' => 'X-2', 'reason' => 'Try'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
+        // A quote or an order takes another number where it is revised, not here.
+        $this->renumber($this->c['quote'], ['number' => 'X-2', 'reason' => 'Try'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
         $this->postJson("/api/v1/invoices/{$this->c['draft']}/approve", [], $this->h)->assertOk();
         $this->postJson("/api/v1/invoices/{$this->c['draft']}/void", ['reason' => 'Entered twice'], $this->h)->assertOk();
         $this->renumber($this->c['draft'], ['number' => 'X-3', 'reason' => 'Try'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');

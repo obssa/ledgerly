@@ -110,7 +110,7 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
       <PageTitle crumbs={eyebrow("Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} purchase order {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} actions={<CustomizeFormLink />} />
       {doc.status !== "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-          The supplier has this order. Saving keeps the earlier version, with what changed, and the number stays.
+          The supplier has this order. Saving keeps the earlier version, with what changed, and the number stays unless you type another.
         </p>
       )}
       <InvoiceForm options={options} kind="purchase_order" draft={doc} />

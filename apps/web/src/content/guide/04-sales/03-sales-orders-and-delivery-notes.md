@@ -106,7 +106,7 @@ from, its invoices and delivery notes) and **Files**. To keep a file with the or
 signed copy), click **Files**, then **Choose files**.
 
 A confirmed order can still be revised while nothing has been delivered or invoiced: click **Revise**. Saving keeps the
-earlier version with what changed, and the number stays.
+earlier version with what changed, and the number stays unless you type another.
 
 ## Take a deposit on the order
 

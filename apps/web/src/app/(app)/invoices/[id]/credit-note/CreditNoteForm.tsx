@@ -121,8 +121,8 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           <Card label="Editing a posted credit note" className="border-brand/40 bg-brand-tint/40">
             <h2 className="text-[17px] font-bold">Editing a posted credit note</h2>
             <p className="mt-1.5 max-w-[760px] text-[13px] text-muted">
-              Change what is wrong and save: the books and every report show the new figures. The credit note keeps its number and shows
-              the new figures; the version before stays in its History, with your name, the time and the reason.
+              Change what is wrong and save: the books and every report show the new figures. The credit note keeps its number unless
+              you type another; the version before stays in its History, with your name, the time and the reason.
             </p>
             <div className="mt-3 max-w-[640px]">
               <label className="field-label" htmlFor="reason">What changed and why</label>
@@ -136,10 +136,12 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         {posted && (
           <>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 text-sm">
-            <div>
-              <dt className="text-[13px] text-muted">Credit note</dt>
-              <dd className="num font-semibold">{posted.number ?? "—"}</dd>
-            </div>
+            {!numbering && (
+              <div>
+                <dt className="text-[13px] text-muted">Credit note</dt>
+                <dd className="num font-semibold">{posted.number ?? "—"}</dd>
+              </div>
+            )}
             <div>
               <dt className="text-[13px] text-muted">Customer</dt>
               <dd><Link href={`/customers/${encodeURIComponent(posted.customer.id)}`} className="font-semibold hover:underline">{posted.customer.name}</Link></dd>
@@ -165,11 +167,11 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
             <TheirNumberField type="vendor_credit" contactId={invoice.contact?.id ?? ""} exceptId={editing?.id} label="Supplier's credit note number"
               hint="As printed on their credit note" defaultValue={editing?.reference ?? ""} invalid={Boolean(state?.fields?.reference)} />
           )}
-          {/* Ours: a posted credit note keeps its number (shown above), so the field is for a new one or a draft. */}
-          {!posted && numbering && (
-            <NumberField type={bill ? "vendor_credit" : "credit_note"} label={bill ? "Our no." : "Credit note no."} date={issueDate} saved={editing?.number ?? ""}
+          {/* Ours. A posted credit note keeps its number unless another is typed: the one it had stays in its history. */}
+          {numbering && (
+            <NumberField type={bill ? "vendor_credit" : "credit_note"} label={bill ? "Our no." : "Credit note no."} date={issueDate} saved={posted?.number ?? editing?.number ?? ""}
               suggested={manualNumbers ? "" : numbering.next_number} suggestedFor={today} manual={manualNumbers} custom={numbering.allow_custom ?? true}
-              exceptId={editing?.id} invalid={Boolean(state?.fields?.number)} what={bill ? "Ours, for your records." : undefined} />
+              exceptId={editing?.id} invalid={Boolean(state?.fields?.number)} what={bill ? "Ours, for your records." : undefined} history={Boolean(posted)} />
           )}
           <div>
             <label className="field-label" htmlFor="issue_date">Date</label>

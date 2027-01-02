@@ -65,7 +65,9 @@ final class SalesReceiptController extends Controller
                 'edit' => $receipt->isEditable() && $records,
                 'post' => $receipt->isEditable() && $records,
                 // A posted cash sale edited in place (EditPostedInvoice): allowed for this member, and nothing in the way.
-                'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null],
+                'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
+                // 177: another number for a posted cash sale, the old one kept in its history (RenumberDocument).
+                'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($receipt)],
         ], $status);
     }
 
@@ -168,7 +170,6 @@ final class SalesReceiptController extends Controller
             }
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
             $data = $this->validated($request, keep: $salesReceipt->payment_method_id);
-            unset($data['number']);   // a posted cash sale keeps its number: one sent with an edit is not read
 
             return $this->present($edit->handle($salesReceipt, $data, $reason, $request->user()->getKey(), $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name', 'einvoiceSubmissions']));
