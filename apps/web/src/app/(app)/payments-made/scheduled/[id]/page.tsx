@@ -45,8 +45,8 @@ export default async function ScheduledPaymentPage({ params, searchParams }: Pag
           <Card className="!p-2" label="Bills">
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">Ref</th><th scope="col">Bill no.</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance</th>
-                  <th scope="col" className="!text-right">This payment</th></tr></thead>
+                <thead><tr><th scope="col">Ref</th><th scope="col">Bill no.</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance ({plan.currency})</th>
+                  <th scope="col" className="!text-right">This payment ({plan.currency})</th></tr></thead>
                 <tbody>
                   {plan.bills.length === 0 && <tr><td colSpan={5} className="text-muted">No bills.</td></tr>}
                   {plan.bills.map((b) => (
@@ -59,7 +59,7 @@ export default async function ScheduledPaymentPage({ params, searchParams }: Pag
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(plan.amount)}</td></tr></tfoot>
+                <tfoot><tr className="font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatMoney(plan.amount, plan.currency)}</td></tr></tfoot>
               </table>
             </div>
           </Card>

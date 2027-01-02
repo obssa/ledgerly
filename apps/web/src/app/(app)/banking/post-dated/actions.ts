@@ -45,8 +45,14 @@ export async function presentPostDatedCheque(_: FormState | undefined, form: For
     const amount = typeof value === "string" ? value.replace(/[\s,]/g, "") : "";
     if (key.startsWith("alloc:") && amount !== "" && Number(amount) !== 0) allocations.push({ document_id: key.slice("alloc:".length), amount });
   }
+  // In another currency through an account in the company's: the rate, and what the account moved when it was typed.
+  const money: { fx_rate?: string; account_amount?: string } = {};
+  for (const name of ["fx_rate", "account_amount"] as const) {
+    const v = (text(form, name) ?? "").replace(/[\s,]/g, "");
+    if (v !== "" && Number(v) !== 0) money[name] = v;
+  }
   try {
-    await ledgerly.presentPostDatedCheque(text(form, "id") ?? "", allocations, ctx);
+    await ledgerly.presentPostDatedCheque(text(form, "id") ?? "", allocations, ctx, money);
   } catch (error) {
     return refusal(error);
   }

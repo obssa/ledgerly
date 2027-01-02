@@ -7,7 +7,8 @@ import { Dt } from "@/components/Dt";
 import type { PostDatedCheques } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { parse, toString } from "@/lib/decimal";
-import { formatAmount } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
+import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import type { FormState } from "@/lib/forms";
 import { cancelPostDatedCheque, presentPostDatedCheque, recordPostDatedCheque } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
@@ -88,6 +89,15 @@ function firstFill(amount: string, docs: Cheque["open_documents"]): Record<strin
 }
 
 /**
+ * A cheque in another currency through an account in the company's: the rate it is booked at today, filled in, and
+ * what the account moves at it (or typed from the bank slip, and the rate follows), as on any such payment.
+ */
+function ChequeRate({ cheque, base }: { cheque: Cheque; base: string }) {
+  const rate = usePaymentRate({ base, currency: cheque.currency, date: todayIn(), amount: cheque.amount, cross: true });
+  return <PaymentRateFields r={rate} base={base} currency={cheque.currency} amount={cheque.amount} verb={cheque.direction === "in" ? "received" : "paid"} accountName={cheque.account.name} />;
+}
+
+/**
  * Present a held cheque on or after its date, applied to the customer's invoices (received) or the supplier's bills
  * (written) chosen here; or cancel it with a reason.
  */
@@ -111,7 +121,7 @@ export function ChequeStep({ cheque }: { cheque: Cheque }) {
                 <label key={d.id} className="flex items-center justify-between gap-2">
                   <span>
                     <span className="num font-semibold">{d.reference ?? d.number}</span>
-                    <span className="block text-muted">{d.due_date ? <>Due <Dt v={d.due_date} /></> : <Dt v={d.issue_date} />} · owes <span className="num">{formatAmount(d.amount_due)}</span></span>
+                    <span className="block text-muted">{d.due_date ? <>Due <Dt v={d.due_date} /></> : <Dt v={d.issue_date} />} · owes <span className="num">{formatMoney(d.amount_due, cheque.currency)}</span></span>
                   </span>
                   <input className="field num w-[110px] text-right text-[13px]" name={`alloc:${d.id}`} inputMode="decimal" defaultValue={fill[d.id]}
                     aria-label={`Amount applied to ${d.reference ?? d.number}`} />
@@ -122,6 +132,7 @@ export function ChequeStep({ cheque }: { cheque: Cheque }) {
           ) : (
             <p className="text-[12.5px] text-muted">No open {noun} of theirs in {cheque.currency}: the payment stays unapplied until you apply it.</p>
           )}
+          {cheque.through_currency && <ChequeRate cheque={cheque} base={cheque.through_currency} />}
           <button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={presenting}>{presenting ? "Presenting…" : "Present"}</button>
         </ActionForm>
       )}

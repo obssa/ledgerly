@@ -91,7 +91,7 @@ function ApplyOne({ credit, owed, payable, onDone }: { credit: OpenItemLine; owe
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">{payable ? "Owed to the supplier" : "Owed by the customer"}</th><th scope="col">Date</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="!text-right">Apply</th></tr>
+                <tr><th scope="col">{payable ? "Owed to the supplier" : "Owed by the customer"}</th><th scope="col">Date</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance ({credit.currency})</th><th scope="col" className="!text-right">Apply ({credit.currency})</th></tr>
               </thead>
               <tbody>
                 {owed.map((o, i) => (
@@ -115,8 +115,8 @@ function ApplyOne({ credit, owed, payable, onDone }: { credit: OpenItemLine; owe
               <DateInput className="field" id="apply_date" name="date" defaultValue={today < earliest ? earliest : today} min={earliest} max={today} required />
             </div>
             <dl className="flex gap-5 text-sm">
-              <div><dt className="text-muted">Applied</dt><dd className="num font-semibold">{formatAmount(totals.applied)}</dd></div>
-              <div><dt className="text-muted">Credit left</dt><dd className={`num font-semibold ${over ? "text-bad" : ""}`}>{formatAmount(totals.left)}</dd></div>
+              <div><dt className="text-muted">Applied</dt><dd className="num font-semibold">{formatMoney(totals.applied, credit.currency)}</dd></div>
+              <div><dt className="text-muted">Credit left</dt><dd className={`num font-semibold ${over ? "text-bad" : ""}`}>{formatMoney(totals.left, credit.currency)}</dd></div>
             </dl>
             <div className="ml-auto flex flex-wrap gap-2">
               <button type="button" className="btn" onClick={() => setAmounts(spreadCredit(credit.open, owed.map((o) => o.open)))}>Oldest first</button>

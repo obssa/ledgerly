@@ -4,12 +4,13 @@ import { EntryBar } from "@/components/entry/EntryBar";
 
 import { Dt } from "@/components/Dt";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
-import { formatAmount } from "@/lib/format";
-import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccountChoices, paymentCurrencies, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
-import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
+import { formatAmount, formatMoney } from "@/lib/format";
+import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, inBase, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, otherCurrencyGuess, paymentAccountChoices, paymentCurrencies, paymentInFull, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { PaymentRateFields, usePaymentRate, useRowsInBase } from "@/components/PaymentRate";
+import { CurrencyGuess } from "@/components/CurrencyGuess";
 import { AllocationSummary } from "@/components/AllocationSummary";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
 import { itemLabel } from "@/lib/applications";
@@ -42,6 +43,11 @@ import { typedById, typedList, type TypedById } from "@/lib/allocations";
  * journal are applied on the payment's page, not here.
  * A new payment opens on a currency with something open (`askedCurrency`, the address's ?currency=, first), and a note
  * names what is open in the other currencies, with a button to switch.
+ * Every amount names its currency. A bill in another currency paid from an account in the company's has a second
+ * column, Pay now in the company's currency: the two are one amount at the payment's rate, whichever is typed, and
+ * what is typed in birr is what the account moves (components/PaymentRate.tsx). A figure that is too much in the
+ * bill's currency and fits in the company's is said so, with a button to take it (lib/payments otherCurrencyGuess),
+ * and the line above the save bar says the payment in full, in both currencies.
  */
 export function PayForm({ options, draft, editing, askedCurrency }: { options: PayOptions & { supplier: NonNullable<PayOptions["supplier"]> }; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null; askedCurrency?: string | null }) {
   const [state, action, pending] = useActionState(editing ? editPaymentMade : payBills, undefined);
@@ -117,13 +123,23 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   ];
   const amount = amountTyped ? typedAmount : amountFollowing(allocationCheck("0", "0", settleRows).allocated, withholding);
   const setAmount = (v: string) => { setTypedAmount(v); setAmountTyped(true); setAmountAsked(false); };
+  const totals = allocationCheck(amount, withholding, settleRows, currency);
+  // Through a birr account a row may be typed in birr: kept by row, and what those rows add up to is what the account moved.
+  const inBaseRows = useRowsInBase();
+  const rowIds = [...bills.map((b) => b.id), ...journals.map((j) => j.id)];
   // In another currency: the rate for the date, filled in; through a birr account, the birr amount at it (or the rate
-  // worked out from the birr amount typed from the bank slip). components/PaymentRate.tsx.
-  const rate = usePaymentRate({ base: options.baseCurrency, currency, date: paidOn, amount, cross,
-    keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
+  // worked out from the birr amount typed from the bank slip, or against the rows). components/PaymentRate.tsx.
+  const found = usePaymentRate({ base: options.baseCurrency, currency, date: paidOn, amount, cross,
+    keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing),
+    inBase: cross ? { rows: settleRows.map((r, i) => ({ amount: r.typed, base: inBaseRows.standing(rowIds[i], r.typed) })), withholding, left: totals.left } : null });
+  // A rate or a slip's total typed takes over from the rows typed in birr: they show their amounts at the rate again.
+  const rate = { ...found, onRate: (v: string) => { inBaseRows.reset(); found.onRate(v); }, onMoved: (v: string) => { inBaseRows.reset(); found.onMoved(v); } };
+  const base = options.baseCurrency;
+  const canConvert = inBase("1", rate.quote, base) !== null;
+  /** A figure that is too much in the payment's currency and fits in the company's: said under its field. */
+  const guess = (typed: string, limit: string) => (rate.foreign ? otherCurrencyGuess({ typed, limit, rate: rate.quote, currency, base }) : null);
   // Another currency, from the select or the note: its own accounts and open items, nothing typed against the last one's.
-  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); rate.reset(); setAllocBy({}); setItemBy({}); setKeptUpTo(null); };
-  const totals = allocationCheck(amount, withholding, settleRows);
+  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); rate.reset(); inBaseRows.reset(); setAllocBy({}); setItemBy({}); setKeptUpTo(null); };
   const blocked = allocationBlock(totals, keptUpTo, "bill");
   const over = new Map(totals.rowsOver.map((r) => [r.index, r.text]));
   // The exchange gain or loss the payment will book: each bill cleared at the rate it was entered at.
@@ -133,6 +149,10 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   ];
   const fxNote = rate.foreign ? exchangeNote(exchangeOnPayment({ direction: "out", amount, fee: noBank ? "" : fee, withholding, rate: rate.rate,
     moved: rate.cross ? rate.moved : null, settled: settledAt }), options.baseCurrency, settledAt, "bill") : null;
+  // The payment in full, above the save bar: what it pays of which bills, and what leaves the account, in both currencies.
+  const said = rate.foreign ? paymentInFull({ direction: "out", currency, base, noun: "bill", settled: settleRows.map((r) => ({ label: r.label, amount: r.typed })),
+    amount, withholding, fee: noBank ? "" : fee, rate: rate.rate, moved: rate.cross ? rate.moved : null, accountName: account?.name }) : null;
+  const owedInAll = paymentTotals("0", "0", settleRows.map((r) => r.owed)).allocated;
   const [problem, setProblem] = useState<string | null>(null);
   // Submitted by hand: the fields keep what was typed when a save is refused. Recording needs an amount (asked for
   // beside it) and the money allocated, or what is left kept on purpose (Record is off until then); Save draft keeps it
@@ -201,7 +221,7 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
       </>}
       {choices.length > 1 && (
         <div className="max-w-[240px]">
-          <label className="field-label" htmlFor="currency_choice">Currency</label>
+          <label className="field-label" htmlFor="currency_choice">Bills in</label>
           <select className="field" id="currency_choice" value={currency} required onChange={(e) => switchTo(e.target.value)}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -210,17 +230,18 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
 
       {editing && <EditingPosted noun="payment" invalid={bad("reason")} placeholder="The transfer was 5,000, on the 13th">Each bill below shows what it would owe without this payment.</EditingPosted>}
       <Card className="!p-2" label="Bills to pay">
-        {owedCount > 0 && <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} className="m-1 mb-2" />}
+        {owedCount > 0 && <OtherCurrencies items={others} noun="bill" base={base} onSwitch={switchTo} className="m-1 mb-2" />}
         {owedCount === 0 ? (
           <div className="p-3">
             <p className="text-sm text-muted">No open bills in {currency}: the payment becomes an advance to the supplier.</p>
-            <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} empty className="mt-2" />
+            <OtherCurrencies items={others} noun="bill" base={base} onSwitch={switchTo} empty className="mt-2" />
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Ref</th><th scope="col">Bill no.</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="!text-right">Pay now</th></tr>
+                <tr><th scope="col">Ref</th><th scope="col">Bill no.</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance ({currency})</th><th scope="col" className="!text-right">Pay now ({currency})</th>
+                  {cross && <th scope="col" className="!text-right">Pay now ({base})</th>}</tr>
               </thead>
               <tbody>
                 {bills.map((b, i) => (
@@ -234,7 +255,15 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
                         aria-invalid={over.has(i) || undefined} aria-describedby={over.has(i) ? `over-${b.id}` : undefined}
                         value={alloc[i] ?? ""} onChange={(e) => { setAllocBy((a) => ({ ...a, [b.id]: e.target.value })); setProblem(null); }} />
                       {over.has(i) && <p id={`over-${b.id}`} className="mt-1 text-[12px] font-semibold text-bad">{over.get(i)}</p>}
+                      <CurrencyGuess guess={guess(alloc[i] ?? "", b.amount_due)} onUse={(v) => { setAllocBy((a) => ({ ...a, [b.id]: v })); setProblem(null); }} />
                     </td>
+                    {cross && (
+                      <td className="text-right">
+                        <input aria-label={`Pay ${b.number} in ${base}`} inputMode="decimal" className="field num ml-auto w-[140px] text-right disabled:opacity-50" disabled={!canConvert}
+                          value={inBaseRows.shown(b.id, alloc[i] ?? "", rate.quote)}
+                          onChange={(e) => { const v = inBaseRows.type(b.id, e.target.value, rate.quote); setAllocBy((a) => ({ ...a, [b.id]: v })); setProblem(null); }} />
+                      </td>
+                    )}
                   </tr>
                 ))}
                 {journals.map((j, i) => (
@@ -248,11 +277,24 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
                         aria-invalid={over.has(bills.length + i) || undefined} aria-describedby={over.has(bills.length + i) ? `over-${j.id}` : undefined}
                         value={itemAlloc[i] ?? ""} onChange={(e) => { setItemBy((a) => ({ ...a, [j.id]: e.target.value })); setProblem(null); }} />
                       {over.has(bills.length + i) && <p id={`over-${j.id}`} className="mt-1 text-[12px] font-semibold text-bad">{over.get(bills.length + i)}</p>}
+                      <CurrencyGuess guess={guess(itemAlloc[i] ?? "", j.open)} onUse={(v) => { setItemBy((a) => ({ ...a, [j.id]: v })); setProblem(null); }} />
                     </td>
+                    {cross && (
+                      <td className="text-right">
+                        <input aria-label={`Pay ${itemLabel(j)} in ${base}`} inputMode="decimal" className="field num ml-auto w-[140px] text-right disabled:opacity-50" disabled={!canConvert}
+                          value={inBaseRows.shown(j.id, itemAlloc[i] ?? "", rate.quote)}
+                          onChange={(e) => { const v = inBaseRows.type(j.id, e.target.value, rate.quote); setItemBy((a) => ({ ...a, [j.id]: v })); setProblem(null); }} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
+            {cross && <p className="px-3 pt-2 text-[12px] text-muted" data-pay-in-base="">
+              {canConvert
+                ? `Type either column: a ${base} figure is turned into ${currency} at the rate below, and what you type in ${base} is what ${account?.name ?? "the account"} pays.`
+                : `Enter the rate below to type what you pay in ${base}.`}
+            </p>}
           </div>
         )}
         <AllocationSummary c={totals} currency={currency} kind="bill" contactName={options.supplier.name} keptUpTo={keptUpTo}
@@ -269,12 +311,15 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
       <Card label="Payment">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           <Field name="amount" label={`Amount paid (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount") || amountAsked}
-            hint={amountAsked ? "Type the amount paid." : !amountTyped && amount !== "" ? "What is paid above, less the tax withheld, until you type it" : "What reaches the supplier"} />
-          <Field name="withholding" label="Tax withheld" value={withholding} onChange={setWithholding} invalid={bad("withholding")}
+            hint={amountAsked ? "Type the amount paid." : !amountTyped && amount !== "" ? "What is paid above, less the tax withheld, until you type it" : "What reaches the supplier"}
+            note={owedCount > 0 && amountTyped && <CurrencyGuess guess={guess(amount, owedInAll)} onUse={setAmount} />} />
+          <Field name="withholding" label={`Tax withheld (${currency})`} value={withholding} onChange={setWithholding} invalid={bad("withholding")}
             hint={advice?.applies ? withholdingHint(advice, basis, rate.foreign ? rate.rate : null) : advice?.note}
-            disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
+            disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")}
+            note={rate.foreign && <><InBase text={inBase(withholding, rate.rate, base)} /><CurrencyGuess guess={guess(withholding, totals.allocated)} onUse={setWithholding} /></>} />
           <Field name="withholding_certificate" label="Withholding receipt number" invalid={bad("withholding_certificate")} hint="Given to the supplier" defaultValue={kept("withholding_certificate")} />
-          {!noBank && <Field name="fee" label="Bank fee" invalid={bad("fee")} value={fee} onChange={setFee} />}
+          {!noBank && <Field name="fee" label={`Bank fee (${currency})`} invalid={bad("fee")} value={fee} onChange={setFee}
+            note={rate.foreign && <><InBase text={inBase(fee, rate.rate, base)} /><CurrencyGuess guess={guess(fee, amount)} onUse={setFee} /></>} />}
           <div>
             <label className="field-label" htmlFor="payment_date">Date</label>
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
@@ -298,14 +343,15 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
           {method === "cheque" && <Field name="cheque_number" label="Cheque number" hint="From the cheque book; each number once per account" invalid={bad("cheque_number")} defaultValue={kept("cheque_number")} />}
           <Field name="reference" label={method === "cheque" ? "Reference" : "Reference (transfer number)"} defaultValue={kept("reference")} />
           <PaymentRateFields r={rate} base={options.baseCurrency} currency={currency} amount={amount} verb="paid" accountName={account?.name}
-            invalidRate={bad("fx_rate")} invalidMoved={bad("account_amount")}>
+            invalidRate={bad("fx_rate")} invalidMoved={bad("account_amount")} rows="bills">
             {fxNote && <p className="mt-1 text-muted" data-exchange-note="">{fxNote}</p>}
           </PaymentRateFields>
         </div>
-        {advice?.applies && <p className="mt-3 text-[13px] text-muted">{advice.note} Goods above {formatAmount(advice.goods_above ?? "0")}, services above {formatAmount(advice.services_above ?? "0")}, each counted on its own. A bill line is goods when its product is not a service, or when it goes to cost of goods sold or a fixed asset; any other line is a service.</p>}
-        {overCash && <p role="status" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Cash above {formatAmount(advice!.cash_limit!)} must go through a bank or an authorised electronic channel.</p>}
+        {advice?.applies && <p className="mt-3 text-[13px] text-muted">{advice.note} Goods above {formatMoney(advice.goods_above ?? "0", base)}, services above {formatMoney(advice.services_above ?? "0", base)}, each counted on its own. A bill line is goods when its product is not a service, or when it goes to cost of goods sold or a fixed asset; any other line is a service.</p>}
+        {overCash && <p role="status" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Cash above {formatMoney(advice!.cash_limit!, base)} must go through a bank or an authorised electronic channel.</p>}
       </Card>
 
+      {said && <p role="status" className="rounded-lg bg-canvas px-3 py-2 text-[13px] font-semibold" data-payment-in-full="">{said}</p>}
       <ThingsToCheck form="payment_made" values={changed && /^\d{4}-\d{2}-\d{2}$/.test(paidOn) ? {
         contact_id: options.supplier.id, date: paidOn, total: amount.trim() ? plainAmount(amount) : null, currency,
         fx_rate: currency === options.baseCurrency || !rate.rate.trim() ? null : plainAmount(rate.rate),
@@ -330,8 +376,15 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   );
 }
 
-function Field({ name, label, value, onChange, required, invalid, hint, disabled, defaultValue }: {
+/** "= ETB 4,500.00" under an amount of a payment in another currency. */
+function InBase({ text }: { text: string | null }) {
+  return text ? <p className="num mt-1 text-[12px] text-muted" data-in-base="">{text}</p> : null;
+}
+
+function Field({ name, label, value, onChange, required, invalid, hint, disabled, defaultValue, note }: {
   name: string; label: string; value?: string; onChange?: (v: string) => void; required?: boolean; invalid?: boolean; hint?: string; disabled?: boolean; defaultValue?: string;
+  /** Under the hint: the amount in the company's currency, a figure read in the other currency. */
+  note?: ReactNode;
 }) {
   const controlled = value !== undefined && onChange !== undefined;
   return (
@@ -343,6 +396,7 @@ function Field({ name, label, value, onChange, required, invalid, hint, disabled
         {...(controlled ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value) } : { defaultValue })}
         required={required} aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} />
       {hint && <p id={`${name}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
+      {note}
     </div>
   );
 }

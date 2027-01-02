@@ -1756,6 +1756,8 @@ export interface PostDatedCheques {
     id: string; direction: "in" | "out"; contact: { id: string; name: string }; account: { id: string; code: string; name: string };
     cheque_number: string; drawn_on: string | null; cheque_date: string; handed_on: string; currency: string; amount: string; note: string | null;
     status: "held" | "presented" | "cancelled"; payment_id: string | null; closed_on: string | null; due: boolean;
+    /** The company's currency, when the cheque is in another and goes through an account kept in the company's: presenting it needs the rate. */
+    through_currency?: string | null;
     /** A due cheque: the customer's open invoices (received) or the supplier's open bills (written) it can be applied to. */
     open_documents: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; amount_due: string }[];
   }[];
@@ -3413,8 +3415,8 @@ export const ledgerly = {
     api<ScheduledPaymentDetail>(`scheduled-payments/${encodeURIComponent(id)}/cancel`, { ...ctx, method: "POST", body: { reason } }),
   postDatedCheques: (ctx: RequestOptions) => api<PostDatedCheques>("post-dated-cheques", ctx),
   recordPostDatedCheque: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ id: string }>("post-dated-cheques", { ...ctx, method: "POST", body }),
-  presentPostDatedCheque: (id: string, allocations: { document_id: string; amount: string }[], ctx: RequestOptions) =>
-    api<{ payment_id: string }>(`post-dated-cheques/${encodeURIComponent(id)}/present`, { ...ctx, method: "POST", body: { allocations } }),
+  presentPostDatedCheque: (id: string, allocations: { document_id: string; amount: string }[], ctx: RequestOptions, money: { fx_rate?: string; account_amount?: string } = {}) =>
+    api<{ payment_id: string }>(`post-dated-cheques/${encodeURIComponent(id)}/present`, { ...ctx, method: "POST", body: { allocations, ...money } }),
   cancelPostDatedCheque: (id: string, reason: string, ctx: RequestOptions) =>
     api<unknown>(`post-dated-cheques/${encodeURIComponent(id)}/cancel`, { ...ctx, method: "POST", body: { reason } }),
   landedCosts: (billId: string, ctx: RequestOptions) => api<LandedCosts>(`bills/${encodeURIComponent(billId)}/landed-costs`, ctx),

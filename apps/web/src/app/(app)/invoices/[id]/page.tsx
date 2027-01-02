@@ -105,7 +105,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const primary = flow.approve
     ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={invoice.id} step="approve" /></>
     : flow.submit ? <WorkflowButton id={invoice.id} step="submit" />
-    : live && !creditNote && owed ? <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary">Receive payment</Link>
+    : live && !creditNote && owed ? <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}&currency=${encodeURIComponent(invoice.currency)}`} className="btn btn-primary">Receive payment</Link>
     : canApply ? <OpenAction name="apply" className="btn btn-primary">Apply credit</OpenAction>
     : undefined;
   // A posted credit note is edited like an invoice; while its credit is applied, Fix a mistake says to un-apply it first.

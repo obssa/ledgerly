@@ -35,7 +35,8 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 1. Go to **Purchases › Payments made** and click **+ Pay bills**. (From a bill, click **Pay this bill**; from a
    supplier's page, click **Pay**.)
 2. Choose the **Supplier** and click **Show open bills**. Their open bills are listed by due date: **Ref**, **Bill
-   no.**, **Due date** (overdue in red) and **Open balance**.
+   no.**, **Due date** (overdue in red) and **Open balance**. Every column and field with an amount names its
+   currency, for example **Open balance (ETB)** and **Pay now (ETB)**.
 3. In **Pay now**, type what you are paying on each bill. Or click **Pay all, with withholding** to pay every bill in
    full with the suggested withholding, or type the amount first and click **Spread the amount** to share it over the
    oldest bills.
@@ -69,10 +70,10 @@ allocated, a note says why, the reason shows beside **Record payment**, and the 
 
 - **More allocated than paid** (red): "ETB 500.00 more is allocated than was paid and withheld. Lower an allocation or
   raise the amount."
-- **More than a bill owes** (red, on its row): "BILL-0031 owes only 3,000.00."
+- **More than a bill owes** (red, on its row): "BILL-0031 owes only ETB 3,000.00."
 - **Less allocated than paid** (amber): "ETB 2,000.00 is not allocated. Saved like this it becomes an advance to Selam
-  Supplies, and their balance shows 2,000.00 advance until it is used." Click **Spread the amount**, or tick **Keep
-  ETB 2,000.00 as an advance** to keep it on purpose, for their next bill.
+  Supplies, and their balance shows ETB 2,000.00 advance until it is used." Click **Spread the amount**, or tick
+  **Keep ETB 2,000.00 as an advance** to keep it on purpose, for their next bill.
 
 To pay a supplier in advance with no bill, type the amount and tick **Keep … as an advance**. The tick keeps the amount
 it names: leave more over after ticking it and it clears, so you confirm the new amount. Evenbooks checks again when
@@ -127,15 +128,30 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 
 ### Foreign-currency bills
 
-If the supplier bills you in another currency, choose it in **Currency**. **Paid from** offers the accounts in that
-currency and in your company's; one in a third currency is greyed, with the reason under it: see
-[Pay from an account in another currency](#pay-from-an-account-in-another-currency). The **Rate** is filled in for the payment's
-date and says whose it is: your company's own rate of that day, otherwise the official rate with its source and day.
-It follows the date until you type your own.
+If the supplier bills you in another currency, choose it in **Bills in**. The form shows that currency's bills, and
+every amount on it is in that currency and says so: **Open balance (USD)**, **Pay now (USD)**, **Amount paid (USD)**,
+**Tax withheld (USD)** and **Bank fee (USD)**. From a bill, **Pay this bill** opens the form on the bill's currency.
 
-Paying from a birr account, **Amount paid in ETB, before the bank's fee** is the amount at the rate, with the sum under
-it, for example **USD 2,000.00 × 132.50 = ETB 265,000.00**. When the bank took another ETB amount, type it from the
-bank slip and the rate is worked out from it. Whichever you typed last stays.
+**Paid from** offers the accounts in that currency and in your company's; one in a third currency is greyed, with the
+reason under it: see [Pay from an account in another currency](#pay-from-an-account-in-another-currency). The **Rate**
+is filled in for the payment's date and says whose it is: your company's own rate of that day, otherwise the official
+rate with its source and day. It follows the date until you type your own.
+
+Paying from a birr account, the bills get a second column, **Pay now (ETB)**. Type in either column and the other
+follows at the rate: ETB 75,000.00 at 150.00 pays USD 500.00 of the bill. What you type in birr is what the account
+pays, to the cent, and the rate is worked out from it. Under **Tax withheld** and **Bank fee**, a line shows each in
+birr, for example "= ETB 4,500.00".
+
+**Amount paid in ETB, before the bank's fee** is the amount at the rate, with the sum under it, for example
+**USD 2,000.00 × 132.50 = ETB 265,000.00**. When the bank took another ETB amount, type it from the bank slip and the
+rate is worked out from it. Whichever you typed last stays.
+
+Above **Record payment**, one line says the payment in both currencies, for example "Pays USD 500.00 of BILL-0031 ·
+ETB 75,000.00 leaves CBE Birr at 150.00". Read it before you save.
+
+A birr figure typed in a dollar field is caught. Type 150,000 against a bill that owes USD 1,000.00 and the row says
+"BILL-0031 owes only USD 1,000.00." and, under it, "If 150,000.00 is ETB, that is USD 1,000.00." Click **Use
+USD 1,000.00** to put that in the field. **Amount paid**, **Tax withheld** and **Bank fee** are checked the same way.
 
 Each bill is settled at the rate it was entered at, and the difference is an exchange gain or loss. The form shows it
 before you save, for example "Exchange loss ETB 2,500.00: BILL-0042 was entered at 131.25." The payment's page shows the
@@ -168,9 +184,10 @@ currency at a time, so Evenbooks points to the others:
 
 - The form opens on a currency with something open: the supplier's own currency if anything is open in it, otherwise
   the currency of the bill due first.
-- Above the bills, a note names what is open in each other currency, for example "Also open in USD: 2 bills,
-  USD 1,200.00". Click **Switch to USD** to see those bills instead. It does the same as choosing USD in **Currency**:
-  **Paid from** starts again from an account that can pay in USD, and the **Pay now** amounts are cleared.
+- Above the bills, a note names what is open in each other currency and how it is paid, for example "Also open in
+  USD: 2 bills, USD 1,200.00. This payment does not pay them: switch, and pay them from an account in USD or ETB."
+  Click **Switch to USD** to see those bills instead. It does the same as choosing USD in **Bills in**: **Paid from**
+  starts again from an account that can pay in USD, and the **Pay now** amounts are cleared.
 - When nothing is open in the currency shown, "No open bills in ETB" is followed by the currencies that have open
   bills, each with its switch.
 
@@ -358,7 +375,7 @@ the change.
 2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
    **Pay from** offers the accounts in your company's currency; one in another currency is greyed, with why.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
-4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
+4. To pay part of a bill, type the amount in **Pay (ETB)**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills
    you ticked, as for a single payment; type another amount to change it.
 6. Check **Selected**, then click **Pay selected bills**.
@@ -367,7 +384,7 @@ Each supplier gets one payment. All are made, or none: if one supplier's payment
 the message names them. Cheques are written one supplier at a time, from **Pay bills**.
 
 A run pays each bill with money; it does not use credits. When a supplier has an advance or a credit waiting, their
-group says so, such as "Has 1,000,000.00 not applied: use it in Pay bills". Click the link to apply it to their bills
+group says so, such as "Has ETB 1,000,000.00 not applied: use it in Pay bills". Click the link to apply it to their bills
 first (see [Use a credit](#use-a-credit)), then come back for the rest.
 
 ![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
@@ -393,7 +410,7 @@ A scheduled payment is a plan, not money: nothing is in the books until someone 
 
 A bill can be in only one scheduled payment at a time. The bill's page shows the plan, with **Pay now instead**.
 
-A plan is in one currency. When the supplier's bills are open in more than one, choose it in **Currency**; the form
+A plan is in one currency. When the supplier's bills are open in more than one, choose it in **Bills in**; the form
 opens on one as **Pay bills** does, and a note names what is open in the others, each with its switch.
 
 ![Scheduled payments still to pay](shot:purchases-scheduled-payments)
@@ -408,6 +425,9 @@ The list shows **To pay**, **Paid**, **Cancelled** or **All**. Each plan shows w
 3. Check **Tax withheld** (suggested as above) and type the **Withholding receipt number**, any **Bank fee**, and for a
    cheque the **Cheque number**.
 4. Check **Leaves the account**, then click **Confirm payment**.
+
+For a plan in another currency, the amounts name that currency and show their value in ETB beside them. The tax is
+suggested once the **Rate** is there, because the thresholds are in ETB.
 
 The payment is recorded as an ordinary payment made, the bills are marked as paid, and the plan shows **Paid** with a
 link to **Open the payment**. To change a plan, click **Edit**. If it will not be paid this way, click **Cancel this

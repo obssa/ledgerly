@@ -13,7 +13,7 @@ import { groupAmount } from "@/lib/amountFormat";
 import { parse } from "@/lib/decimal";
 import { cleanAmount, type DepositLineInput } from "@/lib/deposit";
 import { fillOldestFirst, lineStartAmount, type NameNote, type NameOpen, type OpenCredit, type OpenDoc, type RecordedPayment } from "@/lib/depositNames";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { allocationBlock, allocationCheck } from "@/lib/payments";
 import { openForName, receiveForDeposit, refundForDeposit } from "./actions";
 
@@ -137,7 +137,7 @@ export function QuickReceive({ customer, owed, currency, base, date, rate: depos
   const auto = fillOldestFirst(allocationCheck(amount, withholding, []).settles, owed).map(groupAmount);
   const alloc = owed.map((o, i) => (typed ? typed[o.id] ?? "" : auto[i]));
   const rows = owed.map((o, i) => ({ label: o.number ?? "The invoice", owed: o.open, typed: alloc[i] }));
-  const c = allocationCheck(amount, withholding, rows);
+  const c = allocationCheck(amount, withholding, rows, currency);
   const over = new Map(c.rowsOver.map((r) => [r.index, r.text]));
   const [keptUpTo, setKeptUpTo] = useState<string | null>(null);
   const blocked = !above(amount) ? "Type the amount received."
@@ -161,7 +161,7 @@ export function QuickReceive({ customer, owed, currency, base, date, rate: depos
         <input className={`field num text-right ${fields.amount ? "!border-bad" : ""}`} id={`${id}-amount`} name="amount" inputMode="decimal" autoComplete="off"
           value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
-      <Field id={`${id}-withholding`} label="Tax withheld by the customer" hint="On their withholding certificate" bad={fields.withholding?.[0]}>
+      <Field id={`${id}-withholding`} label={`Tax withheld by the customer (${currency})`} hint="On their withholding certificate" bad={fields.withholding?.[0]}>
         <input className={`field num text-right ${fields.withholding ? "!border-bad" : ""}`} id={`${id}-withholding`} name="withholding" inputMode="decimal" autoComplete="off"
           value={withholding} onChange={(e) => setWithholding(e.target.value)} />
       </Field>
@@ -178,7 +178,7 @@ export function QuickReceive({ customer, owed, currency, base, date, rate: depos
       {foreign && <RateField id={`${id}-rate`} currency={currency} base={base} rate={rate} onRate={setRate} bad={fields.fx_rate?.[0] ?? fields.account_amount?.[0]} />}
       <div className="col-span-full overflow-x-auto">
         <table className="tbl">
-          <thead><tr><th scope="col">Invoice</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="!text-right">Receive</th></tr></thead>
+          <thead><tr><th scope="col">Invoice</th><th scope="col">Due date</th><th scope="col" className="!text-right">Open balance ({currency})</th><th scope="col" className="!text-right">Receive ({currency})</th></tr></thead>
           <tbody>
             {owed.map((o, i) => (
               <tr key={o.id}>
@@ -226,7 +226,7 @@ export function QuickRefund({ supplier, credits, currency, base, date, rate: dep
   const amount = typedAmount ?? startFor(credit);
   const [rate, setRate] = useState(depositRate.trim());
   const foreign = currency !== base;
-  const tooMuch = credit && above(amount) && parse(cleanAmount(amount) ?? "0") > parse(credit.open) ? `${credit.label} has only ${formatAmount(credit.open)} left to refund.` : null;
+  const tooMuch = credit && above(amount) && parse(cleanAmount(amount) ?? "0") > parse(credit.open) ? `${credit.label} has only ${formatMoney(credit.open, currency)} left to refund.` : null;
   const blocked = !credit ? "Nothing is left to refund." : !above(amount) ? "Type the amount refunded."
     : tooMuch ?? (foreign && !goodRate(rate) ? `Enter the rate: what 1 ${currency} is in ${base}.` : null);
   const fields = state?.fields ?? {};
@@ -246,7 +246,7 @@ export function QuickRefund({ supplier, credits, currency, base, date, rate: dep
       <div className="col-span-full">
         <Field id={`${id}-source`} label="Refund of" bad={fields.credit_id?.[0] ?? fields.payment_id?.[0]}>
           <select className="field" id={`${id}-source`} name="source" value={source} onChange={(e) => setSource(e.target.value)}>
-            {credits.map((x) => <option key={`${x.kind}:${x.id}`} value={`${x.kind}:${x.id}`}>{x.label} of {day(x.date)}: {formatAmount(x.open)} left</option>)}
+            {credits.map((x) => <option key={`${x.kind}:${x.id}`} value={`${x.kind}:${x.id}`}>{x.label} of {day(x.date)}: {formatMoney(x.open, currency)} left</option>)}
           </select>
         </Field>
       </div>
