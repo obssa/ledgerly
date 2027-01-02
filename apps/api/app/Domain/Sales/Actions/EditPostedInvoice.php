@@ -150,6 +150,9 @@ final class EditPostedInvoice
         $typed = isset($data['number']) ? trim((string) $data['number']) : '';
         $number = $typed !== '' && $typed !== (string) $invoice->number ? $typed : null;
 
+        // Tax withheld typed as a line below zero on withholding payable, as when it was first saved.
+        $data = \App\Domain\Tax\DocumentWithholding::fromLines((string) $invoice->type, $data, $invoice);
+
         $company = $this->current->get();
         // A credit note stays the credit note of its invoice: the rules it was drafted under hold when it is edited.
         $original = null;

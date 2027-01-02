@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineGroups, lineKind, mayUse, takesTax, withholdingLineProblem } from "./purchaseAccounts";
+import { lineGroups, lineKind, mayUse, takesTax, typedWithheld, withholdingLineProblem } from "./purchaseAccounts";
 
 // The chart of the IFRS for SMEs pack, as the API's LineAccounts tests read it (BillLineAccountsTest).
 const A = {
@@ -41,11 +41,12 @@ describe("which accounts a purchase line may use", () => {
     expect(allowed("bill")).toEqual(["expense", "cogs", "fixed", "prepaid", "rentDeposit", "accrued", "loan", "wages", "drawings", "sales", "whtOut", "whtIn", "incomeTax"]);
   });
 
-  it("refuses a withholding line below zero, in the API's words, and keeps it a settlement without a tax code", () => {
-    expect(withholdingLineProblem({ ...A.whtOut, code: "2310", name: "Withholding tax payable" }, true))
-      .toBe("A line on 2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding, or in Tax withheld on Pay bills when the bill is paid.");
-    expect(withholdingLineProblem({ ...A.whtIn, code: "1250", name: "Withholding tax receivable" }, true)).toMatch(/Add it with Add withholding, or in Tax withheld on Receive payment\.$/);
-    expect(withholdingLineProblem(A.whtOut, false)).toBeNull();
+  it("takes a line below zero on withholding payable as tax withheld, and refuses one on tax paid in advance, in the API's words", () => {
+    expect([typedWithheld(A.whtOut, true), typedWithheld(A.whtOut, false), typedWithheld(A.whtIn, true), typedWithheld(A.loan, true)]).toEqual([true, false, false, false]);
+    expect(withholdingLineProblem({ ...A.whtOut, code: "2310", name: "Withholding tax payable" }, true)).toBeNull();
+    expect(withholdingLineProblem({ ...A.whtIn, code: "1250", name: "Withholding tax receivable" }, true))
+      .toBe("A line on 1250 Withholding tax receivable is never below zero: it is tax you paid in advance. Tax you withhold from a supplier goes on the withholding tax payable account.");
+    expect(withholdingLineProblem(A.whtIn, false)).toBeNull();
     expect(withholdingLineProblem(A.loan, true)).toBeNull();
     expect([lineKind(A.whtOut), lineKind(A.whtIn)]).toEqual(["settlement", "settlement"]);
     expect(takesTax(A.whtIn)).toBe(false);
