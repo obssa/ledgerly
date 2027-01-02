@@ -204,13 +204,69 @@ final class DocumentWithholdingTest extends TestCase
         $this->assertSame(['35.00', '100.00'], [$s->json('balances.payable'), $s->json('balances.receivable')]);
     }
 
-    public function test_a_withholding_line_is_never_below_zero_and_a_supplier_credit_keeps_refusing_it(): void
+    public function test_an_expense_takes_the_tax_withheld_typed_as_a_line_below_zero_on_withholding_payable(): void
+    {
+        $line = fn (string $amount, string $says = 'Withheld, 3%') => ['description' => $says, 'quantity' => '1', 'unit_price' => $amount, 'account_id' => $this->account('2310')];
+        $cost = $this->expense()['lines'][0];
+        $send = $this->expense(['lines' => [$cost, $line('-60')]]);
+        unset($send['withholding']);
+        $made = $this->postJson('/api/v1/expenses', $send, $this->h)->assertCreated()
+            ->assertJsonPath('total', '2300.00')->assertJsonPath('withholding', '60.00')->assertJsonPath('withholding_certificate', 'WHT-EXP-1')
+            ->assertJsonCount(1, 'lines')->assertJsonCount(1, 'withholdings')
+            ->assertJsonPath('withholdings.0.name', 'Withheld, 3%')->assertJsonPath('withholdings.0.tax_rate_id', null)->assertJsonPath('withholdings.0.amount', '60.00')->json();
+        // The same entry as with Add withholding: the supplier is paid the rest, and the VAT is on the whole price.
+        $net = $this->net((string) $made['journal_entry_id']);
+        $this->assertSame(['2000.00', '300.00', '-60.00', '-2240.00'],
+            [$net($this->account('6200')), $net($this->account('1350')), $net($this->account('2310')), $net($this->account('1000'))]);
+        // The withholding return has it as tax withheld, not as tax paid to the authority, on the price before VAT.
+        $s = $this->getJson('/api/v1/tax/worksheet?kind=withholding&from=2026-12-01&to=2026-12-31', $this->h)->assertOk();
+        $this->assertSame(['60.00', '0.00', '0.00'], [$s->json('output_tax'), $s->json('other.output'), $s->json('withheld.paid_to_authority.total')]);
+        $this->assertSame([[$made['id'], '2300.00', '2000.00', '60.00']], collect($s->json('withheld.payments'))
+            ->map(fn ($p) => [$p['id'], $p['gross'], $p['base'], $p['withheld']])->all());
+
+        // Edited with the line changed: the new amount is withheld, and the earlier version keeps the old one.
+        $this->putJson("/api/v1/expenses/{$made['id']}", [...$send, 'lines' => [$cost, $line('-100')], 'reason' => 'The receipt says 100.00'], $this->h)
+            ->assertOk()->assertJsonPath('withholding', '100.00')->assertJsonCount(1, 'withholdings');
+        $this->assertSame('-100.00', $this->balance($this->account('2310')));
+        $version = json_decode((string) $this->owner()->table('document_versions')->where('document_id', $made['id'])->orderByDesc('version')->value('snapshot'), true);
+        $this->assertSame([['Withheld, 3%', '60.00']], array_map(fn (array $w) => [$w['name'], $w['amount']], $version['withholdings']));
+
+        // Beside a line added with Add withholding, both are withheld; a line with nothing said takes the account's name.
+        $both = $this->postJson('/api/v1/expenses', $this->expense(['reference' => 'R-0092', 'lines' => [$cost, $line('-15.50', 'Tax withheld')]]), $this->h)->assertCreated()
+            ->assertJsonPath('withholding', '75.50')->assertJsonCount(2, 'withholdings')->json();
+        $this->assertSame([['Tax withheld', '60.00'], [(string) $this->owner()->table('accounts')->where('id', $this->account('2310'))->value('name'), '15.50']],
+            array_map(fn (array $w) => [$w['name'], $w['amount']], $both['withholdings']));
+    }
+
+    public function test_tax_withheld_typed_as_a_line_keeps_the_rules_of_tax_withheld(): void
+    {
+        $cost = ['description' => 'Cleaning', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $this->account('6200')];
+        $withheld = ['description' => 'Withheld', 'quantity' => '1', 'unit_price' => '-60', 'account_id' => $this->account('2310')];
+        $send = fn (array $lines, array $over = []) => $this->postJson('/api/v1/expenses', $this->expense(['withholding' => '0', 'lines' => $lines, ...$over]), $this->h);
+        // Something is bought, and something is left to pay.
+        $send([$withheld])->assertUnprocessable()->assertJsonValidationErrors('lines');
+        $send([$cost, [...$withheld, 'unit_price' => '-2000']])->assertUnprocessable()->assertJsonValidationErrors('withholding');
+        // It carries no tax code, and none is withheld from a supplier who is exempt.
+        $send([$cost, [...$withheld, 'tax_rate_id' => $this->taxRate('VAT15')]])->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
+        $this->owner()->table('contacts')->where('id', $this->c['supplier'])->update(['withholding_exempt' => true, 'withholding_exempt_reason' => 'Certificate 12']);
+        $send([$cost, $withheld])->assertUnprocessable()->assertJsonValidationErrors('withholding');
+        $this->owner()->table('contacts')->where('id', $this->c['supplier'])->update(['withholding_exempt' => false, 'withholding_exempt_reason' => null]);
+        // Another company's withholding account is not found.
+        $other = $this->companyWithRecords('other@example.test', 'Other Trading');
+        $theirs = (string) $this->owner()->table('accounts')->where(['company_id' => $other['company'], 'code' => '2310'])->value('id');
+        $this->actingAs(\App\Models\User::query()->findOrFail($this->c['user']), 'sanctum');
+        $send([$cost, [...$withheld, 'account_id' => $theirs]])->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
+        // None of them was kept, in any part.
+        $this->assertSame(0, $this->owner()->table('documents')->where(['company_id' => $this->c['company'], 'type' => 'expense', 'reference' => 'R-0091'])->count());
+    }
+
+    public function test_tax_paid_in_advance_is_never_below_zero_and_a_supplier_credit_refuses_both_accounts(): void
     {
         $refused = $this->postJson('/api/v1/expenses', $this->expense(['withholding' => '0', 'lines' => [
             ['description' => 'Cleaning', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $this->account('6200')],
-            ['description' => 'Withheld', 'quantity' => '1', 'unit_price' => '-50', 'account_id' => $this->account('2310')]]]), $this->h);
+            ['description' => 'Withheld', 'quantity' => '1', 'unit_price' => '-50', 'account_id' => $this->account('1250')]]]), $this->h);
         $refused->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
-        $this->assertStringContainsString('Add it with Add withholding, or in Tax withheld on Pay bills', $refused->json('errors')['lines.1.account_id'][0]);
+        $this->assertStringContainsString('goes on the withholding tax payable account', $refused->json('errors')['lines.1.account_id'][0]);
         // A line above zero on either account is fine on a bill and an expense (without a tax code: it is not a purchase).
         $this->postJson('/api/v1/expenses', $this->expense(['withholding' => '0', 'lines' => [
             ['description' => 'Withholding, November', 'quantity' => '1', 'unit_price' => '75', 'account_id' => $this->account('2310')]]]), $this->h)->assertCreated();

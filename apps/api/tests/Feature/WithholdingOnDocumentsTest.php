@@ -91,6 +91,39 @@ final class WithholdingOnDocumentsTest extends TestCase
         $this->assertSame(['posted', '0.00', '2300.00'], [$this->row($plain)->status, (string) $this->row($plain)->withholding, (string) $this->row($plain)->amount_due]);
     }
 
+    /** The owner's own example (2 Jan 2027): goods of 10,000.00 and VAT 1,500.00, with 300.00 typed below zero on 2310. */
+    public function test_a_bill_takes_the_tax_withheld_typed_as_a_line_below_zero_on_withholding_payable(): void
+    {
+        $vat = $this->taxRate('VAT15');
+        $goods = ['description' => 'book', 'quantity' => '1', 'unit_price' => '10000', 'account_id' => $this->account('5000'), 'tax_rate_id' => $vat];
+        $withheld = ['description' => 'withholding payable', 'quantity' => '1', 'unit_price' => '-300', 'account_id' => $this->account('2310')];
+        $send = $this->bill(['lines' => [$goods, $withheld], 'withholdings' => [], 'withholding_certificate' => null]);
+        $draft = $this->postJson('/api/v1/bills', $send, $this->h)->assertCreated()
+            ->assertJsonPath('total', '11500.00')->assertJsonPath('withholding', '300.00')->assertJsonCount(1, 'lines')
+            ->assertJsonPath('withholdings.0.name', 'withholding payable')->assertJsonPath('withholdings.0.amount', '300.00')->json('id');
+        $this->assertSame('11200.00', (string) $this->row($draft)->amount_due);
+
+        // The draft saved again with the lines alone: what was typed as a line follows the lines, and nothing is doubled.
+        unset($send['withholdings']);
+        $this->putJson("/api/v1/bills/{$draft}", $send, $this->h)->assertOk()->assertJsonPath('withholding', '300.00')->assertJsonCount(1, 'withholdings');
+
+        $this->postJson("/api/v1/bills/{$draft}/approve", [], $this->h)->assertOk();
+        $row = $this->row($draft);
+        $net = $this->net((string) $row->journal_entry_id);
+        $this->assertSame(['10000.00', '1500.00', '-300.00', '-11200.00'],
+            [$net($this->account('5000')), $net($this->account('1350')), $net($this->account('2310')), $net($this->system('accounts_payable'))]);
+        $this->assertSame(['posted', '11200.00'], [$row->status, (string) $row->amount_due]);
+
+        // Half of the bill credited gives half of it back, as any tax withheld on a bill.
+        $this->postJson("/api/v1/bills/{$draft}/credits", ['issue_date' => '2026-12-08', 'reference' => 'RC-0490', 'notes' => 'Half returned',
+            'lines' => [[...$goods, 'unit_price' => '5000']]], $this->h)->assertCreated()->assertJsonPath('withholding', '150.00');
+
+        // Edited without the line: nothing is withheld any more, and the supplier is owed the whole.
+        $this->putJson("/api/v1/bills/{$draft}", [...$send, 'lines' => [$goods], 'withholdings' => [], 'reason' => 'Nothing was withheld'], $this->h)
+            ->assertOk()->assertJsonPath('withholding', '0.00')->assertJsonCount(0, 'withholdings');
+        $this->assertSame(['11500.00', '0.00'], [(string) $this->row($draft)->amount_due, $this->balance($this->account('2310'))]);
+    }
+
     public function test_an_invoice_posts_what_the_customer_will_withhold_and_is_paid_in_full_by_the_rest(): void
     {
         $draft = $this->postJson('/api/v1/invoices', $this->invoice(), $this->h)->assertCreated()
