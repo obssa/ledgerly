@@ -3,6 +3,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { getItems } from "@/lib/data";
 import { parse } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Products and services" };
 
@@ -26,7 +27,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
       <Card className="!p-2" label="Products and services">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Name</th><th scope="col">SKU</th><th scope="col">Type</th><th scope="col" className="!text-right">Sale price</th><th scope="col" className="!text-right">On hand</th><th scope="col" className="!text-right">Reserved</th><th scope="col" className="!text-right">Available</th><th scope="col" className="!text-right">On order</th><th scope="col" className="!text-right">Value</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">SKU</th><th scope="col">Type</th><th scope="col" className="!text-right">Sale price</th><th scope="col" className="!text-right">On hand</th><th scope="col" className="!text-right">Reserved</th><th scope="col" className="!text-right">Available</th><th scope="col" className="!text-right">On order</th><th scope="col" className="!text-right">Value<Cur /></th></tr></thead>
             <tbody>
               {data.length === 0 && <tr><td colSpan={9} className="text-muted">{search ? "No product or service matches." : "No products or services yet."}</td></tr>}
               {data.map((i) => {

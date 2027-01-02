@@ -44,7 +44,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
 
   return (
     <>
-      <PageTitle title="Tax centre" actions={sheet ? <ExportLink report="tax-worksheet" params={{ ...(kind === "vat" ? {} : { kind }), ...exportPeriod(period.picked), ...pf.query }} /> : undefined} />
+      <PageTitle amountsIn title="Tax centre" actions={sheet ? <ExportLink report="tax-worksheet" params={{ ...(kind === "vat" ? {} : { kind }), ...exportPeriod(period.picked), ...pf.query }} /> : undefined} />
       <Segmented label="Return" items={KINDS.map(([v, l]) => ({ key: v, href: `/tax?${new URLSearchParams({ ...(v === "vat" ? {} : { kind: v }), ...periodQuery(period.picked) })}`, label: l, active: kind === v }))} />
       {notVat && (
         <p role="status" className="mb-4 max-w-[900px] rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">

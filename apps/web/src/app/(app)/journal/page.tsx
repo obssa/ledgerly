@@ -9,6 +9,7 @@ import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref, sourceWord } from "@/lib/journal";
 import { pickSource } from "@/lib/journalSources";
 import { SourceSelect } from "@/components/SourceSelect";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Journal entries" };
 
@@ -49,7 +50,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
           <h2 className="px-3 pt-2 text-[15px] font-bold">Waiting for approval ({requests.pending})</h2>
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Asked by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+              <thead><tr><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Asked by</th><th scope="col" className="!text-right">Amount<Cur /></th></tr></thead>
               <tbody>
                 {requests.data.map((r) => (
                   <tr key={r.id}>
@@ -74,7 +75,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       <Card className="!p-2" label="Entries">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Transaction type</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+            <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Transaction type</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount<Cur /></th></tr></thead>
             <tbody>
               {journal.data.length === 0 && <tr><td colSpan={6} className="text-muted">{journal.demo ? "Not available in the demo." : "No entries."}</td></tr>}
               {journal.data.map((e) => {

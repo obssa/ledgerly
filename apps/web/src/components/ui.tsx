@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "@/components/Link";
 import { PageCrumbs } from "@/components/app-shell/PageCrumbs";
+import { AmountsIn } from "@/components/CompanyCurrency";
 import { EntryClose } from "@/components/entry/EntryShell";
 import { tabHref, type PageTab } from "@/lib/tabs";
 
@@ -75,8 +76,9 @@ export function PageTabs({ label, path, query, tabs, open }: {
  * (data-page-title, app/globals.css). A new document's number goes in the title as it is typed (FormValue). From a
  * tablet up the form's Close is the last of its buttons (EntryClose; on a phone it is in the save bar).
  */
-export function PageTitle({ crumbs, kicker, title, actions, description }: {
-  crumbs?: ReactNode | ReactNode[]; kicker?: ReactNode; title: ReactNode; actions?: ReactNode; description?: ReactNode;
+/** `amountsIn`: the page's figures are all in one currency, said once under the title: the company's own, or the code given. */
+export function PageTitle({ crumbs, kicker, title, actions, description, amountsIn }: {
+  crumbs?: ReactNode | ReactNode[]; kicker?: ReactNode; title: ReactNode; actions?: ReactNode; description?: ReactNode; amountsIn?: boolean | string | null;
 }) {
   return (
     <div data-page-title="" className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -84,6 +86,7 @@ export function PageTitle({ crumbs, kicker, title, actions, description }: {
         {kicker ? <div className="text-[13px] font-medium text-muted">{kicker}</div> : <PageCrumbs trail={crumbs} />}
         <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.02em]">{title}</h1>
         {description && <p className="mt-1.5 max-w-[68ch] text-sm text-muted">{description}</p>}
+        {amountsIn && <AmountsIn code={typeof amountsIn === "string" ? amountsIn : undefined} />}
       </div>
       {/* data-page-actions: hidden while it holds nothing to show (app/globals.css), so it adds no row under the title. */}
       <div data-page-actions="" className="flex flex-wrap gap-2">

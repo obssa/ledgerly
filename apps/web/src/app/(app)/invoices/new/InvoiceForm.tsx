@@ -69,6 +69,7 @@ import { uploadAttachment } from "@/lib/attachUpload";
 import { paymentAccountRefusal } from "@/lib/payments";
 import { treeLabel } from "@/lib/accountTree";
 import { TransferFirst } from "@/components/TransferFirst";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -486,8 +487,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   /** Under a line's amount: the tax on it, and with amounts that include tax, what is left before it. */
   const taxNote = (amt: Amounts | null, taxRateId: string) => (amt && amt.tax !== 0n ? (
     <span className="mt-0.5 block whitespace-nowrap text-[12px] font-normal text-muted">
-      {inclusive ? `Includes ${rateName(taxRateId)}: ${formatAmount(amt.tax, currency)} · Net ${formatAmount(amt.subtotal, currency)}`
-        : `+ ${rateName(taxRateId)}: ${formatAmount(amt.tax, currency)}`}
+      {inclusive ? `Includes ${rateName(taxRateId)}: ${formatAmount(amt.tax)} · Net ${formatAmount(amt.subtotal)}`
+        : `+ ${rateName(taxRateId)}: ${formatAmount(amt.tax)}`}
     </span>
   ) : null);
 
@@ -754,8 +755,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   /** The amounts before tax by the account they post to (a stock product on a purchase: inventory), largest first. */
   // Line columns for class, project and location come after the tax (and the account), before the line's amount, each
   // its own column, so a line is one row (labelled fields of a card on a phone, as every cell is).
-  // Step 8: with more than one currency in use, the money columns name the document's ("Unit price (USD)").
-  const cur = options.currencies.length > 1 ? ` (${currency})` : "";
+  // The money columns name the document's currency, also in a company with one ("Unit price (ETB)", "Amount (USD)").
+  const cur = ` (${currency})`;
   /** The class or location chosen beside + Add line (Class for every line…), given to every line of that table. */
   const setAll = (section: Line["section"], change: Partial<Line>) => setLines((ls) => ls.map((l) => (l.section === section ? { ...l, ...change } : l)));
   // What the bar at the bottom shows: the balance due after a deposit, otherwise the total.
@@ -983,8 +984,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {kind === "bill" && !draft && offered && !sending && <ReadBill onRead={readBillIn} />}
         {readFrom?.total && (
           <p role="status" data-assist="bill-total" className={`text-[13px] ${toString(totals.total) === readFrom.total ? "text-muted" : "font-semibold text-bad"}`}>
-            The bill&apos;s total is {formatAmount(parse(readFrom.total), currency)}{readFrom.vat ? `, with VAT of ${formatAmount(parse(readFrom.vat), currency)}` : ""}.{" "}
-            {toString(totals.total) === readFrom.total ? "This bill's total is the same." : `This bill's total is ${formatAmount(totals.total, currency)}: check the lines and the tax before saving.`}
+            The bill&apos;s total is {formatAmount(parse(readFrom.total))}{readFrom.vat ? `, with VAT of ${formatAmount(parse(readFrom.vat))}` : ""}.{" "}
+            {toString(totals.total) === readFrom.total ? "This bill's total is the same." : `This bill's total is ${formatAmount(totals.total)}: check the lines and the tax before saving.`}
           </p>
         )}
         {correcting && (
@@ -1384,7 +1385,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                             </select>
                           </td>
                         )}
-                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{lineNote(l, amt)}</> : <><span className="text-muted">—</span>{lineNote(l, null)}</>}</td>}
+                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal)}{lineNote(l, amt)}</> : <><span className="text-muted">—</span>{lineNote(l, null)}</>}</td>}
                         <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
                     );
@@ -1468,7 +1469,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           {/* Another amount typed than the rate gives (the certificate's): the rate's own is one click back. */}
                           {w.problem === null && l.amount !== null && w.usual !== null && w.usual > 0n && w.amount !== w.usual && (
                             <span className="mt-0.5 block whitespace-normal text-[12px] text-muted">
-                              {percentOf(w.rate)} is {formatAmount(w.usual, currency)}.{" "}
+                              {percentOf(w.rate)} is {formatAmount(w.usual)}.{" "}
                               <button type="button" className="font-semibold text-primary hover:underline" onClick={() => updateWithholding(l.key, { amount: null })}>Use it</button>
                             </span>
                           )}
@@ -1587,9 +1588,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     const value = control ? totals.total - withheldNow : totals[amount];
                     return (
                       <Fragment key={label}>
-                        <div className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(value, currency)}{inBased(value)}</dd></div>
+                        <div className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(value)}{inBased(value)}</dd></div>
                         {control && held && (
-                          <div className="flex justify-between gap-3 py-1"><dt>{WITHHELD[held].posting}</dt><dd className="text-right">{formatAmount(withheldNow, currency)}{inBased(withheldNow)}</dd></div>
+                          <div className="flex justify-between gap-3 py-1"><dt>{WITHHELD[held].posting}</dt><dd className="text-right">{formatAmount(withheldNow)}{inBased(withheldNow)}</dd></div>
                         )}
                       </Fragment>
                     );
@@ -1600,7 +1601,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     <h3 className="mt-3 text-[13px] font-semibold text-muted">{sale ? "Income by account" : "Cost by account"}</h3>
                     <dl className="num mt-1 text-[13px]">
                       {byAccount.map(([name, amount]) => (
-                        <div key={name} className="flex justify-between gap-3 py-0.5"><dt className="font-sans">{name}</dt><dd className="text-right">{formatAmount(amount, currency)}</dd></div>
+                        <div key={name} className="flex justify-between gap-3 py-0.5"><dt className="font-sans">{name}</dt><dd className="text-right">{formatAmount(amount)}</dd></div>
                       ))}
                     </dl>
                   </>
@@ -1641,7 +1642,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                         {withheldHint}{" "}
                         {offerUsual && (
                           <button type="button" data-use-withholding="" className="font-semibold text-primary hover:underline" onClick={useUsual}>
-                            {withheldWork && withheldWork.kept.length > 0 ? "Use" : "Add withholding of"} {formatAmount(usualWithheld, currency)}
+                            {withheldWork && withheldWork.kept.length > 0 ? "Use" : "Add withholding of"} {formatAmount(usualWithheld)}
                           </button>
                         )}
                       </dd>
@@ -1657,19 +1658,19 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     <option value="amount">Discount value</option>
                   </select>
                   <label htmlFor="discount_value" className="sr-only">Discount</label>
-                  <input className={`field num !w-[90px] !py-1 text-right ${bad("discount_value") ? "!border-bad" : ""}`} id="discount_value" name="discount_value" inputMode="decimal"
-                    data-format={discountType === "percent" ? "off" : undefined}
-                    value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder={discountType === "percent" ? "%" : "0.00"} />
+                  <MoneyInput wrap={discountType === "percent" ? "!w-[90px]" : "!w-[130px]"} currency={currency} bare={discountType === "percent"} className={`!py-1 text-right ${bad("discount_value") ? "!border-bad" : ""}`} id="discount_value" name="discount_value"
+ data-format={discountType === "percent" ? "off" : undefined}
+ value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder={discountType === "percent" ? "%" : "0.00"} />
                 </>
               ) : undefined}
               discountNote={totals.discount > 0n && someBelowZero
-                ? `On the lines above zero, ${formatAmount(discountBase, currency)}: a line below zero takes no discount.` : undefined}
+                ? `On the lines above zero, ${formatAmount(discountBase)}: a line below zero takes no discount.` : undefined}
               depositControl={depositable ? (
                 <>
                   <div className="mt-2 flex items-center justify-between gap-2 py-1.5">
                     <dt><label htmlFor="deposit_amount">Deposit</label></dt>
-                    <dd><input className={`field num !w-[120px] !py-1 text-right ${bad("deposit_amount") ? "!border-bad" : ""}`} id="deposit_amount" name="deposit_amount" inputMode="decimal"
-                      value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="0.00" /></dd>
+                    <dd><MoneyInput wrap="!w-[160px]" currency={currency} className={`!py-1 text-right ${bad("deposit_amount") ? "!border-bad" : ""}`} id="deposit_amount" name="deposit_amount"
+ value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="0.00" /></dd>
                   </div>
                   {deposit.trim() !== "" && Number(plain(deposit)) > 0 && (
                     <div className="py-1.5">

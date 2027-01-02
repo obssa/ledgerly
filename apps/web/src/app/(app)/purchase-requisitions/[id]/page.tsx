@@ -12,6 +12,7 @@ import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
 import { PageActionButton, PageActions } from "@/components/document/PageActions";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Purchase requisition" };
 
@@ -83,8 +84,8 @@ export default async function RequisitionPage({ params }: PageProps<"/purchase-r
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Description</th><th scope="col">Bought as</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">About, each</th>
-                  {!untaxed && <th scope="col">Tax</th>}<th scope="col" className="!text-right">Amount</th>{dims && <th scope="col">Tracking</th>}</tr>
+                <tr><th scope="col">Description</th><th scope="col">Bought as</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">About, each<Cur code={r.currency} /></th>
+                  {!untaxed && <th scope="col">Tax</th>}<th scope="col" className="!text-right">Amount<Cur code={r.currency} /></th>{dims && <th scope="col">Tracking</th>}</tr>
               </thead>
               <tbody>
                 {r.lines.map((l) => (
@@ -92,9 +93,9 @@ export default async function RequisitionPage({ params }: PageProps<"/purchase-r
                     <td>{l.description}{l.item_name && l.item_name !== l.description && <span className="block text-[12px] text-muted">{l.item_name}</span>}</td>
                     <td className="text-[13px]">{l.account_code ? `${l.account_code} ${l.account_name ?? ""}` : <span className="text-muted">Chosen when ordered</span>}</td>
                     <td className="num text-right">{l.quantity}</td>
-                    <td className="num text-right">{formatAmount(l.unit_price, r.currency)}</td>
+                    <td className="num text-right">{formatAmount(l.unit_price)}</td>
                     {!untaxed && <td className="text-[13px]">{l.tax_rate_name ?? "No tax"}</td>}
-                    <td className="num text-right font-semibold">{formatAmount(l.line_subtotal, r.currency)}</td>
+                    <td className="num text-right font-semibold">{formatAmount(l.line_subtotal)}</td>
                     {dims && <td className="text-[13px] text-muted">{[l.class_name, l.project_name, l.location_name].filter(Boolean).join(" · ") || "—"}</td>}
                   </tr>
                 ))}
@@ -102,8 +103,8 @@ export default async function RequisitionPage({ params }: PageProps<"/purchase-r
             </table>
           </div>
           <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(r.subtotal, r.currency)}</dd></div>
-            {!untaxed && <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(r.tax_total, r.currency)}</dd></div>}
+            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(r.subtotal)}</dd></div>
+            {!untaxed && <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(r.tax_total)}</dd></div>}
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 font-extrabold"><dt>Estimated total</dt><dd className="num">{formatMoney(r.total, r.currency)}</dd></div>
           </dl>
           {r.notes && <p className="mt-4 whitespace-pre-line text-sm"><span className="text-muted">Notes: </span>{r.notes}</p>}

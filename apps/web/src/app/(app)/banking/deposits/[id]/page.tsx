@@ -6,7 +6,7 @@ import { getBankDeposit, getPaymentMethods } from "@/lib/data";
 import { MONEY_KIND } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
 import { parse, toString } from "@/lib/decimal";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { menu, menus } from "@/lib/documentActions";
 import { ActionDialog } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
@@ -14,6 +14,7 @@ import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/doc
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { voidDeposit } from "../actions";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Bank deposit" };
 
@@ -115,7 +116,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
           <table className="tbl">
             <thead><tr>
               <th scope="col">#</th><th scope="col">Received from</th><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Method</th><th scope="col">Ref no.</th>
-              {dims && <th scope="col">Class, location, project</th>}{taxed && <th scope="col">Tax</th>}<th scope="col" className="!text-right">Amount</th>
+              {dims && <th scope="col">Class, location, project</th>}{taxed && <th scope="col">Tax</th>}<th scope="col" className="!text-right">Amount<Cur code={d.currency} /></th>
             </tr></thead>
             <tbody>
               {d.lines.map((l) => (
@@ -145,7 +146,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                 <tr><td colSpan={span}>Cash back to {account(d.cash_back.account)}{d.cash_back.memo && <span className="text-muted"> · {d.cash_back.memo}</span>}</td>
                   <td className="num text-right">−{formatAmount(d.cash_back.amount)}</td></tr>
               )}
-              <tr className="border-t-2 border-ink font-bold"><td colSpan={span}>Total banked</td><td className="num text-right">{formatAmount(d.total)}</td></tr>
+              <tr className="border-t-2 border-ink font-bold"><td colSpan={span}>Total banked</td><td className="num text-right">{formatMoney(d.total, d.currency)}</td></tr>
             </tfoot>
           </table>
         </div>

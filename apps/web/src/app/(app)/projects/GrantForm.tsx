@@ -5,6 +5,8 @@ import { useActionState } from "react";
 import type { ProjectGrant } from "@/lib/api";
 import { saveGrant } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { Cur } from "@/components/CompanyCurrency";
+import { MoneyInput } from "@/components/MoneyInput";
 
 type Option = { id: string; code: string; name: string; parent_id: string | null };
 
@@ -32,7 +34,7 @@ export function GrantForm({ projectId, grant, donors, accounts, above }: {
             {donors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </div>
-        <div><label className="field-label" htmlFor="grant-award">Award</label><input className={`field num ${bad("award") ? "!border-bad" : ""}`} id="grant-award" name="award" inputMode="decimal" defaultValue={grant?.award ?? ""} required /></div>
+        <div><label className="field-label" htmlFor="grant-award">Award</label><MoneyInput className={bad("award") ? "!border-bad" : ""} id="grant-award" name="award" defaultValue={grant?.award ?? ""} required /></div>
         <div><label className="field-label" htmlFor="grant-ref">Donor&rsquo;s reference</label><input className="field" id="grant-ref" name="reference" maxLength={100} defaultValue={grant?.reference ?? ""} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm">
@@ -40,7 +42,7 @@ export function GrantForm({ projectId, grant, donors, accounts, above }: {
         Restricted: costs tagged to this project post only on its budget lines
       </label>
       <table className="tbl">
-        <thead><tr><th scope="col">Budget line (expense account)</th><th scope="col" className="!text-right">Budget</th></tr></thead>
+        <thead><tr><th scope="col">Budget line (expense account)</th><th scope="col" className="!text-right">Budget<Cur /></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>

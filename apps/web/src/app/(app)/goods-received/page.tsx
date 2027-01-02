@@ -5,6 +5,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getGoodsReceipts, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Goods received" };
 
@@ -30,7 +31,7 @@ export default async function GoodsReceivedPage({ searchParams }: PageProps<"/go
             <table className="tbl">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">No.</th><th scope="col">Supplier</th><th scope="col">Purchase order</th>
-                  <th scope="col">Supplier delivery note no.</th><th scope="col">Warehouse</th><th scope="col">Status</th><th scope="col" className="!text-right">Amount</th></tr>
+                  <th scope="col">Supplier delivery note no.</th><th scope="col">Warehouse</th><th scope="col">Status</th><th scope="col" className="!text-right">Amount<Cur /></th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => (

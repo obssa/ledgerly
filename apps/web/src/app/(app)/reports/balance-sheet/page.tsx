@@ -98,7 +98,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
                 cmp.dates.length ? `Compared with ${cmp.dates.map((d) => asOfLabel(d.asOf, at.ctx).replace(/^As of /, "")).join(", ")}` : null, ...pf.labels]} />
             <div data-assist="balance-check" className="mb-3 flex flex-wrap items-center justify-center gap-3">
               <NarrowedNote filters={pf.filters} filtered={bs.filtered} />
-              {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
+              {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference)}</Pill>}
               {folds.length > 0 && <FoldAll />}
             </div>
             <ExplainReport explanation={explainBalanceSheet({ sheet: bs, asOf, previous: shown[1] ?? null,

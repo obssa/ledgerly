@@ -21,6 +21,7 @@ import { field } from "@/lib/transactionDrafts";
 import { groupAmount } from "@/lib/amountFormat";
 import { applyProblem } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
+import { MoneyInput } from "@/components/MoneyInput";
 
 
 /**
@@ -92,8 +93,8 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {paymentId && <input type="hidden" name="payment_id" value={paymentId} />}
           <div>
             <label className="field-label" htmlFor="refund_amount">Amount</label>
-            <input className={`field num ${state?.fields?.amount || tooMuch ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required
-              aria-invalid={Boolean(tooMuch) || undefined} aria-describedby={tooMuch ? "refund_amount-limit" : undefined} />
+            <MoneyInput currency={currency} className={state?.fields?.amount || tooMuch ? "!border-bad" : ""} id="refund_amount" name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} required
+ aria-invalid={Boolean(tooMuch) || undefined} aria-describedby={tooMuch ? "refund_amount-limit" : undefined} />
             {tooMuch && <p id="refund_amount-limit" role="status" className="mt-1.5 text-[13px] font-semibold text-bad">{tooMuch}</p>}
           </div>
           <div>

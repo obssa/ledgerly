@@ -29,7 +29,7 @@ import { ALL_COLUMNS, columnsOff, type TrackedColumns } from "@/lib/trackedColum
 import { toString } from "@/lib/decimal";
 import { balanceNote } from "@/lib/accountBalance";
 import { methodLabel } from "@/lib/docStatus";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { groupAmount } from "@/lib/amountFormat";
@@ -37,6 +37,8 @@ import { field, rows } from "@/lib/transactionDrafts";
 import { afterQuickPayment, dismissNote, nameNote, noteDismissed, recordedNotice, waitingFrom, waitingWith, type RecordedPayment } from "@/lib/depositNames";
 import { saveDeposit } from "./actions";
 import { NameNoteView, QuickReceive, QuickRefund, useOpenForNames } from "./DepositNames";
+import { Cur } from "@/components/CompanyCurrency";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
 const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "operating", "cogs", "fixed_asset", "prepayment"];
@@ -378,7 +380,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
                   checked={shown.length > 0 && shown.every((p) => selected.includes(p.id))}
                   onChange={(e) => setSelected((s) => (e.target.checked ? [...new Set([...s, ...shown.map((p) => p.id)])] : s.filter((id) => !shown.some((p) => p.id === id))))} />
               </th>
-              <th scope="col">Received from</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Ref no.</th><th scope="col" className="!text-right">Amount</th>
+              <th scope="col">Received from</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Ref no.</th><th scope="col" className="!text-right">Amount<Cur code={currency} /></th>
               {cross.length > 0 && <th scope="col" className="w-[10rem] !text-right">Banked ({base})</th>}
             </tr></thead>
             <tbody>
@@ -448,7 +450,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
           <table className="tbl tbl-tight line-cards">
             <thead><tr>
               <th scope="col" className="w-8">#</th><th scope="col" className={dimCols.length > 0 ? "w-[15%]" : "w-[17%]"}>Received from</th><th scope="col" className={dimCols.length > 0 ? "w-[18%]" : "w-[22%]"}>Account</th><th scope="col">Description</th>
-              <th scope="col" className="w-[9rem]">Method</th><th scope="col" className="w-[8rem]">Ref no.</th><th scope="col" className="w-[9.5rem] !text-right">Amount</th>
+              <th scope="col" className="w-[9rem]">Method</th><th scope="col" className="w-[8rem]">Ref no.</th><th scope="col" className="w-[9.5rem] !text-right">Amount<Cur code={currency} /></th>
               {taxColumn && <th scope="col" className="w-[10rem]">Tax</th>}
               {dimCols.map((k) => <th key={k} scope="col" className="w-[9.5rem]">{DIM_LABEL[k]}</th>)}
               <th scope="col" className="w-10"><span className="sr-only">Remove</span></th>
@@ -521,7 +523,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
                     </td>
                     <td data-label="Ref no."><input className="field" aria-label={`Line ${i + 1} reference`} value={l.reference} maxLength={60}
                       onChange={(e) => setLine(l.key, { reference: e.target.value })} /></td>
-                    <td data-label="Amount">
+                    <td data-label={`Amount (${currency})`}>
                       <input className={`field num text-right ${amountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} amount`} inputMode="decimal" autoComplete="off"
                         value={l.amount} aria-invalid={Boolean(amountBad) || undefined} onChange={(e) => setLine(l.key, { amount: e.target.value })} />
                       {amountBad && <div className="mt-1 text-[12px] text-bad">{amountBad}</div>}
@@ -610,8 +612,8 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
               </div>
               <div>
                 <label className="field-label" htmlFor="cash_back_amount">Cash back amount</label>
-                <input className={`field num text-right ${fields.cash_back_amount || (tried && cashBackBad) ? "!border-bad" : ""}`} id="cash_back_amount" name="cash_back_amount"
-                  inputMode="decimal" autoComplete="off" value={cashBack} onChange={(e) => setCashBack(e.target.value)} />
+                <MoneyInput currency={currency} className={`text-right ${fields.cash_back_amount || (tried && cashBackBad) ? "!border-bad" : ""}`} id="cash_back_amount" name="cash_back_amount"
+ value={cashBack} onChange={(e) => setCashBack(e.target.value)} />
                 {fields.cash_back_amount && <p className="mt-1 text-[12px] text-bad">{fields.cash_back_amount[0]}</p>}
               </div>
             </div>
@@ -633,7 +635,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [],
           </>}
           <dt className="text-muted">Cash back</dt><dd className="num text-right">{totals.cashBack === "0.00" ? "0.00" : `−${formatAmount(totals.cashBack)}`}</dd>
           <dt className="border-t-2 border-ink pt-1 font-bold">Total banked</dt>
-          <dd className="num border-t-2 border-ink pt-1 text-right font-bold">{formatAmount(totals.total)}{foreign && ` ${currency}`}</dd>
+          <dd className="num border-t-2 border-ink pt-1 text-right font-bold">{formatMoney(totals.total, currency)}</dd>
           {foreign && <>
             <dt className="text-muted">In {base}{inBase !== null && `, at ${rate.trim()}`}</dt><dd className="num text-right">{inBase === null ? "—" : formatAmount(inBase)}</dd>
           </>}

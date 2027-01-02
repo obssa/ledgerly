@@ -9,6 +9,8 @@ import type { Account, Budget, BudgetSummary, FiscalYearOption } from "@/lib/api
 import type { FormState } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
 import { createBudget, deleteBudget, saveBudget } from "./actions";
+import { Cur } from "@/components/CompanyCurrency";
+import { MoneyInput } from "@/components/MoneyInput";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -86,8 +88,8 @@ export function NewBudget({ years, budgets }: { years: FiscalYearOption[]; budge
         {prefill === "target" && (
           <div>
             <label className="field-label" htmlFor="budget-target">Income for the year</label>
-            <input className={`field ${bad("target_income") ? "!border-bad" : ""}`} id="budget-target" name="target_income" inputMode="decimal" required
-              pattern="[\d,]{1,19}([.]\d{1,2})?" aria-describedby="budget-target-hint" />
+            <MoneyInput className={bad("target_income") ? "!border-bad" : ""} id="budget-target" name="target_income" required
+ pattern="[\d,]{1,19}([.]\d{1,2})?" aria-describedby="budget-target-hint" />
             <p id="budget-target-hint" className="mt-1 text-[12px] text-muted">Costs move by the same factor, so the margin stays as it was.</p>
           </div>
         )}
@@ -211,7 +213,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
             <tr>
               <th scope="col" className="min-w-[220px]">Account</th>
               {budget.periods.map((p) => <th key={p.number} scope="col" className="!text-right" title={p.label}>{short(p.label)}</th>)}
-              <th scope="col" className="!text-right">Total</th>
+              <th scope="col" className="!text-right">Total<Cur /></th>
               {manage && <th scope="col"><span className="sr-only">Row tools</span></th>}
             </tr>
           </thead>

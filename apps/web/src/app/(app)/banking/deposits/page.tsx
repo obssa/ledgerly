@@ -6,6 +6,7 @@ import { TransactionDrafts } from "@/components/TransactionDrafts";
 import { getBankDeposits, getReportPeriod, getTransactionDrafts } from "@/lib/data";
 import { draftTabs } from "@/lib/transactionDrafts";
 import { formatAmount } from "@/lib/format";
+import { Cur, BaseMoney } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Bank deposits" };
 
@@ -42,7 +43,7 @@ export default async function BankDepositsPage({ searchParams }: PageProps<"/ban
         <Card className="mb-4" label="Waiting to be deposited">
           <p className="text-sm">
             <span className="font-semibold">{deposits.waiting.count} {deposits.waiting.count === 1 ? "payment is" : "payments are"} waiting to be deposited</span>
-            <span className="text-muted">, </span><span className="num font-semibold">{formatAmount(deposits.waiting.total)}</span>
+            <span className="text-muted">, </span><span className="num font-semibold"><BaseMoney v={deposits.waiting.total} /></span>
             <span className="text-muted"> in undeposited funds.</span>
             {deposits.can.create && <Link href="/banking/deposits/new" className="ml-3 font-semibold text-primary hover:underline">Deposit them</Link>}
           </p>
@@ -61,7 +62,7 @@ export default async function BankDepositsPage({ searchParams }: PageProps<"/ban
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">No.</th><th scope="col">Date</th><th scope="col">Deposited to</th><th scope="col">Slip</th><th scope="col">Memo</th>
-              <th scope="col" className="!text-right">Lines</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+              <th scope="col" className="!text-right">Lines</th><th scope="col" className="!text-right">Amount<Cur /></th></tr></thead>
             <tbody>
               {(!deposits || deposits.data.length === 0) && <tr><td colSpan={7} className="text-muted">{deposits ? "No deposits yet." : "Not available in the demo."}</td></tr>}
               {deposits?.data.map((d) => (

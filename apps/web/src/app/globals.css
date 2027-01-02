@@ -129,6 +129,17 @@ fieldset {
   .field-problem {
     @apply mt-1 block text-[12.5px] font-semibold text-bad;
   }
+  /* An amount with its currency inside the field, before the figure (components/MoneyInput.tsx): the code sits over the
+     field's left padding, and the figure keeps its side and its width. */
+  .money-input {
+    @apply relative block;
+  }
+  .money-input > .money-code {
+    @apply pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold tracking-[0.03em] text-muted;
+  }
+  .money-input[data-currency] > input.field {
+    @apply pl-10;
+  }
   .tbl {
     @apply w-full border-collapse text-sm;
   }

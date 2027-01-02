@@ -13,6 +13,7 @@ import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
 import { voidGoodsReceipt } from "../../purchase-orders/actions";
+import { Cur, BaseMoney } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Goods received note" };
 
@@ -57,7 +58,7 @@ export default async function GoodsReceiptPage({ params }: PageProps<"/goods-rec
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Order line</th><th scope="col">Product</th><th scope="col" className="!text-right">Quantity</th><th scope="col" className="!text-right">Value at the order&apos;s cost</th></tr>
+                <tr><th scope="col">Order line</th><th scope="col">Product</th><th scope="col" className="!text-right">Quantity</th><th scope="col" className="!text-right">Value at the order&apos;s cost<Cur /></th></tr>
               </thead>
               <tbody>
                 {r.lines.map((l) => (
@@ -71,7 +72,7 @@ export default async function GoodsReceiptPage({ params }: PageProps<"/goods-rec
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-sm"><span className="text-muted">Into stock, as goods received not yet billed:</span> <span className="num font-semibold">{formatAmount(total.toFixed(2))}</span></p>
+          <p className="mt-4 text-sm"><span className="text-muted">Into stock, as goods received not yet billed:</span> <span className="num font-semibold"><BaseMoney v={total.toFixed(2)} /></span></p>
           {r.note && <p className="mt-2 whitespace-pre-line text-sm text-muted">{r.note}</p>}
           {r.status === "void" && <p className="mt-2 text-[13px] text-muted">Voided{r.void_reason ? `: ${r.void_reason}` : ""}. Its goods went out of stock again.</p>}
         </Card>

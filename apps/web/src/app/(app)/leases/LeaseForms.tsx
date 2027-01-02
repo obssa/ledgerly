@@ -9,6 +9,7 @@ import type { FormState } from "@/lib/forms";
 import { addLease, endLease, payLease } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import { MoneyAccountSelect } from "@/components/QuickAdd";
+import { MoneyInput } from "@/components/MoneyInput";
 
 type Choice = { id: string; code: string; name: string; parent_id?: string | null };
 
@@ -54,7 +55,7 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
         </div>
         <div><label className="field-label" htmlFor="lease-start">Starts on</label><DateInput className={`field num ${bad("starts_on") ? "!border-bad" : ""}`} id="lease-start" name="starts_on" defaultValue={todayIn()} required /></div>
         <div><label className="field-label" htmlFor="lease-months">Months</label><input className={`field num ${bad("months") ? "!border-bad" : ""}`} id="lease-months" name="months" inputMode="numeric" required placeholder="36" /></div>
-        <div><label className="field-label" htmlFor="lease-payment">Monthly payment</label><input className={`field num ${bad("payment") ? "!border-bad" : ""}`} id="lease-payment" name="payment" inputMode="decimal" required /></div>
+        <div><label className="field-label" htmlFor="lease-payment">Monthly payment</label><MoneyInput className={bad("payment") ? "!border-bad" : ""} id="lease-payment" name="payment" required /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="in_advance" />Paid in advance (at the start of each month)</label>
       {kind === "operating" ? (

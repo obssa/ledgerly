@@ -4,6 +4,7 @@ import { getBudgets } from "@/lib/data";
 import { parse } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
 import { DeleteBudget, NewBudget } from "./BudgetForms";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Budgets" };
 
@@ -28,7 +29,7 @@ export default async function BudgetsPage() {
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">Budget</th><th scope="col">Fiscal year</th><th scope="col">Subdivided by</th>
-                  <th scope="col" className="!text-right">Income</th><th scope="col" className="!text-right">Expenses</th><th scope="col" className="!text-right">Net income</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+                  <th scope="col" className="!text-right">Income<Cur /></th><th scope="col" className="!text-right">Expenses<Cur /></th><th scope="col" className="!text-right">Net income<Cur /></th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {b.data.length === 0 && <tr><td colSpan={7} className="text-muted">No budgets yet.{b.can.manage ? " Create one above." : ""}</td></tr>}
                   {b.data.map((x) => {

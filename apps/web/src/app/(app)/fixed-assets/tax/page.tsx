@@ -23,7 +23,7 @@ export default async function TaxDepreciationPage({ searchParams }: PageProps<"/
 
   return (
     <>
-      <PageTitle title="Tax depreciation" />
+      <PageTitle amountsIn title="Tax depreciation" />
       {year === null ? (
         <p className="text-sm text-muted">Not available in the demo.</p>
       ) : (

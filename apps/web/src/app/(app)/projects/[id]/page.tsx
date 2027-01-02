@@ -58,7 +58,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <PageTitle crumbs={<><span className="num">{p.code}</span></>}
+      <PageTitle amountsIn crumbs={<><span className="num">{p.code}</span></>}
         title={<>{p.name} <Pill tone={p.status === "active" ? "good" : p.status === "on_hold" ? "warn" : "neutral"}>{STATUS[p.status] ?? p.status}</Pill></>} />
       <PageTabs label="This project" path={path} query={q} tabs={tabs} open={tab} />
       {(tab === "overview" || tab === "transactions") && (

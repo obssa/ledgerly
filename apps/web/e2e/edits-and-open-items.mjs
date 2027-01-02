@@ -1639,7 +1639,7 @@ try {
       await tax.selectOption(fifteen);
       await page.waitForTimeout(300);
       const withTax = await totals();
-      check(/Total banked 1,150\.00/.test(withTax), `with a 15% tax on 1,000.00 before tax the totals say: "${withTax}"`);
+      check(/Total banked [A-Z]{3} 1,150\.00/.test(withTax), `with a 15% tax on 1,000.00 before tax the totals say: "${withTax}"`);
     } else note("S1: no 15% rate is offered on a deposit line, so the tax added to an amount before tax was not read");
 
     // Out of scope of tax: the Tax column goes, and what is typed is what is banked.
@@ -1648,7 +1648,7 @@ try {
     check(!(await $('select[aria-label="Line 1 tax"]').count()), "out of scope of tax, the line still has its Tax list");
     check((await mainText()).includes("No tax on any line, and left off the VAT return."), "the form does not say what out of scope of tax means");
     const plain = await totals();
-    check(/Total banked 1,000\.00/.test(plain) && !/Subtotal/.test(plain), `out of scope of tax the totals say: "${plain}"`);
+    check(/Total banked [A-Z]{3} 1,000\.00/.test(plain) && !/Subtotal/.test(plain), `out of scope of tax the totals say: "${plain}"`);
 
     // Saved: the deposit says so, with no Tax column and nothing added.
     await $('[aria-label="Line 1 description"]').first().fill(`E2E S1 ${stamp}: money put in, outside tax`);
@@ -1656,8 +1656,8 @@ try {
     const deposit = pathOf();
     const saved = await mainText();
     check(await $('[data-amounts-are="out_of_scope"]').count(), `the saved deposit does not say it is out of scope of tax: "${saved.slice(0, 300)}"`);
-    const heads = (await $("main th").allInnerTexts()).map(tidy);
-    check(!heads.includes("Tax"), `the saved deposit's lines have a Tax column: ${heads.join(", ")}`);
+    const heads = (await $("main th").allInnerTexts()).map((t) => tidy(t).toLowerCase());   // shown in capitals: compared by their words
+    check(!heads.includes("tax"), `the saved deposit's lines have a Tax column: ${heads.join(", ")}`);
     check(saved.includes("1,000.00") && !saved.includes("1,150.00"), `the saved deposit does not show 1,000.00 alone: "${saved.slice(0, 300)}"`);
 
     // Its edit opens the same way.

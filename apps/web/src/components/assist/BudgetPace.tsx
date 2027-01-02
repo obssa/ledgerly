@@ -1,5 +1,6 @@
 import type { BudgetPace as Pace, BudgetPaceFigures } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
+import { Cur } from "@/components/CompanyCurrency";
 
 /**
  * "At this pace the year ends at…" on Budget vs actuals (the assistant, step 9): the API's straight-line estimate of
@@ -29,7 +30,7 @@ export function BudgetPace({ pace }: { pace: Pace | null | undefined }) {
               <th scope="col"><span className="sr-only">Figure</span></th>
               <th scope="col" className="!text-right">To {pace.through}</th>
               <th scope="col" className="!text-right">At this pace</th>
-              <th scope="col" className="!text-right">Budget for the year</th>
+              <th scope="col" className="!text-right">Budget for the year<Cur /></th>
               <th scope="col" className="!text-right">Difference</th>
             </tr>
           </thead>

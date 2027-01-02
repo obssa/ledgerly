@@ -1,9 +1,11 @@
 import { parse, toString, type Scaled } from "./decimal";
 import { formatDay, type DateWords } from "./periods";
 
-/** "501745.00" → "501,745.00": always 2 decimals, grouping only, no float conversion. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- currency kept in the signature for call sites
-export function formatAmount(value: string | Scaled, _currency?: string): string {
+/**
+ * "501745.00" → "501,745.00": always 2 decimals, grouping only, no float conversion. The figure alone: where nothing
+ * beside it names the currency (a total, a sentence), use formatMoney.
+ */
+export function formatAmount(value: string | Scaled): string {
   const scaled = typeof value === "bigint" ? value : parse(value);
   const [whole, frac] = toString(scaled).split(".");
   const negative = whole.startsWith("-");
@@ -13,7 +15,7 @@ export function formatAmount(value: string | Scaled, _currency?: string): string
 }
 
 export function formatMoney(value: string | Scaled, currency: string): string {
-  return `${currency} ${formatAmount(value, currency)}`;
+  return `${currency} ${formatAmount(value)}`;
 }
 
 /** Gregorian → Ethiopian calendar date, for companies that choose it. English month names and digits only. */

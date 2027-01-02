@@ -11,6 +11,7 @@ import { lineAmounts } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
 import { createExpenseClaim, updateExpenseClaim } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { Cur } from "@/components/CompanyCurrency";
 import type { ClaimKind, ClaimKindOption, ExpenseClaim, ListedAccount } from "@/lib/api";
 
 type Kind = "receipt" | ClaimKind;
@@ -84,7 +85,7 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
         <table className="line-cards w-full text-sm">
           <thead><tr className="text-left text-[12px] text-muted">
             {kinds.length > 0 && <th className="py-1 pr-2">Kind</th>}
-            <th className="py-1 pr-2">What it was</th><th className="py-1 pr-2">Amount</th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax</th>
+            <th className="py-1 pr-2">What it was</th><th className="py-1 pr-2">Amount<Cur /></th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax</th>
           </tr></thead>
           <tbody>
             {rows.map((row, i) => {

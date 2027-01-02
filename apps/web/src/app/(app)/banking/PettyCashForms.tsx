@@ -11,6 +11,7 @@ import { todayIn } from "@/lib/dates";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { AccountLine } from "@/lib/accountTree";
 import { LineText } from "@/components/LineText";
+import { MoneyInput } from "@/components/MoneyInput";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -52,7 +53,7 @@ export function TopUpForm({ account, sources, above }: {
       </div>
       <div>
         <label className="field-label" htmlFor="topup_amount">Amount</label>
-        <input className="field num" id="topup_amount" name="amount" inputMode="decimal" required defaultValue={account.top_up && account.top_up !== "0.00" ? account.top_up : ""} />
+        <MoneyInput currency={account.currency} id="topup_amount" name="amount" required defaultValue={account.top_up && account.top_up !== "0.00" ? account.top_up : ""} />
       </div>
       <div>
         <label className="field-label" htmlFor="topup_date">Date</label>
@@ -86,7 +87,7 @@ export function CashCountForm({ account }: { account: BankAccount }) {
         </div>
         <div>
           <label className="field-label" htmlFor="counted">{values.length > 0 ? "Or the total counted" : "Total counted"}</label>
-          <input className="field num" id="counted" name="counted" inputMode="decimal" placeholder={values.length > 0 ? total : "0.00"} />
+          <MoneyInput currency={account.currency} id="counted" name="counted" placeholder={values.length > 0 ? total : "0.00"} />
         </div>
       </div>
       {values.length > 0 && (

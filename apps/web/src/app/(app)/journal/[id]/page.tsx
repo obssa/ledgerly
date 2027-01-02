@@ -112,7 +112,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       <Card className="!p-2" label="Lines">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Name</th>{taxed && <th scope="col">Tax</th>}<th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit{foreign ? ` (${base})` : ""}</th><th scope="col" className="!text-right">Credit{foreign ? ` (${base})` : ""}</th>
+            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Name</th>{taxed && <th scope="col">Tax</th>}<th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit ({base})</th><th scope="col" className="!text-right">Credit ({base})</th>
               {foreign && <><th scope="col" className="!text-right">Foreign debit ({e.currency})</th><th scope="col" className="!text-right">Foreign credit ({e.currency})</th></>}</tr></thead>
             <tbody>
               {e.lines.map((l) => (

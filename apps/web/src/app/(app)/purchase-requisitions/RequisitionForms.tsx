@@ -10,6 +10,7 @@ import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog"
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
 import { LineText } from "@/components/LineText";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /*
  * The steps on a requisition's page (084, 132), each in its pop-up; writing and changing one is the purchase form
@@ -78,7 +79,7 @@ export function OrderRequisition({ r }: { r: PurchaseRequisition }) {
       {r.lines.map((l, i) => (
         <div key={i}>
           <label className="field-label" htmlFor={`oprice-${i}`}>Price each: {l.description}</label>
-          <input className="field num" id={`oprice-${i}`} name={`price.${i}`} inputMode="decimal" placeholder={formatAmount(l.unit_price)} />
+          <MoneyInput currency={r.currency} id={`oprice-${i}`} name={`price.${i}`} placeholder={formatAmount(l.unit_price)} />
         </div>
       ))}
       <DialogFooter cancelDisabled={pending}>

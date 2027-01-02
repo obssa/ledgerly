@@ -13,6 +13,7 @@ import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { clearWithheld, fileTaxReturn, settlePreview, settleTaxReturn, undoClearing } from "./actions";
 import { MoneyAccountSelect } from "@/components/QuickAdd";
+import { MoneyInput } from "@/components/MoneyInput";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -144,8 +145,8 @@ export function ClearWithheld({ held, at, accounts }: { held: string; at: string
         <div><label className="field-label" htmlFor="clear_date">Date</label><DateInput className="field" id="clear_date" name="date" max={today} defaultValue={today} required /></div>
         <div>
           <label className="field-label" htmlFor="clear_amount">Amount</label>
-          <input className={`field num w-[140px] text-right ${over ? "!border-bad" : ""}`} id="clear_amount" name="amount" inputMode="decimal" required
-            value={amount} onChange={(e) => setAmount(e.target.value)} aria-describedby="clear_amount-hint" aria-invalid={over || undefined} />
+          <MoneyInput wrap="w-[180px]" className={`text-right ${over ? "!border-bad" : ""}`} id="clear_amount" name="amount" required
+ value={amount} onChange={(e) => setAmount(e.target.value)} aria-describedby="clear_amount-hint" aria-invalid={over || undefined} />
         </div>
         <div className="min-w-[240px]">
           <label className="field-label" htmlFor="clear_account">{how === "use" ? "The profit tax owed on" : "Expense account"}</label>

@@ -10,13 +10,14 @@ import { todayIn } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
 import { reverseBadDebt, writeOffBadDebt } from "../actions";
 import { LineText } from "@/components/LineText";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /**
  * Module 2: a customer who will not pay. What the invoice still owes, or part of it, is written off as a bad debt
  * (Dr Bad debts, Cr Accounts receivable); nothing goes to the customer. If they pay after all, the write-off is
  * reversed and the invoice is owed again.
  */
-export function BadDebtPanel({ invoiceId, writeOffs, canManage, owed, issueDate }: { invoiceId: string; writeOffs: InvoiceWriteOff[]; canManage: boolean; owed: string; issueDate: string }) {
+export function BadDebtPanel({ invoiceId, writeOffs, canManage, owed, issueDate, currency }: { invoiceId: string; currency: string; writeOffs: InvoiceWriteOff[]; canManage: boolean; owed: string; issueDate: string }) {
   const [offState, writeOff, writingOff] = useActionState(writeOffBadDebt, undefined);
   const [backState, reverse, reversing] = useActionState(reverseBadDebt, undefined);
   const state = useLatestState(offState, backState);
@@ -40,7 +41,7 @@ export function BadDebtPanel({ invoiceId, writeOffs, canManage, owed, issueDate 
       {canManage && Number(owed) > 0 && (
         <ActionForm action={writeOff} state={offState} pending={writingOff} className="mt-4 flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={invoiceId} />
-          <div><label className="field-label" htmlFor="bd-amount">Amount</label><input className="field num w-[120px]" id="bd-amount" name="amount" inputMode="decimal" placeholder={formatAmount(owed)} /></div>
+          <div><label className="field-label" htmlFor="bd-amount">Amount</label><MoneyInput wrap="w-[160px]" currency={currency} id="bd-amount" name="amount" placeholder={formatAmount(owed)} /></div>
           <div><label className="field-label" htmlFor="bd-date">Date</label><DateInput className="field" id="bd-date" name="date" min={issueDate} max={today} defaultValue={today} /></div>
           <div className="min-w-[180px] flex-1"><label className="field-label" htmlFor="bd-reason">Reason</label><LineText className="field w-full" id="bd-reason" name="reason" required minLength={3} maxLength={500} placeholder="Customer closed the business" /></div>
           <button type="submit" className="btn btn-primary" disabled={writingOff}>{writingOff ? "Writing off…" : "Write off"}</button>

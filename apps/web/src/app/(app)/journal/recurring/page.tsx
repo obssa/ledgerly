@@ -5,6 +5,7 @@ import { getRecurringJournals } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { FREQUENCIES } from "@/lib/journal";
 import { PostDue } from "../JournalForms";
+import { Cur } from "@/components/CompanyCurrency";
 
 export const metadata = { title: "Recurring journals" };
 
@@ -30,7 +31,7 @@ export default async function RecurringJournalsPage() {
             <thead>
               <tr>
                 <th scope="col">Name</th><th scope="col">Repeats</th><th scope="col">Next entry</th><th scope="col">Ends</th>
-                <th scope="col" className="!text-right">Posted</th><th scope="col" className="!text-right">Amount</th>
+                <th scope="col" className="!text-right">Posted</th><th scope="col" className="!text-right">Amount<Cur /></th>
               </tr>
             </thead>
             <tbody>

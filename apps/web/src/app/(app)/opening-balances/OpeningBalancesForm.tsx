@@ -8,6 +8,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { groupAmount } from "@/lib/amountFormat";
 import { inBase, isBlank, openingTotals, type OpeningValue } from "@/lib/opening";
 import { saveOpeningBalances } from "./actions";
+import { Cur } from "@/components/CompanyCurrency";
 
 const GROUPS: { type: Account["type"]; label: string }[] = [
   { type: "asset", label: "Assets" },
@@ -101,8 +102,8 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
           <thead>
             <tr className="text-left text-[12px] uppercase tracking-wide text-muted">
               <th className="py-2 font-bold">Account</th>
-              <th className="w-[160px] py-2 text-right font-bold">Debit</th>
-              <th className="w-[160px] py-2 text-right font-bold">Credit</th>
+              <th className="w-[160px] py-2 text-right font-bold">Debit<Cur /></th>
+              <th className="w-[160px] py-2 text-right font-bold">Credit<Cur /></th>
             </tr>
           </thead>
           {GROUPS.map((group) => {
