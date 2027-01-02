@@ -729,8 +729,9 @@ try {
     await applied.getByRole("button", { name: "Un-apply", exact: true }).first().click();
     await applied.getByText("What it settled owes again").waitFor();
     await applied.locator('button[type="submit"]').click();
+    // Done once it says so or the settlement has left the list; while it runs, its button reads "Un-applying…".
     for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
-      if (await page.getByText("Un-applied. Both are open again.").locator("visible=true").count() || !(await applied.getByRole("button", { name: "Un-apply", exact: true }).count())) break;
+      if (await page.getByText("Un-applied. Both are open again.").locator("visible=true").count() || !(await applied.getByRole("button", { name: /^Un-apply/ }).count())) break;
       const refused = await refusals();
       check(!refused, `un-applying was refused: ${refused}`);
       check(Date.now() < until, "un-applying led nowhere");
