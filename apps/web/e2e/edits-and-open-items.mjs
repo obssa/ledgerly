@@ -1669,7 +1669,8 @@ try {
   });
 
   await step("S2", "Class taken off the bank deposit form under Settings, Forms: the column goes there and stays on the journal entry", async () => {
-    const heads = async () => (await $("main th").allInnerTexts()).map(tidy);
+    // The headings are shown in capitals by the stylesheet, and that is how the browser gives their text: compared by their words.
+    const heads = async () => (await $("main th").allInnerTexts()).map((t) => tidy(t).toLowerCase());
     const columnsBox = () => $('input[name="bank_deposit.class"]').first();
     const saveForms = async () => {
       await page.getByRole("button", { name: "Save form content" }).first().click();
@@ -1691,7 +1692,7 @@ try {
 
     await open("/banking/deposits/new");
     await discardKept("The deposit form");
-    check((await heads()).includes("Class"), `with a class to choose, the deposit's lines have no Class column: ${(await heads()).join(", ")}`);
+    check((await heads()).includes("class"), `with a class to choose, the deposit's lines have no Class column: ${(await heads()).join(", ")}`);
     const customize = $('[data-page-title] a[href="/settings/forms#form-columns"]');
     check(await customize.count(), "the deposit form has no Customize this form in its title row");
 
@@ -1708,11 +1709,11 @@ try {
       await open("/banking/deposits/new");
       await discardKept("The deposit form");
       const after = await heads();
-      check(!after.includes("Class"), `Class is off for the bank deposit form, and its lines still have the column: ${after.join(", ")}`);
-      check(after.some((h) => /^Amount/.test(h)), `the deposit's other columns are gone too: ${after.join(", ")}`);
+      check(!after.includes("class"), `Class is off for the bank deposit form, and its lines still have the column: ${after.join(", ")}`);
+      check(after.some((h) => /^amount/.test(h)), `the deposit's other columns are gone too: ${after.join(", ")}`);
       await open("/journal/new");
       await discardKept("The journal form");
-      check((await heads()).includes("Class"), `Class was taken off the bank deposit form only, and the journal entry lost it too: ${(await heads()).join(", ")}`);
+      check((await heads()).includes("class"), `Class was taken off the bank deposit form only, and the journal entry lost it too: ${(await heads()).join(", ")}`);
       check(await $('[data-page-title] a[href="/settings/forms#form-columns"]').count(), "the journal entry has no Customize this form in its title row");
     } finally {
       // As it was, for the steps after this one: the column on again, and the class turned off.
