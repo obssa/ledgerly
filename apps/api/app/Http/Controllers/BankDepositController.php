@@ -10,6 +10,7 @@ use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
 use App\Domain\Sales\Models\Contact;
+use App\Domain\Sales\Models\PaymentTerm;
 use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -126,7 +127,15 @@ final class BankDepositController extends Controller
             // An edit keeps the deposit's own; a new one starts as the company's documents do (182: out of scope of tax too).
             'amounts_are' => $editing?->amounts_are
                 ?? (in_array($company->settings['amounts_are'] ?? null, ['inclusive', 'out_of_scope'], true) ? $company->settings['amounts_are'] : 'exclusive'),
-            'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit')],
+            // A customer or supplier added from Received from (2 Jan 2027): what the small form asks (the terms in use,
+            // the company's currencies, its country), and whether this person may add one at all.
+            'payment_terms' => PaymentTerm::query()->where('is_active', true)->orderByDesc('kind')->orderBy('days')->orderBy('day_of_month')->orderBy('name')
+                ->get(['id', 'name', 'kind', 'days', 'day_of_month', 'next_month_within', 'is_active']),
+            'currencies' => [$base, ...DB::table('company_currencies')->where('company_id', $company->getKey())->where('is_enabled', true)
+                ->where('currency', '<>', $base)->orderBy('currency')->pluck('currency')->all()],
+            'country' => $company->country_code,
+            'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit'),
+                'add_contact' => (bool) $this->current->membership()?->can('contacts.create')],
         ]);
     }
 

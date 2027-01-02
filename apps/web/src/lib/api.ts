@@ -645,7 +645,15 @@ export interface BankDepositOptions {
   tax_rates?: { id: string; code: string; name: string; kind: string; rate: string; effective_from: string; effective_to: string | null }[];
   /** How a new deposit's other money is typed, as the company's documents are (182: out of scope of tax too); an edit's own. */
   amounts_are?: TaxMode;
-  can: { create: boolean };
+  /**
+   * For a customer or supplier added from Received from (2 Jan 2027): the terms in use, the company's currencies (its
+   * own first) and its country, as the small form asks them.
+   */
+  payment_terms?: PaymentTerm[];
+  currencies?: string[];
+  country?: string;
+  /** `add_contact`: this person may add a customer or supplier, so Received from offers to. */
+  can: { create: boolean; add_contact?: boolean };
 }
 
 /** Module 5: one count of a cash box, by a named person; a difference was posted to cash over and short. */

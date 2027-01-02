@@ -74,7 +74,7 @@
 //      rate's. Saved and posted, the page shows the same rows and the entry credits withholding payable. Run before
 //      C, whose closed books would refuse the expense.
 //   S. A bank deposit out of scope of tax (2 Jan 2027), and the columns of its form (S2: Class taken off the deposit
-//      form under Settings, Forms, and still on the journal entry). Amounts are, beside Add funds to this deposit, has the third
+//      form under Settings, Forms, and still on the journal entry; S3: a customer added from Received from). Amounts are, beside Add funds to this deposit, has the third
 //      choice a document has: chosen, the Tax column goes and nothing is added to what is typed. The saved deposit
 //      says it is out of scope of tax, shows no Tax column, and opens for an edit the same way. Run before C.
 //
@@ -1783,6 +1783,45 @@ try {
     await open("/settings/forms");
     check(await columnsBox().isChecked(), "the bank deposit's Class column did not come back on");
     return "Class unticked for the bank deposit under Settings, Forms: gone from the deposit's lines, still on the journal entry's, and put back";
+  });
+
+  await step("S3", "a customer added from Received from on a bank deposit: saved, chosen on the line, on the saved deposit and among the customers", async () => {
+    await open("/banking/deposits/new");
+    await discardKept("The deposit form");
+    await choose("#bank_account_id", BANK);
+    const from = $('select[aria-label="Line 1 received from"]').first();
+    check(await from.count(), "the deposit's first line has no Received from list");
+    const offered = await from.evaluate((el) => [...el.options].map((o) => o.text.replace(/\s+/g, " ").trim()));
+    if (!offered.includes("+ Add new customer")) throw new Skip("this role may not add customers, so Received from does not offer to");
+    check(offered.includes("+ Add new supplier"), `Received from offers a new customer and no new supplier: ${offered.slice(0, 6).join("; ")}`);
+
+    // The small form, over the deposit: a name is all it needs.
+    await from.selectOption({ label: "+ Add new customer" });
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    const title = await textOf(dialog.locator("h2").first());
+    check(title === "New customer", `"+ Add new customer" opened a pop-up titled "${title}"`);
+    const name = `E2E depositor ${stamp}`;
+    await dialog.locator('input[name="name"]').fill(name);
+    await dialog.getByRole("button", { name: "Save customer" }).click();
+    await dialog.waitFor({ state: "detached", timeout: WAIT }).catch(() => {});
+    check(!(await dialog.count()), `the new customer was not saved: ${tidy(await dialog.innerText().catch(() => "the pop-up stayed open")).slice(0, 300)}`);
+
+    // Back on the deposit: the new name is chosen on the line it was added from, among the customers.
+    const chosen = await from.evaluate((el) => ({ text: el.options[el.selectedIndex]?.text.trim() ?? "", group: el.options[el.selectedIndex]?.parentElement?.getAttribute("label") ?? "" }));
+    check(chosen.text === name && chosen.group === "Customers", `after Save customer the line's Received from is "${chosen.text}" under "${chosen.group}", not "${name}" under Customers`);
+
+    await choose($('select[aria-label="Line 1 account"]').first(), /^3050 /);   // Owner's capital
+    await $('input[aria-label="Line 1 amount"]').first().fill("400");
+    await $('[aria-label="Line 1 description"]').first().fill(`E2E S3 ${stamp}: paid in at the counter`);
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/banking/deposits/${UUID}`));
+    const saved = await mainText();
+    check(saved.includes(name), `the saved deposit does not name ${name}: "${saved.slice(0, 300)}"`);
+    check(saved.includes("400.00"), `the saved deposit does not show 400.00: "${saved.slice(0, 300)}"`);
+
+    await open(`/customers?q=${encodeURIComponent(name)}`);
+    check((await mainText()).includes(name), `${name} is not among the customers`);
+    return `${name}, added from Received from, is on the deposit's line and among the customers`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

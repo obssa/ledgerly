@@ -5261,7 +5261,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what entry does a deposit post",
    "what is total banked on a deposit",
    "customize this form on a bank deposit",
-   "take the class column off a deposit"
+   "take the class column off a deposit",
+   "add a new customer from a bank deposit",
+   "received from someone not in the list",
+   "add a supplier while making a deposit",
+   "new name on a deposit line"
   ],
   "a-customer-or-supplier-with-something-open": [
    "the customer on my deposit line has open invoices",
