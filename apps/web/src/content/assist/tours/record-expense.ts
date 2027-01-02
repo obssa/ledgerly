@@ -18,7 +18,7 @@ export const recordExpense: Tour = {
     { target: "section[aria-label=\"Category details\"] input[aria-label=\"Amount\"]", title: "Amount", text: "What you paid for this line." },
     { target: "[data-assist=\"attachments\"]", title: "Attachments", optional: true, text: "Add a photo of the receipt, so it is kept with the expense." },
     { target: "section[aria-label=\"Totals\"]", title: "Totals", text: "The total should equal what you paid. Check it before you save." },
-    { target: "[data-sticky-actions]", title: "Save", text: "Save draft keeps the expense to finish later. Save and post puts it in your books and takes the money out of the account you chose." },
+    { target: "[data-sticky-actions]", title: "Save", text: "Save draft keeps the expense to finish later. Save and close puts it in your books and takes the money out of the account you chose. Save and new does the same and opens an empty expense." },
     { title: "That is an expense", text: "It shows in Purchases, Expenses, and in the account it was paid from. Press Help at any time to ask how." },
   ],
 };

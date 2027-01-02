@@ -51,7 +51,7 @@ confirm. See [Close the books](guide:accounting/close-the-books).
 
 ### Can I change a cash sale?
 
-Yes. Open it and click **Edit**, change what is wrong, give a reason and click **Save changes**. It keeps its number,
+Yes. Open it and click **Edit**, change what is wrong, give a reason and click **Save and close**. It keeps its number,
 stays paid, and its goods leave again at the new quantities; the version before is kept in its **History**. A cash
 sale registered with the tax authority, or one a credit note was issued against, is corrected with a credit note
 instead. See [Correct a cash sale](guide:sales/cash-sales#correct-a-cash-sale).

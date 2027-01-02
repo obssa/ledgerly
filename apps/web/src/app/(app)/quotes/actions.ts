@@ -7,6 +7,7 @@ import { ApiError, ledgerly, type QuoteKind } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
 import { numberShown, withQuery } from "@/lib/numbering";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 import { deliveries } from "@/lib/orders";
 import { getSession } from "@/lib/session";
 import { preparedWithAssistant } from "@/lib/assist/logged";
@@ -45,21 +46,26 @@ function refusal(error: unknown): FormState {
 
 /**
  * Saves a quote or a sales order (a new one, or the one being edited, with the version it was read at). With
- * intent=send a quote is also marked as sent, with intent=accept an order is confirmed. Its page opens either way.
+ * intent=send a quote is also marked as sent, with intent=accept an order is confirmed. Then its page opens (Save and
+ * close), or an empty one that says what was saved (Save and new).
  */
 export async function saveQuote(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const kind = kindOf(form);
   const existing = text(form, "id");
   let id: string;
+  let number: string | null = null;
   let was = "";   // the number the form showed, when it was saved under another
   try {
     const body = invoiceBody(form);
     const version = Number(text(form, "lock_version"));
     const reason = text(form, "reason");
-    id = existing
-      ? (await ledgerly.updateQuote(kind, existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(reason ? { reason } : {}) }, ctx)).id
-      : await ledgerly.createQuote(kind, body, ctx).then((made) => { was = numberShown(form, made.number); return made.id; });
+    const kept = existing
+      ? await ledgerly.updateQuote(kind, existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(reason ? { reason } : {}) }, ctx)
+      : await ledgerly.createQuote(kind, body, ctx);
+    id = kept.id;
+    number = kept.number;
+    if (!existing) was = numberShown(form, kept.number);
   } catch (error) {
     return refusal(error);
   }
@@ -71,9 +77,11 @@ export async function saveQuote(_: FormState | undefined, form: FormData): Promi
       await ledgerly.quoteStep(kind, id, intent, {}, ctx);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+      if (wantsNew(form)) redirect(nextFormHref(kind, { id, number }, "left=1"));   // saved; the empty form says the step was left
       redirect(withQuery(pageOf(kind, id), "saved=1", was));   // saved; the page shows what is left to do
     }
   }
+  if (wantsNew(form)) redirect(nextFormHref(kind, { id, number }));
   redirect(withQuery(pageOf(kind, id), was));
 }
 

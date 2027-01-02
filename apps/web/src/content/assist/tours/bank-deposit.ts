@@ -18,7 +18,7 @@ export const bankDeposit: Tour = {
     { target: "#cash_back_account_id", title: "Cash back goes to", text: "If you kept some cash back, choose where it goes, petty cash for example. Type the Cash back amount beside it." },
     { target: "[data-assist=\"deposit-totals\"]", title: "Total banked", text: "The payments, plus the other funds and their tax, less the cash back. The Total banked is what reaches the account." },
     { target: "button[name=\"intent\"][value=\"draft\"]", title: "Save draft", text: "Keeps the deposit to finish later. Nothing is in your books until it is posted." },
-    { target: "button[name=\"then\"][value=\"close\"]", title: "Save and close", text: "Check the total, then press this yourself to post the deposit and open it. Save and new, beside it, posts it and starts the next one." },
+    { target: "button[data-entry-main]", title: "Save and close", text: "Check the total, then press this yourself to post the deposit and open it. Save and new, beside it, posts it and starts the next one." },
     { title: "That is a deposit", text: "The payments on it are no longer waiting to be deposited. The deposit can be edited, voided or printed from its page. Press Help at any time to ask how." },
   ],
 };

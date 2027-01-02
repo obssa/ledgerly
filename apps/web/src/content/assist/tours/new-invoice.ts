@@ -22,7 +22,7 @@ export const newInvoice: Tour = {
     { target: "#notes", title: "Message on invoice", optional: true, text: "Anything the customer should read on the invoice, such as how to pay." },
     { target: "[data-assist=\"attachments\"]", title: "Attachments", optional: true, text: "Add a contract or a delivery slip here. The files are kept with the invoice once it is saved." },
     { target: "section[aria-label=\"Totals\"]", title: "Totals", text: "The subtotal, the tax and the total, kept up to date as you type. Check them before you save." },
-    { target: "[data-sticky-actions]", title: "Save", text: "Save draft keeps the invoice without putting it in your books, so it can still be changed freely. Save and approve posts it. If your role cannot approve, the button sends it to someone who can." },
+    { target: "[data-sticky-actions]", title: "Save", text: "Save draft keeps the invoice without putting it in your books, so it can still be changed freely. Save and close posts it and opens it. Save and new posts it and opens an empty invoice. If your role cannot post, saving sends it to someone who can, and the bar says so." },
     { title: "That is an invoice", text: "Once it is saved you can send it by email, print it, or record a payment against it from its page. Press Help at any time to ask how." },
   ],
 };

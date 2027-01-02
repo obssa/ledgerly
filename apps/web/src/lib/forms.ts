@@ -11,7 +11,11 @@ export interface FormState {
   code?: string;
   fields?: Record<string, string[]>;
   /** A document saved with files still to send (112): the browser sends them to the upload route, then opens href. */
-  next?: { kind: "invoice" | "bill" | "expense"; id: string; href: string };
+  next?: {
+    kind: "invoice" | "bill" | "expense"; id: string; href: string;
+    /** The document's own page, when href is another (the empty form of Save and new): opened instead if a file was not kept, which only it can say. */
+    page?: string;
+  };
   /**
    * The save changed nothing yet: it touches a reconciliation, a matched bank statement line or closed books, and the
    * person confirms first (409 NeedsConfirmation). The form shows the pop-up and sends the same data again with

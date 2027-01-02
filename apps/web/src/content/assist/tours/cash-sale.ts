@@ -19,7 +19,7 @@ export const cashSale: Tour = {
     { target: "section[aria-label=\"Line items\"] select[aria-label=\"Tax\"]", title: "Tax", optional: true, text: "The tax rate of this line. Choose another rate, or No tax, if this line differs. For a customer exempt from VAT, new lines start on VAT exempt." },
     { target: "section[aria-label=\"Totals\"]", title: "Totals", text: "The subtotal, the tax and the total. The total should be what the customer paid." },
     { target: "section[aria-label=\"Posting preview\"]", title: "What this posts to the books", text: "Press Show to see the entry the sale makes: the money into the account you chose, the income, and the tax. Stock products leave your stock at their cost." },
-    { target: "button[name=\"intent\"][value=\"post\"]", title: "Save and post", text: "Check the total, then press this yourself. The sale is posted at once, and the money is in the account you chose. Save draft, beside it, keeps the sale without posting it, to finish later." },
+    { target: "button[data-entry-main]", title: "Save and close", text: "Check the total, then press this yourself. The sale is posted at once, the money is in the account you chose, and the sale opens. Save and new, beside it, posts it and starts the next sale. Save draft keeps the sale without posting it, to finish later." },
     { title: "That is a cash sale", text: "It shows in Sales, Cash sales. From its page you can print the receipt for the customer. Press Help at any time to ask how." },
   ],
 };

@@ -25,6 +25,8 @@ import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { EmailDocument } from "@/components/document/EmailDocument";
 import { pdfHref } from "@/lib/documentPdf";
 import { emailPurchaseOrder, purchaseOrderStep } from "./actions";
+import { SavedNote } from "@/components/entry/SavedNote";
+import { againKey } from "@/lib/savedNote";
 
 /* Module 3: the screens of purchase orders (068). An order posts nothing; the bills made from it do. */
 
@@ -90,12 +92,13 @@ export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string 
   );
 }
 
-export async function NewPurchaseOrder() {
+export async function NewPurchaseOrder({ q = {} }: { q?: Record<string, string | string[] | undefined> } = {}) {
   const options = await getBillOptions("cost");   // what is ordered is a cost
   return (
     <>
       <PageTitle crumbs={eyebrow("New")} title={<>New purchase order <Pill>Draft</Pill></>} actions={<CustomizeFormLink />} />
-      <InvoiceForm options={options} kind="purchase_order" />
+      <SavedNote kind="purchase_order" query={q} />
+      <InvoiceForm key={againKey(q)} options={options} kind="purchase_order" />
     </>
   );
 }

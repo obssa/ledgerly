@@ -32,8 +32,9 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
    For a customer exempt from VAT, new lines start on **VAT exempt**.
 8. If the customer withheld tax, enter it under the totals in **Tax withheld by the customer**, with **Their
    certificate number**: see [When a customer withholds on a cash sale](guide:tax/withholding#when-a-customer-withholds-on-a-cash-sale).
-9. Check the **Total**, then click **Save and post**. The cash sale is posted and opens. Or click **Save draft** to
-   keep it without posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
+9. Check the **Total**, then click **Save and close**. The cash sale is posted and opens. **Save and new** posts it
+   and opens an empty cash sale for the next one. Or click **Save draft** to keep it without posting: see
+   [Save a draft and post it later](#save-a-draft-and-post-it-later).
 
 ![The cash sale form with the customer, the account the money went into and a line of roasted coffee](shot:sales-cash-sale-new)
 
@@ -60,12 +61,12 @@ during the day and checked before they go into the books.
    too, so a draft can be posted later without more changes.
 2. The draft opens, marked **Draft**, with the number it will keep. Nothing is in the books yet: no sale or money is
    recorded and no stock leaves the warehouse.
-3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
+3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and close** to post
    it in the same step.
-4. When it is ready, click **Post** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post**
-   on the form, and keeps its number. Where e-invoicing applies, it is registered when it is posted, not before.
+4. When it is ready, click **Post** in the bar at the top of its page. It is posted exactly as if you had clicked
+   **Save and close** on the form, and keeps its number. Where e-invoicing applies, it is registered when it is posted, not before.
 
-If **Save and post** cannot post the sale (the period is closed, for example), nothing is lost: it
+If the sale cannot be posted when you save it (the period is closed, for example), nothing is lost: it
 is kept as a draft, and a message at the top of its page says why. Put it right with **Edit draft**, then post it.
 
 A draft that should not be posted at all is voided: click **More**, then **Void**, type the **Reason** in the pop-up
@@ -121,7 +122,7 @@ how it was paid, the slip number):
 1. Open the cash sale and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. Change what is wrong.
 3. In **Reason for the change**, say why, for example "Three bags were sold, not two".
-4. Click **Save changes**.
+4. Click **Save and close**.
 
 The cash sale keeps its number and shows the new figures, still paid; the lists and reports show it once, as it now
 stands. To give it another number, type it in **Sales receipt no.** on the same form, or click **More**, then **Change
@@ -172,7 +173,7 @@ paid you, and ask your accountant to clear the rest of their credit against With
 
 | Action | Debit | Credit |
 | --- | --- | --- |
-| Save and post, or post a draft | The account it was received into (total) | Sales or the line's income account (before tax); VAT payable (tax) |
+| Save and close or Save and new, or post a draft | The account it was received into (total) | Sales or the line's income account (before tax); VAT payable (tax) |
 | Tax withheld by the customer | Withholding tax receivable (the tax), and the account it was received into the rest | The total does not change |
 | Save a draft | Nothing until it is posted | |
 | Stock product sold | Cost of goods sold | Inventory (at cost) |

@@ -46,8 +46,9 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 9. If you kept back withholding tax, enter it under the totals in **Tax withheld from the supplier**, with the
    **Withholding receipt number**: see [Withhold tax on an expense](guide:tax/withholding#withhold-tax-on-an-expense).
 10. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
-11. Click **Save and post**. The expense is posted and its page opens. Or click **Save draft** to keep it without
-    posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
+11. Click **Save and close**. The expense is posted and its page opens. **Save and new** posts it and opens an empty
+    expense for the next one. Or click **Save draft** to keep it without posting: see
+    [Save a draft and post it later](#save-a-draft-and-post-it-later).
 
 ![A new expense paid from cash](shot:purchases-expense-new)
 
@@ -85,12 +86,12 @@ else checks the expense before it goes into the books.
    too, so a draft can be posted later without more changes.
 2. The draft opens, marked **Draft**, with the number it will keep. Nothing is in the books yet: no cost is recorded and
    no money leaves the **Paid from** account.
-3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
+3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and close** to post
    it in the same step.
-4. When it is ready, click **Post** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post** on
-   the form, and keeps its number.
+4. When it is ready, click **Post** in the bar at the top of its page. It is posted exactly as if you had clicked
+   **Save and close** on the form, and keeps its number.
 
-If **Save and post** cannot post the expense (the period is closed, for example), nothing is lost: it is kept as a
+If the expense cannot be posted when you save it (the period is closed, for example), nothing is lost: it is kept as a
 draft, and a message at the top of its page says why. Put it right with **Edit draft**, then post it.
 
 An expense above your company's approval limit for purchases (**Bills above** in
@@ -106,7 +107,7 @@ and click **Void expense**. Nothing was posted, so nothing is reversed; the numb
 
 ## What happens in your books
 
-A draft posts nothing. An expense posts when you click **Save and post**, or **Post** on a draft:
+A draft posts nothing. An expense posts when you click **Save and close** or **Save and new**, or **Post** on a draft:
 
 | Account | Debit | Credit |
 | --- | --- | --- |
@@ -156,7 +157,7 @@ the receipt, click **Files**, then **Choose files**.
 2. Change what is wrong: **Paid to**, the **Receipt number**, the **Expense no.**, **Paid from**, **Payment method**, the
    **Payment date**, the **Currency**, the lines, the amounts, the tax or the **Notes**.
 3. Type the **Reason for the change**, for example "The receipt says 2,500, not 2,000".
-4. Click **Save changes**.
+4. Click **Save and close**.
 
 The expense and its entry keep their numbers and show the new figures. An edit is not a reversal: the expenses list,
 the ledger, the account's register and the reports show the expense once, as it stands. The version before stays in
@@ -187,7 +188,7 @@ Some expenses are already agreed with the bank or sit in closed books. Evenbooks
 | Dated in a closed period | **This period is closed**, with the date the books are closed through | Only an owner or admin can go ahead. Everyone else sees **Ask an owner or admin** and a **Close** button. See [Close the books](guide:accounting/close-the-books). |
 
 If something changes between opening the expense and saving it (a colleague finishes a reconciliation, say), the same
-box opens when you click **Save changes**. **Cancel** keeps everything you typed.
+box opens when you click **Save and close**. **Cancel** keeps everything you typed.
 
 Two things still stop an edit. The **Fix a mistake** pop-up or the message says why:
 

@@ -127,7 +127,7 @@ be placed (a unit the product does not have, a currency the form does not offer)
 
 ![A new invoice filled in by the assistant, with its notice above the form](shot:help-assistant-filled)
 
-Nothing is saved until you click **Save draft** or **Save and approve**. When you do, the record's history shows
+Nothing is saved until you click **Save draft**, **Save and new** or **Save and close**. When you do, the record's history shows
 **Filled in by the assistant, then saved**, and the same line goes to the [audit log](guide:settings/audit-log).
 
 > [!NOTE]

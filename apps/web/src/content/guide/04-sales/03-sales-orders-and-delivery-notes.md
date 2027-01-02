@@ -83,7 +83,8 @@ While it is off:
    number when you first save it, even as a draft.
 4. Add the lines: a **Product/service**, **Qty**, **Unit price** and **Tax** on each (for a customer exempt from VAT,
    new lines start on **VAT exempt**). When a line is a stock product, choose the warehouse in **Goods leave from**.
-5. Click **Save draft**, or **Save and confirm** if the customer has agreed.
+5. Click **Save draft**. If the customer has agreed, click **Save and close** instead, which saves the order and
+   confirms it (the bar says "Saving confirms it.").
 
 The form is the same as the invoice form; see [the invoice form fields](guide:sales/invoices#the-invoice-form). The card
 **An order posts nothing** reminds you that nothing reaches the books yet.

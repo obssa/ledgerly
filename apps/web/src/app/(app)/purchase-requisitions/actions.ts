@@ -6,6 +6,7 @@ import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 
 /* Server Functions behind purchase requisitions (084, 132). The API checks who may ask, decide and order, and works out every amount. */
 
@@ -28,6 +29,7 @@ const pageOf = (id: string) => `/purchase-requisitions/${encodeURIComponent(id)}
 /**
  * Saves a requisition from the purchase form (new, or the draft being edited); with intent=submit it goes for approval
  * too. What it is for (reason) and when it is needed (needed_by) are its own; the rest is a purchase document's.
+ * Then its page opens (Save and close), or an empty requisition that says what was saved (Save and new).
  */
 export async function saveRequisition(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -43,13 +45,13 @@ export async function saveRequisition(_: FormState | undefined, form: FormData):
     submit: form.get("intent") === "submit",
   };
   for (const name of ["tax_mode", "fx_rate", "notes", "number", "class_id", "location_id"]) if (doc[name] !== undefined) body[name] = doc[name];
-  let id: string;
+  let saved: { id: string; number: string };
   try {
-    id = (existing ? await ledgerly.updateRequisition(existing, body, ctx) : await ledgerly.createRequisition(body, ctx)).id;
+    saved = existing ? await ledgerly.updateRequisition(existing, body, ctx) : await ledgerly.createRequisition(body, ctx);
   } catch (error) {
     return refusal(error);
   }
-  redirect(pageOf(id));
+  redirect(wantsNew(form) ? nextFormHref("purchase_requisition", saved) : pageOf(saved.id));
 }
 
 /** A draft sent for approval from its page. */

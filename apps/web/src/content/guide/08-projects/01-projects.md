@@ -52,7 +52,7 @@ A project's figures come only from lines tagged with it.
 
 1. On an invoice, credit note, cash sale, bill, supplier credit or expense, find the line.
 2. In its **Project** column, choose the project.
-3. Save and post the document as usual.
+3. Save the document as usual.
 
 Posting carries the tag to the ledger. Income accounts tagged with the project count as its income, and expense
 accounts as its costs. You can also send stock to a project from a warehouse: see

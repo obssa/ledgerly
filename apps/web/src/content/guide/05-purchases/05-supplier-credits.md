@@ -28,8 +28,9 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
    note gives back, and remove (**×**) the lines it does not cover.
 7. If the credit is for goods you sent back, tick **The goods went back to the supplier** (shown when a line is a
    product). Leave it off for a price correction on goods you keep.
-8. Check the **Credit** total, then click **Save and post**. The credit is saved and posted in one step, and opens on
-   its own page. If your role does not approve bills, the button reads **Save and send for approval**.
+8. Check the **Credit** total, then click **Save and close**. The credit is saved and posted in one step, and opens on
+   its own page. If your role does not approve bills, the bar says "Saving sends it for approval.", and it waits for
+   someone who does.
 
 To keep it unposted for now, click **Save draft** instead, and post it later with **Post** at the top of its page. If
 it cannot be posted (the period is closed, for example), it is kept as a draft and its page says why.
@@ -45,7 +46,7 @@ you can do for the state it is in.
 
 | The supplier credit is | What to do |
 | --- | --- |
-| **Draft** or **Awaiting approval** | Click **Edit draft**. Change the **Supplier's credit note number**, **Date**, **Reason**, lines or **The goods went back to the supplier**, then click **Save changes**. Nothing is in the books yet. |
+| **Draft** or **Awaiting approval** | Click **Edit draft**. Change the **Supplier's credit note number**, **Date**, **Reason**, lines or **The goods went back to the supplier**, then click **Save draft** to keep it unposted, or **Save and close** to post it. |
 | A draft that should never have been recorded | Click **More**, then **Void**. Type the **Reason** and click **Void supplier credit**. Nothing was in the books; the number is kept. |
 | Posted, and wrong | A posted credit is not edited. Void it (below), then record the supplier credit again from its bill with the right lines. |
 | Posted, and the supplier refunded part of it | It cannot be voided as it is; the pop-up says why. Reverse the refund first (open it from **Sales › Refunds**), then void the credit. |
@@ -152,7 +153,7 @@ When the supplier pays you the money back instead:
 2. Type the **Amount** (at most what is left: more shows in red, and the button stays off).
 3. Choose where it went in **Received into**: a bank, cash or mobile money account.
 4. Choose the **Payment method** and **Date**. For a cheque, type the **Cheque number (cheques only)**.
-5. Add a **Reference** and click **Record refund received**.
+5. Add a **Reference** and click **Save and close**.
 
 The refund posts **Dr** the money account and **Cr Accounts payable**, using up that part of the credit.
 

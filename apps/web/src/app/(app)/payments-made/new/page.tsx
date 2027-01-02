@@ -5,6 +5,7 @@ import { getPayOptions, getTransactionDraft } from "@/lib/data";
 import { field } from "@/lib/transactionDrafts";
 import { PayForm } from "./PayForm";
 import { CreditsAvailable } from "@/components/CreditsAvailable";
+import { SavedNote } from "@/components/entry/SavedNote";
 
 export const metadata = { title: "Pay bills" };
 
@@ -14,7 +15,8 @@ export const metadata = { title: "Pay bills" };
  * bills links here for bills in another currency), a new payment opens in that currency when the supplier may be paid in it.
  */
 export default async function PayBillsPage({ searchParams }: PageProps<"/payments-made/new">) {
-  const { supplier, draft: draftId, currency } = await searchParams;
+  const q = await searchParams;
+  const { supplier, draft: draftId, currency } = q;
   const asked = typeof currency === "string" ? currency : null;
   const found = typeof draftId === "string" ? await getTransactionDraft(draftId) : null;
   const saved = found?.kind === "pay_bills" ? found : null;
@@ -27,6 +29,8 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
     <EntryPage>
       <PageTitle title={draft ? <>Pay bills <Pill>Draft</Pill></> : "Pay bills"}
         actions={<Link href={`/payments-made/scheduled/new${options.supplier ? `?supplier=${encodeURIComponent(options.supplier.id)}` : ""}`} className="btn">Schedule for a later day</Link>} />
+      {/* After Save and new: the payment just recorded, with a link to it. */}
+      <SavedNote kind="payment_made" query={q} />
       <Card className="mb-4" label="Supplier">
         <form className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[240px] max-w-[36rem] flex-1">

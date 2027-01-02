@@ -26,7 +26,8 @@ credit. The payment also records the tax the customer withheld and any fee the b
    the tax withheld.
 6. Check the summary under the table: **Received**, **Tax withheld**, **Allocated** and **Not allocated**. When they
    differ, a note says what to do: see [When allocated and received differ](#when-allocated-and-received-differ).
-7. Click **Record payment**. The payment opens.
+7. Click **Save and close**. The payment is recorded and opens. **Save and new** records it and opens the form again
+   for the next payment.
 
 ![The payment form for a customer, with the amount, withholding, account and the open invoices to settle](shot:sales-payment-new)
 
@@ -53,14 +54,14 @@ See [Withholding](guide:tax/withholding) for how withholding receivable is used.
 
 > [!IMPORTANT]
 > If the customer has open invoices, fill in the **Settle** column or click **Settle oldest first**. Left empty, no
-> invoice would be marked as paid, so **Record payment** stays off until you allocate the payment or tick **Keep … as
+> invoice would be marked as paid, so **Save and close** stays off until you allocate the payment or tick **Keep … as
 > a credit**.
 
 ### When allocated and received differ
 
 The summary under the invoices compares what the payment brings, **Received** plus **Tax withheld**, with what you
-allocated. While they differ, a note under it says why, the reason shows beside **Record payment**, and the button
-stays off.
+allocated. While they differ, a note under it says why, the reason shows beside the save buttons, and **Save and new**
+and **Save and close** stay off.
 
 - **More allocated than received** (red): "ETB 500.00 more is allocated than was received. Lower an allocation or
   raise the amount."
@@ -101,7 +102,7 @@ Each invoice is cleared at the rate it was entered at, so a payment at another r
 form shows it before you save, for example "Exchange gain ETB 1,250.00: INV-0012 was entered at 131.25." The payment's
 page shows the rate, the amount in ETB and the gain or loss its entry booked.
 
-Above **Record payment**, one line says the payment in both currencies, for example "Receives USD 500.00 for INV-0012 ·
+Above the save buttons, one line says the payment in both currencies, for example "Receives USD 500.00 for INV-0012 ·
 ETB 75,000.00 reaches CBE Birr at 150.00". Read it before you save.
 
 A birr figure typed in a dollar field is caught. Type 150,000 against an invoice that owes USD 1,000.00 and the row
@@ -159,7 +160,7 @@ For example, your customers pay into your Telebirr business wallet, and you want
 3. In **Works like**, choose **Mobile money (telebirr, M-PESA …)**.
 4. Click **Save method**. It is added to your company's payment methods and chosen on the form.
 5. Record the payment as usual, for example ETB 2,500.00 received into your telebirr wallet account, and click
-   **Record payment**.
+   **Save and close**.
 
 The payment list, the payment's page, its receipt ("Payment method Telebirr business") and the transactions report
 name **Telebirr business**. The entry is the one any mobile money payment makes: ETB 2,500.00 debited to the wallet
@@ -225,12 +226,12 @@ as open and the credit as not applied.
 
 ## Save a draft
 
-If the payment is not ready yet, click **Save draft** instead of **Record payment**. Nothing is in the books until it is
+If the payment is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
 posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
 
 Drafts are on the **Drafts** tab of **Sales › Payments received**. A draft opens for the same customer. Each draft has three buttons:
 
-- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Record payment** to
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Save and close** to
   post it. Once posted, the draft is gone.
 - **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
   to fix it.
@@ -278,9 +279,9 @@ across the page.
 ### Pay an overpayment back
 
 1. Open the payment and click **More**, then **Refund what is left**. In the pop-up, check the **Amount** (at most
-   what is left: more shows in red, and **Record refund** stays off).
+   what is left: more shows in red, and **Save and close** stays off).
 2. Choose **Paid from**, **Payment method** and **Date**, and add a **Reference** or **Cheque number (cheques only)**.
-3. Click **Record refund**. See [Credit notes and refunds](guide:sales/credit-notes-and-refunds#refund-a-customer).
+3. Click **Save and close**. See [Credit notes and refunds](guide:sales/credit-notes-and-refunds#refund-a-customer).
 
 ### A cheque bounced
 
@@ -304,7 +305,7 @@ A recorded payment with a wrong date, account, method, reference, amount or invo
 4. In **Invoices settled**, each invoice shows what it would owe without this payment. Change the **Settle** amounts,
    or move the payment to another of the customer's invoices. What you do not allocate stays as the customer's credit:
    the tick starts set for what the payment already left over, and leaving more over asks you to tick it again.
-5. Click **Save changes**.
+5. Click **Save and close**.
 
 The payment and its entry keep their numbers and show the new figures. An edit is not a reversal: the payments list,
 the bank register, the customer's statement and the reports show the payment once, as it stands. Each invoice owes

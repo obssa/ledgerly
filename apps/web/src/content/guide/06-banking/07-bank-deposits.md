@@ -237,7 +237,7 @@ Filter by date, by status (**Posted** or **Voided**), or by number, slip or memo
 2. Change what was wrong: tick or untick payments, change a line or its tax code, **Amounts are**, the account, the
    date, the cash back, the rate, or what the bank gave for a payment in another currency.
 3. In **What changed and why**, give the reason. It is required.
-4. Click **Save changes**.
+4. Click **Save and close**.
 
 The deposit and its entry keep their numbers and show the new figures. An edit is not a reversal: the bank register,
 the reconciliation, the ledger and the reports show the deposit once, as it stands. Nothing is deleted: the version

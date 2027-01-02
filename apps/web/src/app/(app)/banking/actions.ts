@@ -16,6 +16,7 @@ import { statementFrom } from "@/lib/statements";
 import { draftStep } from "@/lib/draftStep";
 import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
 import { transferBody } from "@/lib/transfers";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 
 /* Server Functions behind banking. The API checks who may open accounts (banking.manage), transfer and deposit. */
 
@@ -76,7 +77,8 @@ export async function saveBankAccount(_: FormState | undefined, form: FormData):
 /**
  * A transfer posted, which then opens the transfer it made (148); or kept as a draft (Save draft, E2), the same body as
  * its payload; or a reopened draft posted. With `transfer_id`, an edit of a posted transfer: it keeps its number, and
- * the page of the version that now stands opens, saying so.
+ * the page of the version that now stands opens, saying so. Save and new opens an empty transfer instead, which says
+ * what was saved.
  */
 export async function transferMoney(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -92,8 +94,13 @@ export async function transferMoney(_: FormState | undefined, form: FormData): P
     } else {
       const step = await draftStep("transfer", form, body, ctx);
       if (step && "saved" in step) to = savedDraftHref("transfer");
-      else if (step) to = postedHref(step.posted);
-      else to = `/banking/transfers/${encodeURIComponent((await ledgerly.transferMoney(body, ctx)).id)}?made=1`;
+      else if (step) {
+        const { id = "", number } = step.posted.document;
+        to = wantsNew(form) ? nextFormHref("transfer", { id, number: typeof number === "string" ? number : null }) : postedHref(step.posted);
+      } else {
+        const made = await ledgerly.transferMoney(body, ctx);
+        to = wantsNew(form) ? nextFormHref("transfer", made) : `/banking/transfers/${encodeURIComponent(made.id)}?made=1`;
+      }
     }
   } catch (error) {
     return refusal(error);

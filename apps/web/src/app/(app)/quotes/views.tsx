@@ -27,6 +27,8 @@ import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
+import { SavedNote } from "@/components/entry/SavedNote";
+import { againKey } from "@/lib/savedNote";
 import { QuoteConvert, QuoteDeliver, QuoteDeposit, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
 /*
@@ -109,12 +111,14 @@ export async function QuoteList({ kind, q = {} }: { kind: QuoteKind; q?: Record<
   );
 }
 
-export async function NewQuote({ kind }: { kind: QuoteKind }) {
+export async function NewQuote({ kind, q = {} }: { kind: QuoteKind; q?: Record<string, string | string[] | undefined> }) {
   const options = await getInvoiceOptions(kind);
+  const again = againKey(q);   // another after each Save and new: the form opens empty, with the next number
   return (
     <>
-      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} actions={<CustomizeFormLink />} />
-      <InvoiceForm options={options} kind={kind} />
+      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue key={again} field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} actions={<CustomizeFormLink />} />
+      <SavedNote kind={kind} query={q} />
+      <InvoiceForm key={again} options={options} kind={kind} />
     </>
   );
 }

@@ -178,8 +178,21 @@ a draft in this browser, so opening the form again brings it back.
 The save bar is fixed to the foot of the window, so its buttons are always in view however long the form is:
 
 - On the left, the total (and **Close**, on a phone).
-- On the right, the buttons, with the main one last, for example **Save draft** and then **Save and approve**.
-  <kbd>Ctrl</kbd> <kbd>Enter</kbd> presses the main one.
+- On the right, the buttons, the same three on every form that enters a document, a payment or a transfer:
+  - **Save draft** keeps it to finish later. Nothing is in your books until it is saved in full.
+  - **Save and new** saves it and opens an empty form of the same kind. A line at the top of the new form says what
+    was saved, for example "Saved INV-0007.", with **Open it** beside it.
+  - **Save and close** saves it and opens what was saved. It is the main button: <kbd>Ctrl</kbd> <kbd>Enter</kbd>
+    presses it.
+
+What saving does depends on the form. An invoice, bill, expense, cash sale, journal or deposit is posted. A payment or
+a transfer is recorded. A quote is marked as sent, a sales order confirmed, a purchase order issued, a requisition
+submitted. When saving does more than post, a short line beside the buttons says so, for example "Saving sends it for
+approval." If the posting is refused (the period is closed, for example), nothing is lost: it is kept as a draft, and a
+message says why.
+
+A form that changes a posted document has **Save and close** alone. A form that belongs to one other document, such
+as a credit note or a refund, has no **Save and new**.
 
 A record you change on its own page, such as a customer or a product, and the **Settings** pages keep the menus.
 Each settings form has its save button at its foot, and the button stays in view while you scroll the form.

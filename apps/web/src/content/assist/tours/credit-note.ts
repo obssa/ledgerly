@@ -16,7 +16,7 @@ export const creditNote: Tour = {
     { target: "[name=\"restock\"]", title: "The goods came back into stock", optional: true, text: "Tick this when the customer returned the goods and they are back on your shelves. Leave it clear for a price correction on goods the customer keeps." },
     { target: "section[aria-label=\"Lines credited\"]", title: "Lines credited", text: "They start as a copy of the invoice's lines. Keep the lines being credited and change their quantity or unit price. Remove the others with the × at the end of the line." },
     { target: "[data-assist=\"credit-totals\"]", title: "Credit", text: "What the customer is credited, with the tax worked out from the lines above." },
-    { target: "[data-assist=\"save-credit\"]", title: "Save and post", text: "Check the figures, then press this yourself. The credit note is saved and posted in one step, and opens on its own page. Save draft, beside it, keeps it without posting it. If your role cannot post, the button sends it to someone who can." },
+    { target: "button[data-entry-main]", title: "Save and close", text: "Check the figures, then press this yourself. The credit note is saved and posted in one step, and opens on its own page. Save draft, beside it, keeps it without posting it. If your role cannot post, saving sends it to someone who can, and the bar says so." },
     { title: "That is a credit note", text: "Once posted it lowers what the customer owes. Use the credit against one of their invoices with Apply credit, or pay it back with Pay the credit back, both on the credit note's page." },
   ],
 };

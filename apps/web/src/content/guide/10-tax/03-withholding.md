@@ -91,7 +91,7 @@ An expense is paid on the spot, so the tax you keep back from the supplier is en
    the expense's goods and services before VAT, for example "WHT3: 3% of the price before VAT. This payment: goods
    0.00, services 12,000.00; suggested 360.00.". Click **Use 360.00** to take the suggestion.
 3. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
-4. Click **Save and post**.
+4. Click **Save and close**.
 
 The totals then show the **Total** (the expense, with VAT, as before), **Tax withheld from the supplier** and **Paid to
 the supplier**: what left the **Paid from** account. The suggestion is worked out as on a payment (see
@@ -147,7 +147,7 @@ their certificate says, which may differ.
 2. Under the totals, in **Tax withheld by the customer**, enter the amount on their withholding certificate. The hint
    shows the usual amount, with **Use** to take it.
 3. In **Their certificate number**, enter the certificate's number, and keep the certificate.
-4. Click **Save and post**.
+4. Click **Save and close**.
 
 The sale itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show **Tax withheld
 by the customer** and **Received**, what went into the **Received into** account. The receipt printed for the customer

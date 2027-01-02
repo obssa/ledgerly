@@ -19,7 +19,7 @@ export const newSalesOrder: Tour = {
     { target: "[data-assist=\"add-line\"]", title: "+ Add line", text: "Press this for each further line you need." },
     { target: "#notes", title: "Message on sales order", text: "Anything the customer should read on the order. It is printed on it." },
     { target: "section[aria-label=\"Totals\"]", title: "Totals", text: "The subtotal, the tax and the total, kept up to date as you type. Check them before you save." },
-    { target: "button[name=\"intent\"][value=\"accept\"]", title: "Save and confirm", text: "Press this yourself if the customer has agreed. A confirmed order reserves its quantities in stock, and you deliver and invoice against it. Save draft, beside it, keeps the order to finish later." },
+    { target: "button[data-entry-main]", title: "Save and close", text: "Press this yourself if the customer has agreed: it saves the order and confirms it, as the bar says. A confirmed order reserves its quantities in stock, and you deliver and invoice against it. Save draft keeps the order to finish later." },
     { title: "That is a sales order", text: "A sales order puts nothing in your books. When the goods or the work are delivered, open the order and press Make the invoice. Press Help at any time to ask how." },
   ],
 };

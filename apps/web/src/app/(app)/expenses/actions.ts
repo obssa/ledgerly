@@ -7,6 +7,7 @@ import { confirmStateFromError, formStateFromError, text, type FormState } from 
 import { afterSave } from "@/lib/afterSave";
 import { postSaved } from "@/lib/postSaved";
 import { numberShown, withQuery } from "@/lib/numbering";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
@@ -43,7 +44,7 @@ function refusal(error: unknown): FormState {
  * Saves the expense, then posts it (the money has already been spent), or keeps it as a draft (Save draft, E1). The two
  * are separate steps, as for an invoice: a posting a rule of the books refuses (closed period, the approval limit)
  * leaves the draft, and its page says why. The draft being changed (id, with the version it was read at) is saved, and
- * posted too with Save and post.
+ * posted too. Then its page opens (Save and close), or an empty expense that says what was saved (Save and new).
  * A posted expense is edited in place with a reason (intent=correct): it keeps its number and shows the new figures,
  * and the API keeps the version before in its history.
  */
@@ -53,6 +54,7 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
   const correcting = Boolean(existing) && form.get("intent") === "correct";
   const posting = !correcting && form.get("intent") !== "draft";
   let id: string;
+  let number: string | null = null;
   let was = "";   // the number the form showed, when it was saved under another
   try {
     const reason = text(form, "reason");
@@ -63,10 +65,13 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
     const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent: "draft" };
     const version = Number(text(form, "lock_version"));
     if (existing) {
-      id = (await ledgerly.updateExpense(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
+      const kept = await ledgerly.updateExpense(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx);
+      id = kept.id;
+      number = kept.number;
     } else {
       const made = await ledgerly.createExpense(body, ctx);
       id = made.id;
+      number = made.number;
       was = numberShown(form, made.number);
     }
   } catch (error) {
@@ -79,9 +84,11 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
   const page = withQuery(`/expenses/${encodeURIComponent(id)}`, was);
   const pending = await afterSave("expense", id, form, ctx, page);
   const flag = posting ? await postSaved(id, () => ledgerly.postExpense(id, ctx)) : "";
-  if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, flag) } };
+  // Save and new: an empty expense, which says what became of this one. Files chosen on the form go up first.
+  const to = wantsNew(form) ? nextFormHref("expense", { id, number }, flag) : withQuery(page, flag);
+  if (pending?.next) return { next: { ...pending.next, href: to, page: withQuery(page, flag) } };
   if (pending) return pending;
-  redirect(withQuery(page, flag));
+  redirect(to);
 }
 
 /** A draft posted from its page: the entry is made as recording it would have made it, under its number. */

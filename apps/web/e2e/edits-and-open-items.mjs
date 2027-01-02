@@ -27,7 +27,7 @@
 //      same subtotal and total as the form did.
 //   I. Allocated against received (27 Dec 2026). A payment for an invoice of its own: the amount follows what is
 //      settled until it is typed; more received than settled is amber and needs the tick (Keep … as a credit), which
-//      clears when more is left over; more settled than received, or than the invoice owes, is red; Record payment
+//      clears when more is left over; more settled than received, or than the invoice owes, is red; Save and close
 //      stays off until it is right, and the payment saved with the tick keeps the rest as the customer's credit. Run
 //      before C, whose closed books would refuse the payment.
 //   J. What is open for the name on a deposit line (28 Dec 2026). A customer with an open invoice chosen on a bank
@@ -58,8 +58,13 @@
 //      by the dollars, the bank by the birr typed, and the exchange loss is booked. Run before C.
 //   O. Saving behaves the same on every document (2 Jan 2027). An expense dated in the locked opening balances is
 //      saved, then refused when it is posted: it is kept as a draft under its number and its page says why; its date
-//      put right from Edit draft, Save and post posts it under the same number. A credit note has Save draft beside
-//      Save and post, and Save and post leaves it posted, with the invoice owing that much less. Run before C.
+//      put right from Edit draft, Save and close posts it under the same number. A credit note has Save draft beside
+//      Save and close and no Save and new, and Save and close leaves it posted, with the invoice owing that much less.
+//      Run before C.
+//   P. The same three buttons on every entry form (2 Jan 2027). Each form's save bar has Save draft, Save and new and
+//      Save and close, the last the main button, and says what saving does when that is more than posting. Save and
+//      new posts an expense and opens the form again, empty, with the next number and a line that names the expense
+//      saved and opens it. Run before C.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -266,12 +271,12 @@ async function fillJournal({ memo, lines }) {
 const JOURNAL = `/journal/${UUID}`;
 const saveJournal = () => send(page.getByRole("button", { name: "Save and close" }), at(JOURNAL));
 
-/** A new invoice or bill, saved and approved; its page is open when this returns. */
+/** A new invoice or bill, saved and posted (Save and close); its page is open when this returns. */
 async function postDocument(kind, fill) {
   await open(`/${kind}s/new`);
   await discardKept(`The ${kind} form`);
   await fill();
-  await send(page.getByRole("button", { name: "Save and approve" }), at(`/${kind}s/${UUID}`));
+  await send(page.getByRole("button", { name: "Save and close" }), at(`/${kind}s/${UUID}`));
   check(!page.url().includes("posted=0"), `the ${kind} was saved as a draft but not posted: ${await textOf($("main [role=status]").first()).catch(() => "no reason shown")}`);
   check(!/Draft|Awaiting approval/.test(await textOf($("h1").first())), `the ${kind} is not posted: its title reads "${await textOf($("h1").first())}"`);
 }
@@ -293,7 +298,7 @@ async function correctDocument(kind, field, value, reason) {
   check(/Editing a posted/.test(await mainText()), `the ${kind}'s edit page does not say it edits a posted ${kind}`);
   await $(field).first().fill(value);
   await $("#reason").fill(reason);
-  await send(page.getByRole("button", { name: "Save changes" }), at(`/${kind}s/${UUID}`));
+  await send(page.getByRole("button", { name: "Save and close" }), at(`/${kind}s/${UUID}`));
   check(/Changes saved/.test(await mainText()), `the ${kind} page does not say "Changes saved" after the edit`);
   const history = await textOf($('section[aria-label="History"]').first());
   check(/Edited/.test(history), `the ${kind}'s History does not show "Edited": ${history.slice(0, 200)}`);
@@ -344,7 +349,7 @@ async function editAfterPopUp({ kind, title, field, value, reason, total }) {
   check(new URL(page.url()).searchParams.has("ack"), `"Yes, edit it" opened the edit page without what was confirmed: ${page.url()}`);
   await $(field).first().fill(value);
   await $("#reason").fill(reason);
-  await send(page.getByRole("button", { name: "Save changes" }), at(`/${kind}s/${UUID}`));
+  await send(page.getByRole("button", { name: "Save and close" }), at(`/${kind}s/${UUID}`));
   check(/Changes saved/.test(await mainText()), `the ${kind} page does not say "Changes saved" after the confirmed edit`);
   const history = await textOf($('section[aria-label="History"]').first());
   check(/Edited/.test(history) && history.includes(reason), `the ${kind}'s History does not show "Edited" with the reason "${reason}": ${history.slice(0, 200)}`);
@@ -412,7 +417,7 @@ try {
     await $(`#credit-${1 - debit}`).fill("1400");
     await $("#reason").fill("E2E: the agency billed 1,400, not 1,250");
     check(/Balanced/.test(await textOf($("table.line-cards tfoot"))), "the edited lines do not balance");
-    await send(page.getByRole("button", { name: "Save changes" }), at(JOURNAL));
+    await send(page.getByRole("button", { name: "Save and close" }), at(JOURNAL));
 
     const title = await textOf($("h1").first());
     check((await figure("Journal no.")) === number, `after the edit the journal is ${await figure("Journal no.")}, not ${number}`);
@@ -538,7 +543,7 @@ try {
     await $('input[aria-label="Quantity"]').first().fill("2");
     if (!(await $("#warehouse_id").count())) throw new Skip("the invoice form asks for no warehouse for the stock product");
     await choose("#warehouse_id", WAREHOUSE);
-    await send(page.getByRole("button", { name: "Save and approve" }), at(`/invoices/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/invoices/${UUID}`));
     check(!page.url().includes("posted=0"), `the stock invoice was saved as a draft but not posted: ${await textOf($("main [role=status]").first()).catch(() => "no reason shown")}`);
     const number = await textOf($("h1 span.num").first());
 
@@ -579,7 +584,7 @@ try {
     const price = $('input[aria-label="Unit price"]').first();
     if ((await price.inputValue()).trim() === "") await price.fill("6500");
     await $('input[aria-label="Quantity"]').first().fill("2");
-    await send(page.getByRole("button", { name: "Save and post" }), at(`/sales-receipts/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/sales-receipts/${UUID}`));
     check(!/Draft/.test(await textOf($("h1").first())), `the cash sale is not posted: its title reads "${await textOf($("h1").first())}"`);
     const number = await textOf($("h1 span.num").first());
     const before = cents(await figure("Total received"));
@@ -868,7 +873,7 @@ try {
     await landed();
     await $(`input[aria-label="Pay ${bill}"]`).fill("1800");
     await $("#amount").fill("1800");
-    await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/payments-made/${UUID}`));
     return `locked as at ${asAt}, bill ${bill} paid after it`;
   });
 
@@ -893,7 +898,7 @@ try {
 
     const amount = $("#amount").first();
     const settle = $(`input[aria-label="Settle ${number}"]`).first();
-    const record = page.getByRole("button", { name: "Record payment" }).first();
+    const record = page.getByRole("button", { name: "Save and close" }).first();
     const summary = $("[data-allocation]").first();
     const note = $("[data-allocation-note]").first();
     const keep = $('input[name="keep_as_credit"]').first();
@@ -904,7 +909,7 @@ try {
     await page.waitForTimeout(300);
     check((await amount.inputValue()) === money(owed), `with ${money(owed)} settled and nothing typed, Amount received holds "${await amount.inputValue()}"`);
     check((await summary.getAttribute("data-allocation")) === "even", `settled in full, the summary reads ${await summary.getAttribute("data-allocation")}`);
-    check(await record.isEnabled(), `settled in full, Record payment is off: ${await blocked()}`);
+    check(await record.isEnabled(), `settled in full, Save and close is off: ${await blocked()}`);
 
     // 1,000.00 more received than settled: amber, the reason by the button, and Record off until it is ticked.
     await amount.fill(plain(owed + 100_000));
@@ -912,24 +917,24 @@ try {
     check((await note.getAttribute("data-allocation-note")) === "under", "1,000.00 more received than settled shows no amber note");
     const told = await textOf(note);
     check(told.includes("1,000.00 is not allocated") && /becomes a credit for Addis Conference Centre/.test(told), `the amber note says: "${told}"`);
-    check(!(await record.isEnabled()), "with 1,000.00 not allocated and not ticked, Record payment is on");
+    check(!(await record.isEnabled()), "with 1,000.00 not allocated and not ticked, Save and close is on");
     check(/tick Keep as a credit/.test(await blocked()), `beside the button it says "${await blocked()}", not to allocate or tick`);
     check(/Keep ETB 1,000\.00 as a credit/.test(told), `the tick does not name ETB 1,000.00: "${told}"`);
     await keep.check();
-    check(await record.isEnabled(), `ticked, Record payment is still off: ${await blocked()}`);
+    check(await record.isEnabled(), `ticked, Save and close is still off: ${await blocked()}`);
 
     // More left over than was ticked: the tick clears, so the new amount is confirmed again.
     await amount.fill(plain(owed + 150_000));
     await page.waitForTimeout(300);
     check(!(await keep.isChecked()), "1,500.00 left over after 1,000.00 was ticked, the tick is still set");
-    check(!(await record.isEnabled()), "1,500.00 left over and not ticked, Record payment is on");
+    check(!(await record.isEnabled()), "1,500.00 left over and not ticked, Save and close is on");
 
     // Less received than settled: red, Record off.
     await amount.fill(plain(owed - 10_000));
     await page.waitForTimeout(300);
     check((await note.getAttribute("data-allocation-note")) === "over", "100.00 more settled than received shows no red note");
     check((await textOf(note)).includes("100.00 more is allocated than was received"), `the red note says: "${await textOf(note)}"`);
-    check(!(await record.isEnabled()), "with more settled than received, Record payment is on");
+    check(!(await record.isEnabled()), "with more settled than received, Save and close is on");
 
     // More settled than the invoice owes: red on its row.
     await amount.fill(plain(owed + 100_000));
@@ -937,7 +942,7 @@ try {
     await page.waitForTimeout(300);
     const row = `${number} owes only ETB ${money(owed)}.`;
     check((await mainText()).includes(row), `settling a cent more than ${number} owes does not say "${row}"`);
-    check(!(await record.isEnabled()), "with a row above what its invoice owes, Record payment is on");
+    check(!(await record.isEnabled()), "with a row above what its invoice owes, Save and close is on");
 
     // Right again, ticked, recorded: the rest is the customer's credit.
     await settle.fill(plain(owed));
@@ -1012,7 +1017,7 @@ try {
     check((await page.locator('input[name="number_suggested"]').first().evaluate((el) => el.value)) === first, "the form does not say which number it suggested");
     await number.fill(own);
     await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
-    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/expenses/${UUID}`));
     const saved = await textOf($("h1 span.num").first());
     check(saved === own, `the expense was saved as ${saved}, not the ${own} typed on its form`);
     voucher = { own, path: pathOf() };
@@ -1076,7 +1081,7 @@ try {
     await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
     const reason = `E2E M2 ${stamp}: numbered again from the book`;
     await $("#reason").fill(reason);
-    await send(page.getByRole("button", { name: "Save changes" }), at(`/expenses/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/expenses/${UUID}`));
     check((await shown()) === third, `after the edit the expense is ${await shown()}, not the ${third} typed on its edit form`);
 
     const history = await textOf($('section[aria-label="History"]').first());
@@ -1110,7 +1115,7 @@ try {
     await number.fill(ours);
     await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
     await $("#reference").fill(theirs);
-    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/expenses/${UUID}`));
     const saved = pathOf();
 
     // The top bar, from another page: the row of the expense for what was typed.
@@ -1226,7 +1231,7 @@ try {
     const loss = await textOf($("[data-exchange-note]").first());
     check(/^Exchange loss ETB 1,001\.00: /.test(loss) && loss.includes("150.00"), `the exchange note says: "${loss}"`);
 
-    await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/payments-made/${UUID}`));
     check(cents(await figure("Paid in ETB")) === 7_610_000, `the recorded payment shows ${await figure("Paid in ETB")} paid in ETB, not 76,100.00`);
     check((await figure("Rate")).includes("151.999361"), `the recorded payment's rate reads "${await figure("Rate")}"`);
     check(cents(await figure("Exchange loss")) === 100_100, `the recorded payment's exchange loss reads ${await figure("Exchange loss")}, not ETB 1,001.00`);
@@ -1256,7 +1261,7 @@ try {
     const today = await $("#issue_date").inputValue();
     check(today !== "" && today !== conversion, `the expense form opened dated "${today}"`);
     await $("#issue_date").fill(conversion);
-    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/expenses/${UUID}`));
 
     // Saved, not posted: the draft is open, under its number, and says why.
     const draft = pathOf();
@@ -1276,7 +1281,7 @@ try {
     // Put right from Edit draft, it posts under the number it was saved with.
     await open(`${draft}/edit`);
     await $("#issue_date").fill(today);
-    await send(page.getByRole("button", { name: "Save and post" }), at(draft));
+    await send(page.getByRole("button", { name: "Save and close" }), at(draft));
     check(!page.url().includes("posted=0"), `dated ${today} the expense was still not posted: ${await textOf($("[data-not-posted]").first()).catch(() => "no reason shown")}`);
     const title = await textOf($("h1").first());
     check(!/Draft/.test(title), `dated ${today} the expense is still a draft: its title reads "${title}"`);
@@ -1284,7 +1289,7 @@ try {
     return `expense ${number}: dated ${conversion} kept as a draft ("${why.slice(0, 110)}"), dated ${today} posted`;
   });
 
-  await step("O2", "a credit note saved and posted in one step: Save draft beside Save and post, posted when it opens, the invoice owing that much less", async () => {
+  await step("O2", "a credit note saved and posted in one step: Save draft beside Save and close, posted when it opens, the invoice owing that much less", async () => {
     await postDocument("invoice", async () => {
       await choose("#contact_id", CUSTOMER);
       await choose($('select[aria-label="Product/service"]').first(), SERVICE);
@@ -1301,9 +1306,11 @@ try {
     await discardKept("The credit note form");
     check(await page.getByRole("button", { name: "Save draft", exact: true }).count(), "the credit note form has no Save draft");
     check(!(await page.getByRole("button", { name: "Save credit note" }).count()), "the credit note form still has its old Save credit note button");
+    // A credit is for the one invoice it corrects: there is no empty one to open next.
+    check(!(await page.getByRole("button", { name: "Save and new" }).count()), "the credit note form offers Save and new");
     await $("#notes").fill(`E2E O2 ${stamp}: one of the two events cancelled`);
     await $('input[aria-label="Quantity"]').first().fill("1");
-    await send(page.getByRole("button", { name: "Save and post", exact: true }), (u) => at(`/invoices/${UUID}`)(u) && u.pathname !== invoice);
+    await send(page.getByRole("button", { name: "Save and close", exact: true }), (u) => at(`/invoices/${UUID}`)(u) && u.pathname !== invoice);
     check(!/posted=(0|sent)/.test(page.url()), `the credit note was saved but not posted: ${await textOf($("[data-not-posted], [data-sent-for-approval]").first()).catch(() => "no reason shown")}`);
     const title = await textOf($("h1").first());
     check(/Credit note/.test(title) && !/Draft|Awaiting approval/.test(title), `the credit note is not posted: its title reads "${title}"`);
@@ -1314,6 +1321,58 @@ try {
     await open(invoice);
     check(cents(await figure("Balance due")) === total / 2, `after the credit note invoice ${number} owes ${await figure("Balance due")}, not ${money(total / 2)}`);
     return `invoice ${number}, ${money(total)}: credit note ${credit} for ${money(total / 2)} posted from its form`;
+  });
+
+  // ----- P. The same three buttons on every entry form -----
+  // Before C, as O: it posts.
+  await step("P1", "Save draft, Save and new, Save and close on every entry form; Save and new posts an expense and opens an empty form that names it", async () => {
+    const THREE = "Save draft | Save and new | Save and close";
+    const forms = ["/invoices/new", "/bills/new", "/expenses/new", "/sales-receipts/new", "/quotes/new", "/sales-orders/new", "/purchase-orders/new", "/journal/new", "/banking/deposits/new"];
+    for (const form of forms) {
+      await open(form);
+      const shown = (await $('[data-entry-bar] button[type="submit"]').allInnerTexts()).map(tidy).join(" | ");
+      check(shown === THREE, `${form} has "${shown}" in its save bar, not "${THREE}"`);
+      const main = $("[data-entry-bar] button[data-entry-main]");
+      check((await main.count()) === 1 && (await textOf(main.first())) === "Save and close", `${form}: Ctrl+Enter does not press Save and close`);
+      // Said beside the buttons when saving is more than posting; nothing where it simply posts.
+      const says = (await $("[data-save-says]").count()) ? await textOf($("[data-save-says]").first()) : "";
+      const expected = form === "/quotes/new" ? "Saving marks it as sent." : form === "/sales-orders/new" ? "Saving confirms it." : form === "/purchase-orders/new" ? "Saving issues it to the supplier." : "";
+      check(says === expected, `${form} says "${says}" beside its save buttons, not "${expected}"`);
+    }
+
+    // Save and new: the expense is posted, and the form opens again for the next one.
+    await open("/expenses/new");
+    await discardKept("The expense form");
+    await choose("#contact_id", BILL_SUPPLIER);
+    await choose("#paid_from_account_id", BANK);
+    await choose($('select[aria-label="Category"]').first(), FUEL);
+    await $('[aria-label="Description"]').first().fill(`E2E P1 ${stamp}: saved with Save and new`);
+    await $('input[aria-label="Amount"]').first().fill("210");
+    await send(page.getByRole("button", { name: "Save and new" }), (u) => u.pathname === "/expenses/new" && u.searchParams.has("open"));
+
+    // The form that opens says which expense was saved, and is a new one: empty, under another number.
+    const number = new URL(page.url()).searchParams.get("saved") ?? "";
+    check(number !== "", `Save and new opened ${page.url().replace(base, "")}, with no number of what was saved`);
+    const saved = $("[data-saved-note]").first();
+    await saved.waitFor({ timeout: WAIT });
+    const said = await textOf(saved);
+    check((await saved.getAttribute("data-saved-note")) === "saved" && said.startsWith(`Saved ${number}.`), `the empty form says "${said}", not that ${number} was saved`);
+    check((await $('input[aria-label="Amount"]').first().inputValue()).trim() === "", "after Save and new the amount of the saved expense is still in the form");
+    check((await $('[aria-label="Description"]').first().inputValue()).trim() === "", "after Save and new the description of the saved expense is still in the form");
+    check(!(await page.getByRole("button", { name: "Discard it" }).count()), "after Save and new the form holds the saved expense as unfinished input");
+    const next = (await $("#number").inputValue()).trim();
+    check(next !== number, `the new form still shows ${number}, the number just used`);
+    check((await $('[data-entry-bar] button[type="submit"]').allInnerTexts()).map(tidy).join(" | ") === THREE, "the form opened by Save and new has not the three save buttons");
+
+    // Open it: the expense saved, posted under that number.
+    await saved.getByRole("link", { name: "Open it" }).click();
+    await page.waitForURL(at(`/expenses/${UUID}`));
+    await landed();
+    const title = await textOf($("h1").first());
+    check((await textOf($("h1 span.num").first())) === number, `Open it leads to "${title}", not expense ${number}`);
+    check(!/Draft/.test(title), `Save and new left expense ${number} a draft: its title reads "${title}"`);
+    check(cents(await figure("Total paid")) >= 21000, `expense ${number} was saved with ${await figure("Total paid")}, not the 210.00 typed`);
+    return `${forms.length} forms with the three buttons; expense ${number} posted by Save and new, the form opened again${next ? ` under ${next}` : ""}`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
@@ -1328,7 +1387,7 @@ try {
     await choose($('select[aria-label="Category"]').first(), FUEL);
     await $('[aria-label="Description"]').first().fill("E2E: fuel, reconciled and then corrected");
     await $('input[aria-label="Amount"]').first().fill("777");
-    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/expenses/${UUID}`));
     const expense = pathOf();
     const number = await textOf($("h1 span.num").first());
     const before = cents(await figure("Total paid"));

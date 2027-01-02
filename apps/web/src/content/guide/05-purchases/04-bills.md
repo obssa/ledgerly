@@ -56,8 +56,9 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
    of each amount shows under it, with the net amount (**Includes VAT 15%: 150.00 · Net 1,000.00**), on category lines
    and item lines alike.
 8. Add **Notes**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**.
-9. Click **Save draft**, or **Save and approve** to post it now. If your role cannot approve bills, the button is
-   **Save and send for approval** instead: the bill is saved and waits for someone who approves bills. A box **Things
+9. Click **Save draft**, or **Save and close** to post it now and open it. **Save and new** posts it and opens an
+   empty bill for the next one. If your role cannot post bills, the bar says "Saving sends it for approval.": the
+   bill is saved and waits for someone who approves bills. A box **Things
    to check** above the buttons may point out a bill entered twice, an amount far from the supplier's usual, or VAT
    from a supplier with no TIN (see [Things to check before saving](guide:help/the-assistant#things-to-check-before-saving)).
 
@@ -149,7 +150,7 @@ A draft bill is not in the books. To post it:
 If your role enters bills but does not approve them, click **Send for approval** instead. The bill shows **Awaiting
 approval** until someone who approves bills opens it and clicks **Approve and post**.
 
-If **Save and approve** on the form cannot post the bill (the period is closed, for example), the draft is still
+If the bill cannot be posted when you save it (the period is closed, for example), the draft is still
 saved, and a message at the top of its page says why.
 
 To send it back instead, the approver clicks **Reject**, types the **Reason** (at least three characters) and clicks
@@ -158,8 +159,8 @@ can then change it and send it for approval again.
 
 > [!IMPORTANT]
 > Your company can set an approval limit in **Settings › Accounting**, under **Approval**, **Bills above**. A bill above
-> that amount cannot be posted by the person who made it: **Post**, and **Save and approve** on the form, send it for
-> approval instead and say so. See [Accounting settings](guide:settings/accounting-settings).
+> that amount cannot be posted by the person who made it: **Post**, and **Save and close** or **Save and new** on the
+> form, send it for approval instead and say so. See [Accounting settings](guide:settings/accounting-settings).
 
 When you open a bill, Evenbooks also warns **Possible duplicate:** if the same supplier has another bill with the same
 total on the same date. That is only a warning: it does happen. Click **Open it** to compare.
@@ -268,7 +269,7 @@ with its button.
 | The bill is | What to do |
 | --- | --- |
 | **Draft** or **Awaiting approval** | Click **Edit draft** and change anything. Nothing is in the books yet. |
-| Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save changes**. The bill and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the supplier's statement and the reports show the bill once, as it stands. The version before stays under **Activity**. |
+| Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save and close**. The bill and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the supplier's statement and the reports show the bill once, as it stands. The version before stays under **Activity**. |
 | Posted and paid, or goods received against it | It cannot be edited as it is; the pop-up says why. Record a [supplier credit](guide:purchases/supplier-credits) for the difference. |
 | Should never have existed, nothing paid | Click **More**, then **Void**. Type the **Reason** and click **Void bill**. The entry is reversed and the number kept. A draft can be voided too (nothing is reversed); one awaiting approval is rejected back to draft first. |
 

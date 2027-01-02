@@ -1,6 +1,7 @@
 "use client";
 import { DateInput } from "@/components/DateInput";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 
 import { Dt } from "@/components/Dt";
 
@@ -321,9 +322,10 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
       } : null} />
       {!options.demo && (
         <EntryBar info={blocked && <span role="status" className="text-[13px] font-semibold text-bad" data-save-blocked="">{blocked}</span>}>
-          {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted payment being edited is saved or left as it is. */}
-          {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-          <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0 || Boolean(blocked)}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>
+          {/* E2: kept as a draft to finish later; nothing is in the books until it is recorded. Saving records it. A
+              posted payment being edited is saved or left as it is. */}
+          <SaveButtons intent="post" pending={pending} blocked={accounts.length === 0 || Boolean(blocked)} draft={editing ? false : "free"} andNew={!editing}
+            saving={editing ? "Saving…" : "Recording…"} />
         </EntryBar>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency} or {options.baseCurrency}.</p>}

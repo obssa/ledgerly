@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The second half of "Save and post" (2 Jan 2027): the draft is already saved, so a refused posting never loses it.
+ * The second half of a save that posts (2 Jan 2027): the draft is already saved, so a refused posting never loses it.
  * What the page is told is a fixed flag; the reason is kept apart, for that document only.
  */
 const state = { kept: [] as { id: string; error: unknown }[] };
