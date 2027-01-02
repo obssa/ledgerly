@@ -59,6 +59,8 @@ import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/compone
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
 import { LineTable } from "@/components/entry/LineTable";
+import { LineCard } from "@/components/entry/LineCard";
+import { cardSummary } from "@/lib/lineCards";
 import { AttachFiles } from "@/components/document/AttachFiles";
 import { FileChip, isPicture } from "@/components/document/FileParts";
 import { FilePicker } from "@/components/document/FilePicker";
@@ -748,10 +750,22 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     }
     return [...sums.entries()].filter(([, v]) => v !== 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0)).map(([k, v]) => [k, toString(v)]);
   })();
-  const tables: { key: string; mode: "sale" | "category" | "item"; title: string; heading?: string; noun: string }[] = sections
-    ? [{ key: "category", mode: "category", title: "Category details", heading: "Category details", noun: "category" },
-      ...(itemsShown ? [{ key: "item", mode: "item" as const, title: "Item details", heading: "Item details", noun: "item" }] : [])]
+  const tables: { key: string; mode: "sale" | "category" | "item"; title: string; noun: string }[] = sections
+    ? [{ key: "category", mode: "category", title: "Category details", noun: "category" },
+      ...(itemsShown ? [{ key: "item", mode: "item" as const, title: "Item details", noun: "item" }] : [])]
     : [{ key: "lines", mode: "sale", title: "Line items", noun: "" }];
+  // Each is a card that can be minimised (components/entry/LineCard.tsx). Minimised, it says how many of its lines are
+  // filled in and what they come to, as its rows show it; with a line to put right it stays open.
+  const cardLines = (mode: "sale" | "category" | "item") => lines.filter((l) => mode === "sale" || l.section === mode);
+  const cardSays = (mode: "sale" | "category" | "item") => {
+    const own = cardLines(mode).filter(filled);
+    const sum = own.filter((l) => isSignedDecimal(l.quantity) && isSignedDecimal(l.unitPrice)).reduce((t, l) => {
+      const a = lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive);
+      return t + (inclusive ? a.total : a.subtotal);
+    }, 0n);
+    return cardSummary(own.length, formatMoney(sum, currency));
+  };
+  const cardProblem = (mode: "sale" | "category" | "item") => cardLines(mode).some((l) => signOf(l) !== null || lineError(l));
   const bad = (name: string) => Boolean(state?.fields?.[name]);
 
   // Filled in by the assistant (lib/assist/handoff.ts): a new document only, through the form's own handlers, so its
@@ -1184,8 +1198,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         </Card>
 
         {tables.map((t) => (
-          <Card key={t.key} className="!p-2" label={t.title}>
-            {t.heading && <h2 className="px-3 pb-1 pt-2 text-[15px] font-bold">{t.heading}</h2>}
+          <LineCard key={t.key} form={kind} name={t.key} title={t.title} summary={cardSays(t.mode)} problem={cardProblem(t.mode)}>
             <LineTable>
               <table className="tbl tbl-tight line-cards">
                 <thead>
@@ -1358,7 +1371,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 </select>
               )}
             </div>
-          </Card>
+          </LineCard>
         ))}
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">

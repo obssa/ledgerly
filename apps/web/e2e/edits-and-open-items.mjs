@@ -65,6 +65,9 @@
 //      Save and close, the last the main button, and says what saving does when that is more than posting. Save and
 //      new posts an expense and opens the form again, empty, with the next number and a line that names the expense
 //      saved and opens it. Run before C.
+//   Q. The cards of lines can be minimised (2 Jan 2027). On a purchase order, Category details is minimised by its
+//      title to one line with its count and amount, the other card stays as it was, what was typed is still there
+//      when it is opened again, and the form remembers the choice when it is opened afresh. It saves nothing.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1373,6 +1376,44 @@ try {
     check(!/Draft/.test(title), `Save and new left expense ${number} a draft: its title reads "${title}"`);
     check(cents(await figure("Total paid")) >= 21000, `expense ${number} was saved with ${await figure("Total paid")}, not the 210.00 typed`);
     return `${forms.length} forms with the three buttons; expense ${number} posted by Save and new, the form opened again${next ? ` under ${next}` : ""}`;
+  });
+
+  // ----- Q. The cards of lines can be minimised -----
+  // On the purchase order form, which no other step uses: the choice is remembered, and is put back at the end.
+  await step("Q1", "a card of lines minimised by its title: one line with its count and amount, nothing typed lost, remembered when the form opens again", async () => {
+    await open("/purchase-orders/new");
+    await discardKept("The purchase order form");
+    const card = $('section[aria-label="Category details"]').first();
+    const title = card.locator("button[data-line-card]");
+    const amount = card.locator('input[aria-label="Amount"]').first();
+    check((await title.getAttribute("aria-expanded")) === "true", "Category details does not open with its lines shown");
+    // An amount is enough for a line to count as filled in.
+    await amount.fill("330");
+
+    // Minimised: one line in place of the rows, which are still in the page.
+    await title.click();
+    check((await title.getAttribute("aria-expanded")) === "false", "clicking its title did not minimise Category details");
+    const says = await textOf(card.locator("[data-line-card-summary]").first());
+    check(/^1 line · [A-Z]{3} 330\.00$/.test(says), `minimised, Category details says "${says}", not its one line of 330.00`);
+    check(!(await amount.isVisible()), "minimised, the lines of Category details still show");
+    const other = $('section[aria-label="Item details"] button[data-line-card]');
+    if (await other.count()) check((await other.first().getAttribute("aria-expanded")) === "true", "minimising Category details minimised Item details too");
+
+    // Opened again, what was typed is there.
+    await title.click();
+    check(await amount.isVisible(), "clicking its title again did not show the lines");
+    check(Number((await amount.inputValue()).replace(/,/g, "")) === 330, `opened again, the amount reads "${await amount.inputValue()}", not the 330.00 typed`);
+
+    // Remembered: minimised again, it is minimised when the form is opened afresh. Then put back as it was.
+    await title.click();
+    await open("/purchase-orders/new");
+    const again = $('section[aria-label="Category details"] button[data-line-card]').first();
+    await page.waitForFunction(() => document.querySelector('section[aria-label="Category details"] button[data-line-card]')?.getAttribute("aria-expanded") === "false", null, { timeout: WAIT })
+      .catch(() => { throw new Error("opened afresh, the purchase order form does not remember that Category details was minimised"); });
+    await again.click();
+    check((await again.getAttribute("aria-expanded")) === "true", "Category details could not be opened again on the form opened afresh");
+    await discardKept("The purchase order form");
+    return `Category details minimised to "${says}", opened with its 330.00, and remembered`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

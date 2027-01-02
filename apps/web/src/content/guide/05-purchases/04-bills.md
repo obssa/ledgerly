@@ -76,6 +76,11 @@ A bill has two tables. Use whichever fits each line, or both.
 If your company tracks classes, projects or locations, they are columns of each line, after **Tax**. A stock product line
 needs a warehouse in **Goods arrive in**. Click **Clear all lines** to start a table again.
 
+To get a table out of the way, click its title, **Category details** or **Item details**. It is minimised to one line
+that says how many lines it holds and what they come to, for example "3 lines · ETB 12,500.00". Click the title again
+to show the lines. Nothing typed is lost, and the bill saves every line either way. The form remembers which tables you
+keep minimised, in this browser, and a table with a line that has to be put right opens by itself.
+
 A line can be below zero, for example a deposit the supplier already had, or a discount they gave on one line: type a
 minus before the **Amount**, the **Qty** or the **Rate**. The totals and the **Posting preview** count it as you type,
 and the line says what it takes off, as on an invoice: see [A line below zero](guide:sales/invoices#a-line-below-zero).
