@@ -54,10 +54,10 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | Field | What to enter |
 | --- | --- |
 | **Paid to** | The supplier you paid. Required. |
-| **Receipt number** | The number on their receipt, so you can find it again. |
+| **Receipt number** | The number on their receipt, so you can find it again. If another expense for the same supplier already has it, a note says so as you type, with a link to that expense, so a receipt is not entered twice. It is a warning: you can still save. |
 | **Paid from** | The bank, cash or mobile money account the money came from. Required. Under the list you see its balance and what it will be after this payment, for example **Balance ETB 1,250,000.00 · after this payment ETB 950,000.00**; the line turns red when a bank, wallet or cash account would go below zero. Only roles that may see the books or the bank see balances. |
 | **Payment method** | How you paid. |
-| **Expense no.** | Filled with the next number in the sequence. You type your own only if your company numbers expenses by hand ([Forms and numbering](guide:settings/forms-and-numbering)). |
+| **Expense no.** | Your own number for the expense. It is filled with the next number in the sequence for the **Payment date**, so it follows the date you pick. Keep it, or type your own when your company allows custom numbers ([Forms and numbering](guide:settings/forms-and-numbering)); if you number from a book, type it. Each number is used once: one already used is said as you type, with the next free number to take instead. The number you see is the number the expense is saved with. |
 | **Payment date** | When you paid. Today or earlier. |
 | **Category** | The account the line goes to, for example 6400 Vehicle and fuel. An expense, fixed asset or prepayment account, or a balance sheet account such as an accrual, a loan or drawings, as on a bill: see [Which accounts a line can use](guide:purchases/bills#which-accounts-a-line-can-use). |
 | **Tax** | The VAT on the line, if the receipt shows VAT. |

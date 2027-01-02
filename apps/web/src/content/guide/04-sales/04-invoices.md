@@ -67,7 +67,7 @@ still saved, and its page says so. Click **Approve and post** there to see the r
 | **Customer email** | Where the invoice is emailed. Filled from the customer; an address typed here is used for this invoice only, and a note says when it is not the customer's saved email. Separate several addresses with a comma. **Cc** and **Bcc** appear when turned on in Customize. |
 | **Billing address** | Filled from the customer; change it for this invoice only if needed. |
 | **Ship to**, **Ship via**, **Shipping date**, **Tracking no.** | Shown when shipping is turned on in Customize. |
-| **Invoice no.** | The next number in the sequence, for example `INV-0042`, given when the invoice is first saved, draft or not. You can type your own when your company allows custom numbers; if you number from a book, type it. Each number is used once. |
+| **Invoice no.** | The next number in the sequence, for example `INV-0042`, given when the invoice is first saved, draft or not. It follows the **Invoice date**: pick a date in another month and the number shown moves with it. You can type your own when your company allows custom numbers; if you number from a book, type it. Each number is used once: one already used is said as you type, with the next free number to take instead. If someone takes the number shown while you are still filling in the form, the invoice is saved with the next free one and its page says so. |
 | **Invoice date** | The date of the sale. It decides the VAT period. |
 | **Terms** | Sets the due date from the invoice date. **Terms list** opens the terms in Settings. |
 | **Due date** | Worked out from the terms; you can change it. |

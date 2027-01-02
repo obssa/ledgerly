@@ -19,7 +19,9 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
 
 1. Open the bill from **Purchases › Bills**.
 2. Click **More**, then **Record a supplier credit**.
-3. Type the **Supplier's credit note number**.
+3. Type the **Supplier's credit note number**. If another credit from the same supplier already has it, a note says
+   so as you type; you can still save. **Our no.** is your own number for the credit: keep the next in the sequence,
+   or type your own.
 4. Set the **Date**. It cannot be before the bill's date.
 5. In **Reason**, say why, for example "200 bags returned, misprinted". It is required.
 6. Under **Lines credited**, the bill's lines are copied in. Change the **Qty** and **Unit price** to what the credit

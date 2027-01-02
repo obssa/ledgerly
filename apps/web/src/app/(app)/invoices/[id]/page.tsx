@@ -30,6 +30,7 @@ import { ChangeNumber } from "@/components/ChangeNumber";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
+import { NumberSavedNote } from "@/components/entry/NumberField";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { AttachFiles } from "@/components/document/AttachFiles";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
@@ -47,7 +48,7 @@ export const metadata = { title: "Invoice" };
  */
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   const { id } = await params;
-  const { posted, attachment, corrected, draft } = await searchParams;
+  const { posted, attachment, corrected, draft, was } = await searchParams;
   const [invoice, company, history, files, tags, dims, rateNames] = await Promise.all([
     getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id), getAttachments("invoice", id), getTransactionTags("invoice", id), getLineDimensions(),
     getTaxRateNames(),
@@ -180,6 +181,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         primary={primary} edit={edit} menus={groups}
       />
       <StampLine history={history} />
+      <NumberSavedNote was={was} number={invoice.number} />
       {corrected === "1" && (
         <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good print:hidden">
           Changes saved. Activity shows what changed, and the version before.

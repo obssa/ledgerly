@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
+import { numberShown, withQuery } from "@/lib/numbering";
 import { invoiceBody } from "@/lib/invoice";
 import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
 import { getSession } from "@/lib/session";
@@ -53,6 +54,7 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
   const ctx = await context();
   const draft = text(form, "id");
   let id: string;
+  let was = "";   // the number the form showed, when it was saved under another
   try {
     const body = invoiceBody(form);
     const version = Number(text(form, "lock_version"));
@@ -61,9 +63,13 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
     if (draft && form.get("intent") === "correct" && (!reason || reason.trim().length < 3)) {
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
-    id = draft
-      ? (await ledgerly.updateInvoice(draft, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(form.get("intent") === "correct" ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id
-      : (await ledgerly.createInvoice(body, ctx)).id;
+    if (draft) {
+      id = (await ledgerly.updateInvoice(draft, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(form.get("intent") === "correct" ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id;
+    } else {
+      const made = await ledgerly.createInvoice(body, ctx);
+      id = made.id;
+      was = numberShown(form, made.number);
+    }
   } catch (error) {
     return refusal(error);
   }
@@ -71,15 +77,16 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
   // A new one saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
   if (!draft) await preparedWithAssistant(form, "invoice", id, ctx);
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
-  const pending = await afterSave("invoice", id, form, ctx, `/invoices/${encodeURIComponent(id)}`);
+  const page = withQuery(`/invoices/${encodeURIComponent(id)}`, was);
+  const pending = await afterSave("invoice", id, form, ctx, page);
   if (form.get("intent") === "approve") {
     try {
       await ledgerly.approveInvoice(id, ctx);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
       // The draft is saved. A fixed flag, never text in the URL: the invoice page says so, and Approve there says why.
-      if (pending?.next) return { next: { ...pending.next, href: `${pending.next.href}?posted=0` } };
-      redirect(`/invoices/${encodeURIComponent(id)}?posted=0`);
+      if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, "posted=0") } };
+      redirect(withQuery(page, "posted=0"));
     }
   }
   if (form.get("intent") === "submit") {
@@ -91,7 +98,7 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
     }
   }
   if (pending) return pending;
-  redirect(`/invoices/${encodeURIComponent(id)}`);
+  redirect(page);
 }
 
 /** A draft credit note for a posted invoice; it opens on its own page, where it is approved like an invoice. */
@@ -100,14 +107,17 @@ export async function createCreditNote(_: FormState | undefined, form: FormData)
   const invoiceId = text(form, "invoice_id") ?? "";
   const body = invoiceBody(form);
   let id: string;
+  let was = "";
   try {
-    const credit = { issue_date: body.issue_date, notes: body.notes, lines: body.lines, restock: form.get("restock") === "1" };
+    const credit = { issue_date: body.issue_date, notes: body.notes, lines: body.lines, restock: form.get("restock") === "1", ...(body.number ? { number: body.number } : {}) };
     // 082: a cash sale is credited through its own route.
-    id = (await (form.get("from") === "sales_receipt" ? ledgerly.createCashSaleCreditNote(invoiceId, credit, ctx) : ledgerly.createCreditNote(invoiceId, credit, ctx))).id;
+    const made = await (form.get("from") === "sales_receipt" ? ledgerly.createCashSaleCreditNote(invoiceId, credit, ctx) : ledgerly.createCreditNote(invoiceId, credit, ctx));
+    id = made.id;
+    was = numberShown(form, made.number);
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/invoices/${encodeURIComponent(id)}`);
+  redirect(withQuery(`/invoices/${encodeURIComponent(id)}`, was));
 }
 
 /**

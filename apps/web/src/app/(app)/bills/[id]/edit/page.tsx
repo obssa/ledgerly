@@ -34,8 +34,8 @@ export default async function EditBillPage({ params, searchParams }: PageProps<"
         />
         <CreditNoteForm invoice={bill} taxRates={options.taxRates}
           tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
-          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo}
-          editing={{ id: bill.id, billId: original.id, lockVersion: bill.lock_version, reference: bill.reference, issueDate: bill.issue_date, notes: bill.notes,
+          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} numbers={options.numbers}
+          editing={{ id: bill.id, billId: original.id, lockVersion: bill.lock_version, number: bill.number, reference: bill.reference, issueDate: bill.issue_date, notes: bill.notes,
             restock: Boolean(bill.restock), earliest: original.issue_date }} />
       </>
     );

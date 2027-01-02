@@ -181,8 +181,7 @@ final class SaveInvoiceDraft
         // A bill carries the supplier's number (its reference, the "Bill no."); ours is only for the records, so it
         // is always given from the sequence, never typed from a book.
         $automatic = $settings['mode'] === 'automatic' || $type === 'bill';
-        $noun = match ($type) { 'bill', 'expense', 'quote' => $type, 'vendor_credit' => 'supplier credit', 'credit_note' => 'credit note', 'sales_order' => 'sales order',
-            'purchase_order' => 'purchase order', 'sales_receipt' => 'cash sale', default => 'invoice' };
+        $noun = \App\Domain\Sales\DocumentNumbers::noun($type);
 
         // A document saved before keeps its number unless another is typed.
         if ($document?->number !== null && ($number === null || $number === $document->number)) {
@@ -199,7 +198,7 @@ final class SaveInvoiceDraft
             throw ValidationException::withMessages(['number' => [ucfirst($noun) . 's are numbered in sequence here: keep the number shown, or allow custom numbers in Settings, Numbering.']]);
         }
         if (! $this->numbers->isFree($companyId, $type, $number, $document?->getKey())) {
-            throw ValidationException::withMessages(['number' => ["{$number} is already used by another {$noun}: every {$noun} number is different."]]);
+            throw ValidationException::withMessages(['number' => [\App\Domain\Sales\DocumentNumbers::takenMessage($type, $number)]]);
         }
 
         return $number;

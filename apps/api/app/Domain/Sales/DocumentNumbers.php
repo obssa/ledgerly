@@ -84,6 +84,25 @@ final class DocumentNumbers
         return $this->format($s, $stem, $this->firstUnused($company->getKey(), $type, $s, $stem, $next));
     }
 
+    /** What a document of this kind is called in a sentence: "expense", "cash sale", "supplier credit". */
+    public static function noun(string $type): string
+    {
+        return match ($type) {
+            'bill', 'expense', 'quote' => $type,
+            'vendor_credit' => 'supplier credit', 'credit_note' => 'credit note', 'sales_order' => 'sales order',
+            'purchase_order' => 'purchase order', 'sales_receipt' => 'cash sale', 'purchase_requisition' => 'requisition',
+            default => 'invoice',
+        };
+    }
+
+    /** The words for a number someone else's document already has. */
+    public static function takenMessage(string $type, string $number): string
+    {
+        $noun = self::noun($type);
+
+        return "{$number} is already used by another {$noun}: every {$noun} number is different.";
+    }
+
     /** Whether a number is free for a document of this kind, whatever its letter case (108); $except is the document itself. */
     public function isFree(string $companyId, string $type, string $number, ?string $except = null): bool
     {

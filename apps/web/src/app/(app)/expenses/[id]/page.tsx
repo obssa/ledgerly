@@ -9,6 +9,7 @@ import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
+import { NumberSavedNote } from "@/components/entry/NumberField";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
@@ -31,7 +32,7 @@ export const metadata = { title: "Expense" };
  * with a reason (it keeps its number, and the version before stays in its Activity), or voided from More.
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
-  const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
+  const [{ id }, { attachment, corrected, was }] = await Promise.all([params, searchParams]);
   const [expense, history, files, tags, dims, rateNames, methods] = await Promise.all([
     getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(), getPaymentMethods(),
   ]);
@@ -71,6 +72,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         menus={groups}
       />
       <StampLine history={history} />
+      <NumberSavedNote was={was} number={expense.number} />
       {corrected === "1" && (
         <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good print:hidden">
           Changes saved. Activity shows what changed, and the version before.

@@ -85,6 +85,7 @@ use App\Http\Controllers\LogoController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\MfaController;
 use App\Http\Controllers\ContactStatementsController;
+use App\Http\Controllers\DocumentNumberController;
 use App\Http\Controllers\NumberingController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PaymentTermController;
@@ -297,6 +298,10 @@ Route::prefix('v1')->group(function () {
 
             Route::get('numbering', [NumberingController::class, 'index']);
             Route::put('numbering', [NumberingController::class, 'update']);
+            // While a form is filled in: the next number for the date typed and whether a number typed is free; and
+            // whether the other party's number (a receipt, a slip, a supplier's credit note) is already entered.
+            Route::get('numbering/check', [DocumentNumberController::class, 'check']);
+            Route::get('numbering/reference-check', [DocumentNumberController::class, 'reference']);
             Route::get('payment-terms', [PaymentTermController::class, 'index']);   // 109: The Terms list
             Route::post('payment-terms', [PaymentTermController::class, 'store']);
             Route::put('payment-terms/{paymentTerm}', [PaymentTermController::class, 'update'])->whereUuid('paymentTerm');
