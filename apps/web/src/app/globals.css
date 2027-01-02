@@ -440,6 +440,12 @@ html[data-entry-bar] {
   .report-header, .report-footer { break-inside: avoid; }
 }
 
+/* What is said under a line's amount (why it is refused, what it takes off): wide enough to read in a table's narrow
+   column. In a card it keeps to its own field, so it never runs over the one beside it. */
+.line-note {
+  min-width: 180px;
+}
+
 /* A document's lines on a phone (below 640px): each line a card of labelled fields, two to a row, instead of a table
    wider than the screen. The table stays a table for screen readers and on
    wider screens; each cell names itself (data-label), and .line-wide cells take the whole row. */
@@ -480,6 +486,9 @@ html[data-entry-bar] {
   }
   .line-cards .field {
     width: 100%;
+    min-width: 0;
+  }
+  .line-cards .line-note {
     min-width: 0;
   }
 }
@@ -530,6 +539,9 @@ html[data-entry-bar] {
 }
 [data-stacked] > .line-cards .field {
   width: 100%;
+  min-width: 0;
+}
+[data-stacked] > .line-cards .line-note {
   min-width: 0;
 }
 

@@ -260,7 +260,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                   <td data-label="Description" className="line-wide"><LineText aria-label="Description" className="min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
                   <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
                   <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} />
-                    {negative(l) && <span role="alert" className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-semibold text-bad">{CREDIT_LINE}</span>}</td>
+                    {negative(l) && <span role="alert" className="mt-0.5 block line-note whitespace-normal text-[12px] font-semibold text-bad">{CREDIT_LINE}</span>}</td>
                   {batches && <td data-label="Batch"><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
                   {classesBy === "line" && (
                     <td data-label="Class">
