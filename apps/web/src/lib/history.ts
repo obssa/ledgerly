@@ -69,6 +69,7 @@ const ACTIONS: Record<string, string> = {
   supplier_credit_created: "Supplier credit created",
   draft_saved: "Draft changed",
   document_renumbered: "Number changed",
+  withholding_certificate_changed: "Certificate number changed",
   submitted: "Sent for approval",
   submitted_for_approval: "Sent for approval",
   approval_rejected: "Sent back from approval",
@@ -308,6 +309,6 @@ export function changesOf(row: HistoryAuditRow): Change[] {
     return diffStates(before, next, row.subject_type);
   }
   if (row.action === "transfer_edited") return diffStates(parse(row.before), after, "transfer");
-  if (row.action === "draft_saved" || row.action === "document_renumbered" || row.action === "journal_edited") return diffStates(parse(row.before), after, row.subject_type);
+  if (row.action === "draft_saved" || row.action === "document_renumbered" || row.action === "withholding_certificate_changed" || row.action === "journal_edited") return diffStates(parse(row.before), after, row.subject_type);
   return [];
 }

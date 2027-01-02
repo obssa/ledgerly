@@ -236,6 +236,11 @@ export function withheldRows(kind: WithheldKind, lines: { key?: string | number;
   return amount > 0n ? { rows, amount, rest: { label: WITHHELD[kind].rest, amount: total - amount } } : null;
 }
 
+/** A saved document's lines as its certificate lists them when there is more than one (components/WithholdingCertificate). */
+export function certificateLines(lines: SavedWithholding[] | null | undefined): { key: string; name: string; rate: string | null; base: Scaled | null; amount: Scaled }[] {
+  return (lines ?? []).map((l, i) => ({ key: String(l.line_no ?? i + 1), name: l.name || PLAIN, rate: l.rate ?? null, base: l.base === null ? null : parse(l.base), amount: parse(l.amount) }));
+}
+
 /** A saved document's rows: its lines, or for an amount saved before lines were kept, one row, "Tax withheld". */
 export function savedWithheld(kind: WithheldKind, doc: { total: string; withholding?: string | null; withholdings?: SavedWithholding[] | null }): WithheldFigures | null {
   const whole = parse(doc.withholding ?? "0");
@@ -375,6 +380,18 @@ export interface BasisLine {
   /** False for an expense's line that is not a purchase (a loan repaid, tax paid to the authority): outside the base. */
   purchased: boolean;
 }
+
+/**
+ * What the certificate number of tax withheld is called on each side: a customer's certificate, or the receipt the
+ * company gives a supplier. Kept here, in a plain module, because the document pages (rendered on the server) read it
+ * as well as the pop-up: a value read out of a client component's file is not there on the server.
+ */
+export const CERTIFICATE_WORDS = {
+  theirs: { title: "Their certificate number", label: "Their certificate number", enter: "Enter certificate number", change: "Change certificate number",
+    why: "The customer's withholding certificate often arrives with their payment or after it." },
+  ours: { title: "Withholding receipt number", label: "Withholding receipt number", enter: "Enter receipt number", change: "Change receipt number",
+    why: "The number of the withholding receipt you give the supplier." },
+} as const;
 
 export const GOODS_ITEM_TYPES = ["inventory", "non_inventory", "bundle"];
 export const GOODS_ACCOUNT_SUBTYPES = ["inventory", "cogs", "fixed_asset"];

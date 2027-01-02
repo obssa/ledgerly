@@ -68,7 +68,9 @@ final class SalesReceiptController extends Controller
                 // A posted cash sale edited in place (EditPostedInvoice): allowed for this member, and nothing in the way.
                 'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
                 // 177: another number for a posted cash sale, the old one kept in its history (RenumberDocument).
-                'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($receipt)],
+                'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($receipt),
+                // 181: the certificate number of its tax withheld, entered once it is known.
+                'certificate' => (bool) $membership?->can('transactions.edit') && \App\Domain\Tax\WithholdingCertificateNumber::possible($receipt)],
         ], $status);
     }
 

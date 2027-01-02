@@ -407,6 +407,16 @@
       "due from the customer on an invoice",
       "give back the tax withheld on a credit note"
     ],
+    "enter-a-certificate-number-later": [
+      "enter a certificate number later",
+      "withholding certificate arrived after the customer paid",
+      "certificate number on a paid invoice",
+      "their withholding certificate not entered yet",
+      "enter certificate number in the more menu",
+      "enter receipt number on a paid bill",
+      "change the withholding receipt number after posting",
+      "take a certificate number away"
+    ],
     "pay-the-authority-on-a-bill-or-an-expense": [
       "pay the withholding to the authority with a bill",
       "bill line on withholding tax payable",

@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { Card, Pill } from "@/components/ui";
 import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getPaymentMethods, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft, getTaxRateNames } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
-import { savedWithheld } from "@/lib/documentWithholding";
+import { CERTIFICATE_WORDS, savedWithheld } from "@/lib/documentWithholding";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -30,6 +30,7 @@ import { TagsBody, hasTags } from "../../tags/TagsPanel";
 import { RepeatInvoice } from "./RepeatInvoice";
 import { FixMistake, hasFixes } from "@/components/FixMistake";
 import { ChangeNumber } from "@/components/ChangeNumber";
+import { CertificateNumber } from "@/components/CertificateNumber";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
@@ -95,6 +96,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const canSend = live && Boolean(invoice.can.email) && booked;
   const canWhatsApp = canSend && !creditNote;
   const canRenumber = live && Boolean(invoice.can.renumber);
+  // 181: the customer's certificate number, entered once it arrives: on a paid invoice too.
+  const canCertificate = live && !creditNote && Boolean(invoice.can.certificate);
   const fixes = live && hasFixes(creditNote ? "credit_note" : "invoice", invoice);
   const canRemind = !creditNote && live && owed && Number(invoice.amount_due) > 0;
   const retention = !creditNote && live && booked && (Boolean(invoice.can.retain) || (invoice.retentions ?? []).length > 0);
@@ -130,6 +133,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       !creditNote && { kind: "link", label: "Delivery note", href: `${base}/delivery-note`, newTab: true }),
     menu("More",
       canRenumber && { kind: "action", label: "Change number", name: "number" },
+      canCertificate && { kind: "action", label: invoice.withholding_certificate ? CERTIFICATE_WORDS.theirs.change : CERTIFICATE_WORDS.theirs.enter, name: "certificate" },
       fixes && { kind: "action", label: "Fix a mistake", name: "fix" },
       live && booked && !creditNote && invoice.can.credit && { kind: "link", label: "Issue a credit note", href: `${base}/credit-note` },
       canApply && { kind: "action", label: "Apply credit", name: "apply" },
@@ -288,8 +292,10 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             // 180: the tax the customer withholds (a credit note: its part given back), under the Subtotal and off the balance.
             withheld: savedWithheld(creditNote ? "credit_note" : "invoice", invoice),
           })} />
-          {!creditNote && invoice.withholding_certificate && parse(invoice.withholding ?? "0") > 0n && (
-            <p className="ml-auto max-w-[320px] text-right text-[12px] text-muted">Their withholding certificate <span className="num">{invoice.withholding_certificate}</span></p>
+          {!creditNote && (invoice.withholding_certificate || canCertificate) && parse(invoice.withholding ?? "0") > 0n && (
+            <p className="ml-auto max-w-[320px] text-right text-[12px] text-muted" data-their-certificate="">Their withholding certificate{" "}
+              {invoice.withholding_certificate ? <span className="num">{invoice.withholding_certificate}</span> : "not entered yet"}
+              {canCertificate && <> <OpenAction name="certificate" className="text-[13px] font-semibold text-brand hover:underline print:hidden">{invoice.withholding_certificate ? "Change" : "Enter it"}</OpenAction></>}</p>
           )}
           {invoice.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{invoice.notes}</p>}
           {/* On paper: how to pay and the footer line, from the company's invoice template. */}
@@ -311,6 +317,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       {canWhatsApp && (
         <ActionDialog name="whatsapp" title="Send by WhatsApp">
           <ShareWhatsApp kind="invoice" id={invoice.id} phone={invoice.contact.phone ?? null} />
+        </ActionDialog>
+      )}
+      {canCertificate && (
+        <ActionDialog name="certificate" title={CERTIFICATE_WORDS.theirs.title}>
+          <CertificateNumber id={invoice.id} current={invoice.withholding_certificate ?? null} side="theirs" />
         </ActionDialog>
       )}
       {canRenumber && (

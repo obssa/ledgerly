@@ -20,6 +20,15 @@ describe("document history", () => {
       .toEqual([{ kind: "field", label: "Bill no. (supplier's number)", from: "R-100", to: "ET-55821-A" }]);
   });
 
+  it("shows a certificate number entered after posting as the number before and after (181)", () => {
+    expect(actionLabel("withholding_certificate_changed")).toBe("Certificate number changed");
+    const changed = changesOf(row("withholding_certificate_changed", { withholding_certificate: "CUST-WHT-88" }, { withholding_certificate: "CUST-WHT-89" }));
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({ kind: "field", from: "CUST-WHT-88", to: "CUST-WHT-89" });
+    // Entered for the first time: nothing before.
+    expect(changesOf(row("withholding_certificate_changed", { withholding_certificate: null }, { withholding_certificate: "CUST-WHT-88" }))).toHaveLength(1);
+  });
+
   it("lists a draft's changed fields and lines", () => {
     const changes = changesOf(row("draft_saved",
       JSON.stringify({ total: "2000.00", due_date: null, lines: ["Roasting service × 2.0000 @ 1000.00"] }),

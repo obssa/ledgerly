@@ -137,7 +137,8 @@ by**, the lines and the **Total paid**, with the journal entry it posted below. 
 withheld** with the receipt number and **Print it** for the withholding certificate; the totals show each withholding
 line under the **Subtotal** and end with **Paid to the supplier**. The status is **Paid** (or **Draft** or
 **Void**). The bar at the top has **Edit** (or, on a draft, **Post** and **Edit draft**) and a **More** menu
-with **Print**, **Change number**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
+with **Print**, **Change number**, **Fix a mistake** and **Void**, and with tax withheld **Withholding receipt** and
+**Enter receipt number** (see [Enter a certificate number later](guide:tax/withholding#enter-a-certificate-number-later)). Beside the expense, a panel shows the total paid, with the tabs
 **Activity** (who recorded, edited or voided it, with every earlier version), **Files** and **Tags**. To add a photo of
 the receipt, click **Files**, then **Choose files**.
 

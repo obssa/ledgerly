@@ -21,7 +21,8 @@ import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, GL_THEIRS, JOURNAL_COLUMNS, JOURNA
 import type { Cell } from "./csv";
 import { sheetForeign, trialForeign } from "./moneyPair";
 import { isChangeKind, isReconciliationStatus, reconciliationChangeRows, reconciliationListRows, reconciliationReportRows } from "./reconciliations";
-import { TAX_DOC_LABEL, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, taxDocuments, type TaxSide } from "./taxDrill";
+import { TAX_DOC_LABEL, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, taxDocuments, withheldByTax, type TaxSide } from "./taxDrill";
+import { percentOf as ratePercent } from "./documentWithholding";
 import { OPEN_FROM, OPEN_TO } from "./periodParams";
 
 
@@ -549,6 +550,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
           // The payment's gross in Taxable, the tax withheld in Tax; the certificate in Document.
           for (const x of shown.payments) rows.push([label, x.date, x.certificate, x.reference, x.contact, x.tax_id, x.base ?? x.gross, x.withheld, x.gross]);
           rows.push([`Total ${label.toLowerCase()}`, null, null, null, null, null, shown.base ?? shown.gross, shown.tax, shown.gross]);
+          // That total tax by tax, as the page's By tax: what it was withheld on in Taxable, the tax in Tax.
+          for (const t of withheldByTax(shown)) rows.push([`${label}: ${[t.name, ratePercent(t.rate)].filter(Boolean).join(" at ")}`, null, null, null, null, null, t.base, t.withheld, null]);
         }
         // 172: the bill and expense lines that paid the authority or paid in advance, and the clearings, as the page
         // lists them under the same Filter; the amount in Tax. Then what each account holds at the end.

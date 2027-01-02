@@ -1491,6 +1491,7 @@ try {
     return `expense ${number}: 3% withheld on ${money(base)} is ${money(withheld)}, total ${money(total)}, the supplier paid ${money(total - withheld)}`;
   });
 
+  let withheldBill = null;   // R2's bill, for R3
   await step("R2", "a bill with tax withheld added as a line: a row under the Subtotal, the supplier owed the rest, the balance due after it, withholding payable credited, and nothing more suggested when it is paid", async () => {
     const billNo = `E2E-${stamp}-R2`;
     let base = 0, withheld = 0, total = 0;
@@ -1527,6 +1528,7 @@ try {
     });
     check((await textOf($("h1 span.num").first())) === billNo, `the bill was posted as ${await textOf($("h1 span.num").first())}, not ${billNo}`);
     const ours = await textOf($("h1 span.num").nth(1));
+    withheldBill = { path: pathOf(), billNo, withheld, total };
 
     // The saved bill: the same row, the total as it was, and a balance due that is the total less the tax withheld.
     const saved = await textOf($("[data-withheld-row]").first());
@@ -1562,6 +1564,56 @@ try {
     if (await discard.count()) await discard.first().click();
     return `bill ${billNo}: 3% withheld on ${money(base)} is ${money(withheld)}, total ${money(total)}, balance due ${money(total - withheld)}, no second suggestion on its payment`;
   }, []);
+
+  await step("R3", "the bill's withholding certificate prints from the bill, its receipt number is changed after posting, and the withholding worksheet splits the register by tax", async () => {
+    if (!withheldBill) throw new Skip("R2 did not post its bill");
+    const { path, billNo, withheld, total } = withheldBill;
+
+    // The certificate, from the bill: the bill before withholding, the tax, and what is payable to the supplier.
+    await open(path);
+    const print = $("a[data-withholding-certificate]").first();
+    check(await print.count(), "the posted bill with tax withheld has no Print it beside its withholding receipt");
+    await print.click();
+    await page.waitForURL(at(`${path}/withholding-certificate`));
+    await landed();
+    const paper = await textOf($('section[aria-label="Withholding certificate"]').first());
+    // The labels are set in capitals by the stylesheet, and that is how the page's text reads: the words are compared, not their case.
+    const says = (words) => paper.toLowerCase().includes(words.toLowerCase());
+    check(says("Amount of the bill, before withholding") && says("Payable to the supplier"), `the bill's certificate is worded as a payment's: "${paper.slice(0, 400)}"`);
+    check(paper.includes(money(total)) && paper.includes(money(withheld)) && paper.includes(money(total - withheld)),
+      `the certificate does not show ${money(total)}, ${money(withheld)} withheld and ${money(total - withheld)} payable: "${paper.slice(0, 400)}"`);
+
+    // The receipt number, changed on the posted bill: the pop-up, a reason, and the bill shows the new one.
+    const receipt = `WHT-R3-${stamp}`.slice(0, 60);
+    await open(path);
+    const change = $('button[data-assist="open-certificate"]').first();
+    check(await change.count(), "the posted bill with tax withheld offers no way to change its receipt number");
+    await change.click();
+    await $("#certificate-number").fill(receipt);
+    await $("#certificate-reason").fill(`E2E R3 ${stamp}: the receipt was written again`);
+    await page.getByRole("button", { name: "Save number", exact: true }).click();
+    for (const until = Date.now() + 40_000; !(await page.getByText(receipt).count()) && Date.now() < until;) await page.waitForTimeout(400);
+    await open(path);
+    const line = await textOf($("a[data-withholding-certificate]").first().locator("xpath=.."));
+    check(line.includes(receipt), `after Save number the bill says "${line}", not the receipt number ${receipt}: ${(await refusals()) || "nothing was refused"}`);
+    check(cents(await figure("Balance due")) === total - withheld, `changing the receipt number moved the balance due to ${await figure("Balance due")}`);
+
+    // The worksheet of last month and this one: the bill in the register under its new number, and the total again, tax by tax.
+    const now = new Date();
+    const month = (offset, day) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day)).toISOString().slice(0, 10);
+    await open(`/tax?kind=withholding&from=${month(-1, 1)}&to=${month(1, 0)}`);
+    const register = await textOf($("main").first());
+    check(register.includes(receipt), `the withholding worksheet does not list the bill's receipt number ${receipt}`);
+    const split = $("[data-withheld-by-tax]").first();
+    check(await split.count(), "the withholding worksheet has no By tax table under the register");
+    const rows = await split.locator("tbody tr").evaluateAll((trs) => trs.map((tr) => [...tr.cells].map((td) => td.innerText.replace(/\s+/g, " ").trim())));
+    const foot = await split.locator("tfoot tr").evaluateAll((trs) => trs.map((tr) => [...tr.cells].map((td) => td.innerText.replace(/\s+/g, " ").trim())));
+    check(rows.some((r) => /3%/.test(r[1] ?? "")), `By tax has no row at 3%: ${JSON.stringify(rows)}`);
+    const sum = rows.reduce((t, r) => t + cents(r[r.length - 1]), 0);
+    const whole = cents(foot[0]?.[foot[0].length - 1] ?? "");
+    check(sum === whole, `By tax adds up to ${money(sum)}, not the register's ${money(whole)}: ${JSON.stringify(rows)}`);
+    return `bill ${billNo}: certificate printed from the bill, receipt number now ${receipt}, By tax adds up to ${money(whole)} in ${rows.length} row(s)`;
+  }, ["R2"]);
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
   // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.

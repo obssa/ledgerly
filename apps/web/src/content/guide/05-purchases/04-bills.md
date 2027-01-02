@@ -55,7 +55,9 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
 7. Add the lines (see below), each with its **Tax**, for example VAT 15%. With **Inclusive of tax**, the VAT taken out
    of each amount shows under it, with the net amount (**Includes VAT 15%: 150.00 · Net 1,000.00**), on category lines
    and item lines alike.
-8. Add **Notes**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**.
+8. Add **Notes**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**. If you keep back
+   withholding tax as soon as the bill is recorded, click **+ Add withholding** beside **+ Add line**: see
+   [Add withholding to a bill](guide:tax/withholding#add-withholding-to-a-bill).
 9. Click **Save draft**, or **Save and close** to post it now and open it. **Save and new** posts it and opens an
    empty bill for the next one. If your role cannot post bills, the bar says "Saving sends it for approval.": the
    bill is saved and waits for someone who approves bills. A box **Things
@@ -236,7 +238,12 @@ top of its page, which stays in sight while you scroll:
   instead**.
 - **Edit** opens the bill to change it (**Edit draft** on a draft).
 - **More** has the rest, and lists only what can be done with the bill as it is:
+  - **Withholding receipt**: on a posted bill with tax withheld on it, the certificate to print for the supplier. See
+    [Print the withholding certificate](guide:tax/withholding#print-the-withholding-certificate).
   - **Schedule payment**: see [Pay suppliers](guide:purchases/pay-suppliers).
+  - **Enter receipt number**: on a posted bill with tax withheld on it, the number of the withholding receipt you
+    give the supplier, on a paid bill too. See
+    [Enter a certificate number later](guide:tax/withholding#enter-a-certificate-number-later).
   - **Change number**: correct the supplier's **Bill no.** with a reason. The amounts and the books stay as they are.
     To change **Our no.** on a posted bill, click **Edit** and type another: the one it had stays in its history.
   - **Fix a mistake**: the ways to put the bill right for the state it is in (below).

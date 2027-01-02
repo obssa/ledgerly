@@ -46,7 +46,9 @@ through.
    choose the **Tax**, for example VAT 15%. Click **+ Add line** for each further line, and **×** to remove one. For a
    customer exempt from VAT, new lines start on **VAT exempt**; see [VAT and your registration](guide:sales/invoices#vat-and-your-registration).
 5. Add a **Message on invoice** if you want one printed, for example your thanks or a delivery note.
-6. Check the **Totals** card: **Subtotal**, **Tax** and **Total**.
+6. Check the **Totals** card: **Subtotal**, **Tax** and **Total**. If you already know the customer will withhold tax,
+   click **+ Add withholding** beside **+ Add line**: see
+   [Add withholding to an invoice](guide:tax/withholding#add-withholding-to-an-invoice).
 7. Click **Save draft** to keep it as a draft, or **Save and close** to post it now and open it. **Save and new** posts
    it and opens an empty invoice, with a line at the top that says which invoice was saved. If your role cannot post
    invoices, the bar says "Saving sends it for approval.": the invoice is saved and waits for an approver.
@@ -170,7 +172,8 @@ Everything you can do with an invoice is in the bar at the top of its page. The 
 - **Edit** opens the invoice to change it (**Edit draft** on a draft).
 - **Send** has **Email** and **WhatsApp**.
 - **Print** has **Print**, **Download PDF** and, on a posted invoice, **Delivery note**.
-- **More** has everything else: **Change number**, **Fix a mistake**, **Issue a credit note**, **Make recurring**,
+- **More** has everything else: **Change number**, **Enter certificate number** (on an invoice with tax withheld),
+  **Fix a mistake**, **Issue a credit note**, **Make recurring**,
   **Send to more customers**, **Reminders**, **Retention**, **Interest**, **Write off** and, last and in red, **Void**.
 
 A menu lists only what can be done with the invoice as it is: a draft has no **Send** yet, and **Void** is missing on an
@@ -289,6 +292,9 @@ The rest is in the **More** menu:
 
 - **Change number** gives the invoice another number, with a reason kept under **Activity**. When you edit a posted
   invoice, you can also type another number in **Invoice no.** on the form: it is taken with your other changes.
+- **Enter certificate number**, on a posted invoice with tax withheld on it, takes the number of the customer's
+  withholding certificate once it arrives, on a paid invoice too. See
+  [Enter a certificate number later](guide:tax/withholding#enter-a-certificate-number-later).
 - **Make recurring** sets it up as a recurring invoice. See [Recurring invoices](guide:sales/recurring-invoices).
 - **Send to more customers** makes a copy of this invoice for each customer you tick, dated the same day and due by
   their own terms. Tick **Post them now** to post them, or leave them as drafts. All are made, or none.

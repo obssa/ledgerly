@@ -14135,6 +14135,145 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T251: an invoice that is already paid takes the certificate number of its tax withheld (181): only after the invoice
+-- as it stood is saved to history in the same transaction, and with nothing else changing in that statement.
+-- T252: a version holding another certificate number does not cover the change; the number is taken away on the same
+-- terms; a bill in the books takes its receipt number the same way, and a draft where it is edited, as before.
+-- T253: a bill with nothing withheld and a void bill take none, even with a version saved; and another company
+-- changes nothing. Company A as its owner f1, supplier c8, customer c1. One transaction, rolled back.
+BEGIN;
+SET LOCAL ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';   -- stands in for the withholding account
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  ap   constant uuid := '00000000-0000-0000-0000-000000000a22';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  iv   constant uuid := '00000000-0000-0000-0000-000000251d01';   -- an invoice of 1,150.00 with 30.00 withheld, paid
+  bl   constant uuid := '00000000-0000-0000-0000-000000251d02';   -- a bill of 1,150.00 with 30.00 withheld, nothing paid
+  nb   constant uuid := '00000000-0000-0000-0000-000000251d03';   -- a bill with nothing withheld
+  db   constant uuid := '00000000-0000-0000-0000-000000251d04';   -- a draft bill with 30.00 withheld
+  ei   constant uuid := '00000000-0000-0000-0000-000000251e01';
+  eb   constant uuid := '00000000-0000-0000-0000-000000251e02';
+  en   constant uuid := '00000000-0000-0000-0000-000000251e03';
+  n    int;
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (ei, a, 92511, '2027-07-08', 'ETB', 'invoice'), (eb, a, 92512, '2027-07-08', 'ETB', 'bill'), (en, a, 92513, '2027-07-08', 'ETB', 'bill');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, ei, 1, ar, 1120, 0), (a, ei, 2, bank, 30, 0), (a, ei, 3, sal, 0, 1150),
+    (a, eb, 1, sal, 1150, 0), (a, eb, 2, ap, 0, 1120), (a, eb, 3, bank, 0, 30),
+    (a, en, 1, sal, 100, 0), (a, en, 2, ap, 0, 100);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, withholding) VALUES
+    (iv, a, 'invoice', 'INV-T251', c1, '2027-07-08', 'ETB', 1150, 1120, 30),
+    (bl, a, 'bill', 'BILL-T252', c8, '2027-07-08', 'ETB', 1150, 1120, 30),
+    (nb, a, 'bill', 'BILL-T253', c8, '2027-07-08', 'ETB', 100, 100, 0),
+    (db, a, 'bill', 'BILL-T252-D', c8, '2027-07-08', 'ETB', 1150, 1120, 30);
+  UPDATE documents SET status = 'posted', journal_entry_id = ei WHERE id = iv;
+  UPDATE documents SET status = 'posted', journal_entry_id = eb WHERE id = bl;
+  UPDATE documents SET status = 'posted', journal_entry_id = en WHERE id = nb;
+  UPDATE documents SET amount_due = 0 WHERE id = iv;   -- the customer paid the 1,120.00
+  IF (SELECT status FROM documents WHERE id = iv) <> 'paid' OR (SELECT withholding_certificate FROM documents WHERE id = iv) IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL T251: the fixture invoice is not paid with no certificate number yet';
+  END IF;
+
+  -- T251a: no version saved in this transaction: refused.
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'C-251' WHERE id = iv;
+    RAISE EXCEPTION 'FAIL T251a: a paid invoice took a certificate number with no version saved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- b: the invoice as it stands, then the number: allowed, and nothing else moved.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T251 certificate', app_user_id() FROM documents d WHERE d.id = iv;
+  UPDATE documents SET withholding_certificate = 'C-251' WHERE id = iv;
+  IF (SELECT withholding_certificate || ' ' || status || ' ' || amount_due::text || ' ' || withholding::text || ' ' || journal_entry_id::text FROM documents WHERE id = iv)
+     IS DISTINCT FROM 'C-251 paid 0.00 30.00 ' || ei::text THEN
+    RAISE EXCEPTION 'FAIL T251b: the paid invoice did not take its certificate number alone: %',
+      (SELECT withholding_certificate || ' ' || status || ' ' || amount_due::text || ' ' || withholding::text FROM documents WHERE id = iv);
+  END IF;
+  -- c: with something else in the same statement it is not a certificate number: refused, even with the version saved.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 2, d.journal_entry_id, to_jsonb(d), 'T251 with its notes', app_user_id() FROM documents d WHERE d.id = iv;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'C-251-B', notes = 'changed with the certificate' WHERE id = iv;
+    RAISE EXCEPTION 'FAIL T251c: a paid invoice changed its certificate number and its notes in one statement';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'C-251-B', withholding = 45 WHERE id = iv;
+    RAISE EXCEPTION 'FAIL T251c: a paid invoice changed its tax withheld with its certificate number';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T251 a paid invoice takes the certificate number of its tax withheld only with its version saved, and nothing else with it';
+
+  -- T252a: a version holding another certificate number does not cover this one.
+  UPDATE documents SET withholding_certificate = 'C-251-B' WHERE id = iv;   -- covered by version 2 (which holds the number it has)
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 3, d.journal_entry_id, to_jsonb(d) || '{"withholding_certificate": "NOT-THIS"}', 'T252 wrong snapshot', app_user_id() FROM documents d WHERE d.id = iv;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'C-251-C' WHERE id = iv;
+    RAISE EXCEPTION 'FAIL T252a: a certificate number changed on a snapshot of another number';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- b: nor one that does not say what the certificate number was.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 4, d.journal_entry_id, to_jsonb(d) - 'withholding_certificate', 'T252 no certificate in the snapshot', app_user_id() FROM documents d WHERE d.id = iv;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'C-251-C' WHERE id = iv;
+    RAISE EXCEPTION 'FAIL T252b: a certificate number changed on a snapshot that does not hold one';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- c: taken away again, on the same terms.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 5, d.journal_entry_id, to_jsonb(d), 'T252 taken away', app_user_id() FROM documents d WHERE d.id = iv;
+  UPDATE documents SET withholding_certificate = NULL WHERE id = iv;
+  IF (SELECT withholding_certificate FROM documents WHERE id = iv) IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL T252c: the certificate number was not taken away with its version saved';
+  END IF;
+  -- d: a bill in the books with nothing paid takes its receipt number the same way.
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'WHT-252' WHERE id = bl;
+    RAISE EXCEPTION 'FAIL T252d: a posted bill took a receipt number with no version saved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T252 receipt', app_user_id() FROM documents d WHERE d.id = bl;
+  UPDATE documents SET withholding_certificate = 'WHT-252' WHERE id = bl;
+  IF (SELECT withholding_certificate || ' ' || status || ' ' || amount_due::text || ' ' || journal_entry_id::text FROM documents WHERE id = bl)
+     IS DISTINCT FROM 'WHT-252 posted 1120.00 ' || eb::text THEN
+    RAISE EXCEPTION 'FAIL T252d: the posted bill did not take its receipt number alone';
+  END IF;
+  -- e: a draft takes its number where it is edited, with no version asked of it.
+  UPDATE documents SET withholding_certificate = 'WHT-252-D', notes = 'still a draft' WHERE id = db;
+  IF (SELECT withholding_certificate FROM documents WHERE id = db) IS DISTINCT FROM 'WHT-252-D' THEN
+    RAISE EXCEPTION 'FAIL T252e: a draft bill did not take its receipt number';
+  END IF;
+  RAISE NOTICE 'PASS T252 the certificate number changes only on a version that holds the one it had; a bill and a draft take theirs';
+
+  -- T253a: a bill with nothing withheld takes none, even with its version saved.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T253 nothing withheld', app_user_id() FROM documents d WHERE d.id = nb;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'WHT-253' WHERE id = nb;
+    RAISE EXCEPTION 'FAIL T253a: a bill with nothing withheld took a certificate number';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  -- b: a void bill keeps what it had.
+  UPDATE documents SET status = 'void' WHERE id = bl;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 2, d.journal_entry_id, to_jsonb(d), 'T253 void', app_user_id() FROM documents d WHERE d.id = bl;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'WHT-253-V' WHERE id = bl;
+    RAISE EXCEPTION 'FAIL T253b: a void bill took another receipt number';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- c: another company changes none of them: it does not see the rows.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+  UPDATE documents SET withholding_certificate = 'THEIRS' WHERE id IN (iv, bl, nb, db);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL T253c: company B changed the certificate number of % of company A''s documents', n; END IF;
+  RAISE NOTICE 'PASS T253 a bill with nothing withheld and a void bill take no certificate number; another company changes none';
+END $$;
+ROLLBACK;
+
 -- T34: the application role cannot create objects, read partitions, or become another role
 DO $$ BEGIN
   BEGIN

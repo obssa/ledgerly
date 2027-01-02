@@ -776,6 +776,8 @@ final class TaxReturns
      * a credit against profit tax, kept with their certificates). 180: and the bills ('out') or invoices ('in') that carry
      * their withholding, with the credits that give it back, below zero. One list by date; a row's type says which
      * (payment, expense, sales_receipt, bill, invoice, vendor_credit, credit_note), in the company's currency.
+     * A document's row says its tax withheld line by line (`taxes`), so the register splits by tax; a payment names
+     * no tax, so its row has none.
      *
      * @return array{payments: list<array<string, mixed>>, gross: string, base: string, tax: string, entries: list<string>}
      */
@@ -816,13 +818,21 @@ final class TaxReturns
                 }
             }
         }
+        // Each document's tax withheld line by line (179, 180), so a section of the return splits by tax.
+        $lines = $documents->isEmpty() ? collect() : DB::table('document_withholdings')->where('company_id', $companyId)
+            ->whereIn('document_id', $documents->pluck('id')->all())->orderBy('document_id')->orderBy('line_no')
+            ->get(['document_id', 'tax_rate_id', 'name', 'rate', 'base', 'amount'])->groupBy('document_id');
+        foreach ($documents as $d) {
+            $d->taxes = $this->withheldByTax($d, $lines->get($d->id, collect())->all());
+        }
         $all = $rows->concat($documents);
         $sum = fn (string $col) => $all->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), BigDecimal::zero())->toScale(2)->__toString();
         $list = [
             ...$rows->map(fn ($p) => ['id' => $p->id, 'type' => 'payment', 'number' => null, 'date' => substr((string) $p->payment_date, 0, 10), 'contact' => $p->contact, 'tax_id' => $p->tax_id,
                 'reference' => $p->reference, 'certificate' => $p->withholding_certificate, 'gross' => $p->gross, 'base' => $p->base, 'withheld' => $p->withheld])->all(),
             ...$documents->map(fn ($d) => ['id' => $d->id, 'type' => $d->type, 'number' => $d->number, 'date' => substr((string) $d->issue_date, 0, 10), 'contact' => $d->contact, 'tax_id' => $d->tax_id,
-                'reference' => $d->reference, 'certificate' => $d->withholding_certificate, 'gross' => $d->gross, 'base' => $d->base, 'withheld' => $d->withheld])->all(),
+                'reference' => $d->reference, 'certificate' => $d->withholding_certificate, 'gross' => $d->gross, 'base' => $d->base, 'withheld' => $d->withheld,
+                'taxes' => $d->taxes])->all(),
         ];
         usort($list, fn (array $a, array $b) => [$a['date'], $a['type'] === 'payment' ? 0 : 1, (string) $a['number']] <=> [$b['date'], $b['type'] === 'payment' ? 0 : 1, (string) $b['number']]);
 
@@ -831,5 +841,39 @@ final class TaxReturns
             'gross' => $sum('gross'), 'base' => $sum('base'), 'tax' => $sum('withheld'),
             'entries' => $all->pluck('journal_entry_id')->filter()->values()->all(),
         ];
+    }
+
+    /**
+     * A register row's tax withheld line by line, in the company's currency and with the row's sign (a credit gives
+     * back, below zero). The lines add up to the row: what rounding at the rate leaves over goes on the last one. A
+     * document saved before lines were kept (172) is one line with no tax named.
+     *
+     * @param  list<object>  $lines  its document_withholdings rows, in order
+     * @return list<array{tax_rate_id: ?string, name: string, rate: ?string, base: ?string, withheld: string}>
+     */
+    private function withheldByTax(object $row, array $lines): array
+    {
+        $whole = BigDecimal::of((string) $row->withheld);
+        if ($lines === []) {
+            return [['tax_rate_id' => null, 'name' => DocumentWithholding::PLAIN, 'rate' => null, 'base' => null, 'withheld' => (string) $whole->toScale(2)]];
+        }
+        $credit = $whole->isNegative();
+        $at = function (string $amount) use ($row, $credit): BigDecimal {
+            $converted = BigDecimal::of($amount)->multipliedBy((string) $row->fx_rate)->toScale(2, Rounding::halfUp());
+
+            return $credit ? $converted->negated() : $converted;
+        };
+        $out = [];
+        $sum = BigDecimal::zero();
+        foreach ($lines as $l) {
+            $withheld = $at((string) $l->amount);
+            $sum = $sum->plus($withheld);
+            $out[] = ['tax_rate_id' => $l->tax_rate_id, 'name' => (string) $l->name, 'rate' => $l->rate === null ? null : (string) $l->rate,
+                'base' => $l->base === null ? null : (string) $at((string) $l->base), 'withheld' => $withheld];
+        }
+        $last = count($out) - 1;
+        $out[$last]['withheld'] = $out[$last]['withheld']->plus($whole->minus($sum));
+
+        return array_map(fn (array $t) => [...$t, 'withheld' => (string) $t['withheld']->toScale(2)], $out);
     }
 }

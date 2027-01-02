@@ -67,7 +67,7 @@ A payment that was recorded by a journal entry shows here as **Not applied** unt
 | **Default account for their bills** | What their bills are for, for example 6300 Telephone and internet. New bill lines start with it. It lists the accounts a bill line can use (see [Which accounts a line can use](guide:purchases/bills#which-accounts-a-line-can-use)), and Inventory, but no income account. Choose **None: choose on each bill** if it varies. What you owe the supplier goes to Accounts payable on its own, so you never choose that here. |
 | **Tax ID (TIN)** | Their tax number. It decides the withholding rate suggested when you pay them. |
 | **Exempt from withholding tax** | Tick only when the supplier has given you an exemption certificate. |
-| **Exemption certificate** | The certificate's number or description. Without one, withholding is deducted when the bill is paid. |
+| **Exemption certificate** | The certificate's number or description. Without one, withholding is suggested on the supplier's bills, expenses and payments. |
 | **Notes** | Anything your team should know about this supplier. Notes stay inside Evenbooks; they are not printed on anything sent to the supplier. |
 | **Bank**, **Account name**, **Account number** | Optional. The supplier's own bank account, used on the bank payment file and on cheques. |
 | **Mobile money**, **Wallet number** | Optional. For example telebirr or M-PESA, and the wallet's phone number. |

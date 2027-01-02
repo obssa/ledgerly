@@ -65,6 +65,8 @@ final class InvoiceController extends Controller
                 'correct' => $invoice->isPosted() && (bool) $membership?->can('transactions.edit') && $blocked === null,
                 // Another number, kept in its history (117): paid ones too; not once registered with the tax authority.
                 'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($invoice),
+                // 181: the certificate number of its tax withheld, entered once it is known: paid ones too.
+                'certificate' => (bool) $membership?->can('transactions.edit') && \App\Domain\Tax\WithholdingCertificateNumber::possible($invoice),
                 'approve' => (bool) $membership?->can('invoices.approve'),
                 'void' => ! $openingLocked && (bool) $membership?->can('transactions.edit'),
                 'credit' => (bool) $membership?->can('invoices.create'),

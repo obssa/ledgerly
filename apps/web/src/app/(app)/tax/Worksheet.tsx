@@ -7,7 +7,8 @@ import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref } from "@/lib/journal";
 import { parse, toString } from "@/lib/decimal";
 import { DrillAmount } from "@/components/DrillAmount";
-import { TAX_DOC_LABEL, chosenSide, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, rateDrillable, taxDocuments, type TaxFilter, type TaxSide } from "@/lib/taxDrill";
+import { TAX_DOC_LABEL, chosenSide, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, rateDrillable, taxDocuments, withheldByTax, type TaxFilter, type TaxSide } from "@/lib/taxDrill";
+import { percentOf } from "@/lib/documentWithholding";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
@@ -97,6 +98,7 @@ function Register({ register, caption, path, who }: { register: TaxWithholdingRe
   const base = register.base !== undefined;   // returns filed before the base was kept show the gross only
   const href = (p: TaxWithholdingRegister["payments"][number]) => `/${ROW_PATH[p.type ?? ""] ?? path}/${encodeURIComponent(p.id)}`;
   const what = (p: TaxWithholdingRegister["payments"][number]) => (p.type && p.type !== "payment" ? `${DOC_LABEL[p.type] ?? p.type} ${p.number ?? ""}`.trim() : "Payment");
+  const byTax = withheldByTax(register);   // the total, tax by tax: what the return asks for at each rate
   return (
     <Card className="mb-4 !p-2" label={caption}>
       <div className="overflow-x-auto">
@@ -118,6 +120,23 @@ function Register({ register, caption, path, who }: { register: TaxWithholdingRe
             {base && <td className="num text-right">{formatAmount(register.base ?? register.gross)}</td>}<td className="num text-right">{formatAmount(register.tax)}</td></tr></tfoot>
         </table>
       </div>
+      {byTax.length > 0 && (
+        <div className="mt-3 overflow-x-auto" data-withheld-by-tax="">
+          <table className="tbl">
+            <caption className="px-3 pt-2 text-left text-[14px] font-bold">By tax<span className="block text-[13px] font-normal text-muted">The total above, tax by tax, from the lines of each document.</span></caption>
+            <thead><tr><th scope="col">Tax</th><th scope="col" className="!text-right">Rate</th><th scope="col" className="!text-right">Documents</th><th scope="col" className="!text-right">Withheld on</th><th scope="col" className="!text-right">Withheld</th></tr></thead>
+            <tbody>
+              {byTax.map((t) => (
+                <tr key={t.key}>
+                  <td>{t.name}</td><td className="num text-right">{percentOf(t.rate) || "—"}</td><td className="num text-right">{t.count}</td>
+                  <td className="num text-right">{t.base === null ? "—" : formatAmount(t.base)}</td><td className="num text-right">{formatAmount(t.withheld)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(register.tax)}</td></tr></tfoot>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
