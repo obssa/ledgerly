@@ -1,7 +1,9 @@
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
-import { getJournalEntry, getJournalOptions, getNextJournalReference } from "@/lib/data";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
+import { getCompanyDay, getJournalEntry, getJournalOptions, getNextJournalReference } from "@/lib/data";
+import { trackedColumns } from "@/lib/trackedColumns";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { entryLabel } from "@/lib/journal";
 import { JournalForm } from "../../JournalForms";
@@ -16,7 +18,7 @@ export default async function EditJournalPage({ params, searchParams }: PageProp
   const { id } = await params;
   const { ack } = await searchParams;
   const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
-  const [entry, options] = await Promise.all([getJournalEntry(id), getJournalOptions()]);
+  const [entry, options, day] = await Promise.all([getJournalEntry(id), getJournalOptions(), getCompanyDay()]);
   if (!entry) notFound();
   // An earlier version is never edited: the edit is of the journal as it stands.
   if (entry.standing) redirect(`/journal/${encodeURIComponent(entry.standing.id)}/edit`);
@@ -26,7 +28,8 @@ export default async function EditJournalPage({ params, searchParams }: PageProp
 
   return (
     <>
-      <PageTitle crumbs={<Link href={`/journal/${encodeURIComponent(entry.id)}`} className="num">{entryLabel(entry)}</Link>} title={title} />
+      <PageTitle crumbs={<Link href={`/journal/${encodeURIComponent(entry.id)}`} className="num">{entryLabel(entry)}</Link>} title={title}
+        actions={options && entry.can.edit ? <CustomizeFormLink section="form-columns" /> : undefined} />
       {!options ? <p className="text-[14px] text-muted">Not available in the demo.</p> : !entry.can.edit ? (
         <Card label="Not editable">
           <p className="text-[14px]">{entry.edit_blocked ?? (entry.source_type === "manual" ? "This journal cannot be edited." : `This entry was made by a ${entry.source_label}: correct it there.`)}</p>
@@ -36,7 +39,7 @@ export default async function EditJournalPage({ params, searchParams }: PageProp
         </Card>
       ) : (
         <Card label="Entry">
-          <JournalForm options={options} entry={entry} nextReference={next} acknowledged={acknowledged} />
+          <JournalForm options={options} entry={entry} nextReference={next} acknowledged={acknowledged} columns={trackedColumns(day.formContent, "journal")} />
         </Card>
       )}
     </>

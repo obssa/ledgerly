@@ -25,6 +25,7 @@ import {
   amountsAreOf, depositLineTax, moneyKind, moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, waitingElsewhereNote, type AmountsAre, type DepositLineInput,
 } from "@/lib/deposit";
 import { ratesOn } from "@/lib/journal";
+import { ALL_COLUMNS, columnsOff, type TrackedColumns } from "@/lib/trackedColumns";
 import { toString } from "@/lib/decimal";
 import { balanceNote } from "@/lib/accountBalance";
 import { methodLabel } from "@/lib/docStatus";
@@ -55,11 +56,13 @@ const DIM_LABEL = { class: "Class", project: "Project", location: "Location" } a
  * with Receive against them (a customer's invoices) or Record a refund against it (a supplier's credit or advance), a
  * real payment into undeposited funds that then takes the line's place, ticked; or Keep as other money.
  */
-export function DepositForm({ options, deposit, saved, draft, acknowledged = [] }: {
+export function DepositForm({ options, deposit, saved, draft, acknowledged = [], columns = ALL_COLUMNS }: {
   /** With the company's payment methods (173; none: the kinds), for the lines and the waiting payments' names. */
   options: BankDepositOptions & { paymentMethods?: PaymentMethodList }; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
   /** What the person confirmed in the pop-up on the deposit's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
+  /** The class, location and project columns the company shows on this form (Settings › Forms): one turned off is not asked and not sent. */
+  columns?: TrackedColumns;
 }) {
   const [state, action, pending] = useActionState(saveDeposit, undefined);
   const base = options.base_currency;
@@ -156,7 +159,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   // In another currency: what the account takes in the company's, as the API books it.
   const inBase = foreign ? depositInBase(chosen.map((p) => p.booked), lines, cashBack, rate, rates, inclusive) : null;
   const difference = foreign ? "0.00" : exchangeDifference(chosen, currency, banked);
-  const sentLines = depositLinesBody(lines, untaxed);
+  const sentLines = depositLinesBody(lines, untaxed, columnsOff(columns));
   const nothing = chosen.length === 0 && sentLines.length === 0;
   const notPositive = !nothing && (totals.total.startsWith("-") || totals.total === "0.00");
   const cashBackBad = cleanAmount(cashBack || "0") === null || (cleanAmount(cashBack || "0") ?? "0").startsWith("-");
@@ -239,8 +242,10 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
     }
     setCleared(out);   // notes from an earlier choice of deposit account no longer apply
   };
-  // Tracking columns, in the order every form's lines have them: class, project, location.
-  const dims = { class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project"), location: options.dimensions.filter((d) => d.kind === "location") };
+  // Tracking columns, in the order every form's lines have them: class, project, location. One the company turned off
+  // for this form is left out, as one with nothing to choose is.
+  const dimsOf = (kind: "class" | "project" | "location") => (columns[kind] ? options.dimensions.filter((d) => d.kind === kind) : []);
+  const dims = { class: dimsOf("class"), project: dimsOf("project"), location: dimsOf("location") };
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
   // Step 8: the name on a line, and what the deposit says about what is open for them in its currency.

@@ -58,6 +58,24 @@ describe("parseDelimited", () => {
   });
 });
 
+describe("a column the journal entry form does not show", () => {
+  const file = "Account,Debit,Credit,Class,Project\n6100,500,,RET,P-01\n1100,,500,,\n";
+
+  it("is read while the form shows it", () => {
+    const j = ok(file);
+    expect(j.lines[0]).toMatchObject({ account_id: "rent", class_id: "c1", project_id: "p1" });
+    expect(j.ignored).toEqual([]);
+  });
+
+  it("is not read, and is named with why, once it is turned off", () => {
+    const j = ok(file, { off: ["class"] });
+    expect(j.lines[0]).toMatchObject({ account_id: "rent", project_id: "p1" });
+    expect(j.lines[0].class_id).toBeUndefined();
+    expect(j.ignored).toEqual(["Class (turned off for this form under Settings, Forms)"]);
+    expect(j.notes).toEqual([]);   // nothing is said about a class it never looked for
+  });
+});
+
 describe("readJournalRows", () => {
   it("finds each line's account by code, by name or by both, and puts the amount on its side", () => {
     const j = ok("Account,Debit,Credit,Description\n6100,\"25,000\",,November rent\nAccrued expenses,,25000.5,Rent accrued\n6200 - Utilities,(300),,Refund\n6200 Utilities,-40,,\n");

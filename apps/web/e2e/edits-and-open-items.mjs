@@ -73,7 +73,8 @@
 //      the Subtotal and end with what the supplier is paid; another amount typed stands, and Use it goes back to the
 //      rate's. Saved and posted, the page shows the same rows and the entry credits withholding payable. Run before
 //      C, whose closed books would refuse the expense.
-//   S. A bank deposit out of scope of tax (2 Jan 2027). Amounts are, beside Add funds to this deposit, has the third
+//   S. A bank deposit out of scope of tax (2 Jan 2027), and the columns of its form (S2: Class taken off the deposit
+//      form under Settings, Forms, and still on the journal entry). Amounts are, beside Add funds to this deposit, has the third
 //      choice a document has: chosen, the Tax column goes and nothing is added to what is typed. The saved deposit
 //      says it is out of scope of tax, shows no Tax column, and opens for an edit the same way. Run before C.
 //
@@ -1616,7 +1617,7 @@ try {
     return `bill ${billNo}: certificate printed from the bill, receipt number now ${receipt}, By tax adds up to ${money(whole)} in ${rows.length} row(s)`;
   }, ["R2"]);
 
-  // ----- S. A bank deposit out of scope of tax -----
+  // ----- S. A bank deposit out of scope of tax, and the columns of its form -----
   await step("S1", "a bank deposit out of scope of tax: the Tax column goes, nothing is added to what is typed, and the saved deposit says so", async () => {
     await open("/banking/deposits/new");
     await discardKept("The deposit form");
@@ -1663,6 +1664,70 @@ try {
     check(kept === "out_of_scope", `the deposit's edit opens with Amounts are "${kept}"`);
     check(!(await $('select[aria-label="Line 1 tax"]').count()), "the deposit's edit shows a Tax list on its line");
     return "a deposit of 1,000.00 out of scope of tax: no Tax column on the form, the saved deposit or its edit, and nothing added to what was typed";
+  });
+
+  await step("S2", "Class taken off the bank deposit form under Settings, Forms: the column goes there and stays on the journal entry", async () => {
+    const heads = async () => (await $("main th").allInnerTexts()).map(tidy);
+    const columnsBox = () => $('input[name="bank_deposit.class"]').first();
+    const saveForms = async () => {
+      await page.getByRole("button", { name: "Save form content" }).first().click();
+      await $("[data-sticky-actions] [aria-live]").filter({ hasText: "Saved. New invoices and bills show these fields." }).first().waitFor({ timeout: WAIT });
+      await settle();
+    };
+
+    // A class to choose: the column shows only once there is one.
+    const name = `E2E desk ${stamp}`;
+    await open("/settings/tracking");
+    const kind = $('select[name="kind"]');
+    if (!(await kind.count())) throw new Skip("this role cannot add a class under Settings, Tracking");
+    await kind.first().selectOption("class");
+    await $('input[name="code"]').first().fill(`S2${stamp}`);
+    await $('input[name="name"]').first().fill(name);
+    await $("form").filter({ has: page.locator('select[name="kind"]') }).first().getByRole("button", { name: "Add", exact: true }).click();
+    await $("main li").filter({ hasText: name }).first().waitFor({ timeout: WAIT });
+    await settle();
+
+    await open("/banking/deposits/new");
+    await discardKept("The deposit form");
+    check((await heads()).includes("Class"), `with a class to choose, the deposit's lines have no Class column: ${(await heads()).join(", ")}`);
+    const customize = $('[data-page-title] a[href="/settings/forms#form-columns"]');
+    check(await customize.count(), "the deposit form has no Customize this form in its title row");
+
+    // Customize this form opens the two forms' columns; Class is unticked for the bank deposit only.
+    await customize.first().click();
+    await page.waitForURL(at("/settings/forms"));
+    await landed();
+    check(await columnsBox().count(), "Settings, Forms has no Class box for the bank deposit form");
+    check(await columnsBox().isChecked(), "the bank deposit's Class column is not on to begin with");
+    check(await $('input[name="journal.class"]').first().isChecked(), "the journal entry's Class column is not on to begin with");
+    await columnsBox().uncheck();
+    await saveForms();
+    try {
+      await open("/banking/deposits/new");
+      await discardKept("The deposit form");
+      const after = await heads();
+      check(!after.includes("Class"), `Class is off for the bank deposit form, and its lines still have the column: ${after.join(", ")}`);
+      check(after.some((h) => /^Amount/.test(h)), `the deposit's other columns are gone too: ${after.join(", ")}`);
+      await open("/journal/new");
+      await discardKept("The journal form");
+      check((await heads()).includes("Class"), `Class was taken off the bank deposit form only, and the journal entry lost it too: ${(await heads()).join(", ")}`);
+      check(await $('[data-page-title] a[href="/settings/forms#form-columns"]').count(), "the journal entry has no Customize this form in its title row");
+    } finally {
+      // As it was, for the steps after this one: the column on again, and the class turned off.
+      await open("/settings/forms");
+      await columnsBox().check();
+      await saveForms();
+      await open("/settings/tracking");
+      const row = $("main li").filter({ hasText: name }).first();
+      if (await row.count()) {
+        await row.getByRole("button", { name: "Turn off" }).click();
+        await row.getByRole("button", { name: "Turn on" }).waitFor({ timeout: WAIT });
+        await settle();
+      }
+    }
+    await open("/settings/forms");
+    check(await columnsBox().isChecked(), "the bank deposit's Class column did not come back on");
+    return "Class unticked for the bank deposit under Settings, Forms: gone from the deposit's lines, still on the journal entry's, and put back";
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

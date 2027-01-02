@@ -405,7 +405,13 @@
       "service date on each line",
       "one class for the whole transaction or each line",
       "choose the income account per line",
-      "message on statement"
+      "message on statement",
+      "hide the class column on bank deposits",
+      "remove project from the journal entry form",
+      "turn off location on the deposit form",
+      "choose the columns of the journal entry",
+      "customize the bank deposit form",
+      "class location and project columns on journals"
     ],
     "numbering": [
       "change invoice prefix",
@@ -495,7 +501,9 @@
       "department field on bills",
       "does the pdf show the class and location",
       "add a new class from the form itself",
-      "where do i switch on location tracking"
+      "where do i switch on location tracking",
+      "class column on a bank deposit line",
+      "hide location on journal entries"
     ],
     "turn-one-off": [
       "branch closed stop using it",

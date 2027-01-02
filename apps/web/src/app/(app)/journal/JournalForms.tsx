@@ -29,6 +29,8 @@ import { balancingAmount, blankLine, controlSide, emptyLine, FREQUENCIES, journa
 import { toString as decimalString } from "@/lib/decimal";
 import type { AccountOption } from "@/lib/options";
 import { entryLabel } from "@/lib/journal";
+import { ALL_COLUMNS, columnsOff, withoutColumns, type TrackedColumns } from "@/lib/trackedColumns";
+import type { TrackedColumn } from "@/lib/api";
 import { LineBalance } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { NamedAccount } from "@/lib/accountTree";
@@ -44,6 +46,7 @@ function Message({ state }: { state: FormState | undefined }) {
 
 /** Tracking columns, last on the line and in this order: class, project, location. */
 const KINDS = [["class", "class_id", "Class"], ["project", "project_id", "Project"], ["location", "location_id", "Location"]] as const;
+const NONE_HIDDEN: readonly TrackedColumn[] = [];
 
 /** Every kind of account a journal's "+ Add new" may open: income, expense, cost of sales and asset accounts. */
 const JOURNAL_ACCOUNT_CHOICES: NewAccountChoice[] = ["operating", "cogs", "sales", "other_income", "fixed_asset", "prepayment"];
@@ -60,8 +63,11 @@ const blankRows = (n: number) => Array.from({ length: n }, emptyLine);
  * A line on Accounts receivable or Accounts payable (offered only where the form passes them, with names) goes on one
  * customer's or supplier's account as an open item: its Name is needed and lists only customers or only suppliers, a
  * Due date field appears, and a note under the line says what it does and that nothing is applied yet.
+ *
+ * `hide`: the class, location or project columns the company turned off for the journal entry form (Settings › Forms).
+ * They are not shown, and the lines are sent without what they held.
  */
-export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, taxRates, grow = false, canAddAccount = false, fill = null, onNote }: {
+export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, taxRates, grow = false, canAddAccount = false, fill = null, onNote, hide = NONE_HIDDEN }: {
   lines: JournalLineInput[]; setLines: (lines: JournalLineInput[]) => void; accounts: Account[]; dimensions: Dimension[]; bad: (name: string) => boolean;
   /** What the assistant prepared for a new journal: each line's account, then its amount on its side, as a person would choose and type them. */
   fill?: Fill | null;
@@ -69,7 +75,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
   onNote?: (text: string) => void;
   /** Where the main accounts a journal may not use are found, to show them above their sub-accounts. */
   all?: NamedAccount[];
-  names?: JournalName[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
+  names?: JournalName[]; currency?: string; grow?: boolean; canAddAccount?: boolean; hide?: readonly TrackedColumn[];
   /** The journal's date: a line's due date is not before it. */
   date?: string;
   /**
@@ -86,7 +92,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
   // The rates in effect on the journal's date, and a line's own rate even when the date has since moved off it.
   const inEffect = ratesOn(rates, date || todayIn());
   const rateChoices = (l: JournalLineInput) => [...inEffect, ...rates.filter((r) => r.id === l.tax_rate_id && !inEffect.includes(r))];
-  const used = KINDS.filter(([kind]) => dimensions.some((d) => d.kind === kind));
+  const used = KINDS.filter(([kind]) => !hide.includes(kind) && dimensions.some((d) => d.kind === kind));
   const list: AccountOption[] = [...accounts, ...added.filter((a) => !accounts.some((b) => b.id === a.id))];
   const keep = (next: JournalLineInput[]) => setLines(grow && next.length > 0 && !blankLine(next[next.length - 1]) ? [...next, emptyLine()] : next);
   const set = (i: number, patch: Partial<JournalLineInput>) => keep(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -134,7 +140,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
 
   return (
     <>
-      <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+      <input type="hidden" name="lines" value={JSON.stringify(hide.length > 0 ? lines.map((l) => withoutColumns(l, hide)) : lines)} />
       <LineTable>
         <table data-assist="journal-lines" className="tbl line-cards">
           <thead>
@@ -343,12 +349,15 @@ type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: Jou
  * to finish later (E2; `draft` opens one again as saved). Edit: the journal as posted, and what changed and why; saving
  * keeps its number and shows the new figures; the version before stays in its History.
  */
-export function JournalForm({ options, nextReference, entry, saved, draft, acknowledged = [] }: {
+export function JournalForm({ options, nextReference, entry, saved, draft, acknowledged = [], columns = ALL_COLUMNS }: {
   options: JournalOptions; nextReference?: string; entry?: JournalDetail; saved?: string; draft?: TransactionDraftDetail | null;
   /** An edit begun after the pop-up on the journal's page: what was confirmed there, sent with the save. */
   acknowledged?: AckKind[];
+  /** The class, location and project columns the company shows on this form (Settings › Forms): one turned off is not asked and not sent. */
+  columns?: TrackedColumns;
 }) {
   const editing = entry !== undefined;
+  const hide = columnsOff(columns);
   const [state, action, pending] = useActionState(editing ? editJournal : postJournal, undefined);
   const today = todayIn();
   const base = options.baseCurrency;
@@ -434,7 +443,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
     const before = keep ? lines.filter((l) => !blankLine(l)) : [];
     const read = readJournalRows(rows, {
       accounts: options.accounts, base, currency, currencies: options.currencies, names: options.names, dimensions: options.dimensions,
-      taxRates: options.taxRates ?? [], date, prefs, firstLine: before.length + 1,
+      taxRates: options.taxRates ?? [], date, prefs, firstLine: before.length + 1, off: hide,
     });
     if (!read.ok) return { error: read.error, several: read.several };
     const j = read.journal;
@@ -508,7 +517,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
       {!editing && <ImportLinesDialog hasLines={lines.some((l) => !blankLine(l))} onRows={importRows} />}
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date} taxRates={options.taxRates}
         currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount
-        fill={fill} onNote={(text) => setFillNotes((n) => (n.includes(text) ? n : [...n, text]))} />
+        fill={fill} onNote={(text) => setFillNotes((n) => (n.includes(text) ? n : [...n, text]))} hide={hide} />
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0">
           <label className="field-label" htmlFor="memo">Memo</label>

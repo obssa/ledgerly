@@ -83,7 +83,8 @@ You need to be an accountant, owner or admin.
    has its balance on the right (for roles that may see the books).
 6. Add a **Description** if the line needs its own words, and a **Name** (a customer or supplier) if it is about one.
 7. If the line's amount carries tax, choose its rate under **Tax**. See [Tax on a journal line](#tax-on-a-journal-line).
-8. If your company uses classes, projects or locations, choose them on the lines that need them.
+8. If your company uses classes, projects or locations, choose them on the lines that need them. **Customize this
+   form**, in the title row, takes off a column you do not use: see [Forms and numbering](guide:settings/forms-and-numbering#columns-on-the-bank-deposit-and-journal-entry).
 9. Typing on the last line opens another. **Add lines** adds four more; **Clear all lines** starts the lines again.
    The ⧉ button copies a line below it, and × removes it.
 10. In **Memo**, say what the entry is for, such as "November rent accrued". The memo is how it is found again, so it
@@ -179,7 +180,7 @@ The first row of the file names the columns. Only **Account** and **Debit** or *
 | **Description** | The line's own words |
 | **Name** | A customer or supplier. Needed on a line on Accounts receivable or payable |
 | **Tax code** | The rate's code, such as `VAT15`, in effect on the journal's date. The amount is then before tax |
-| **Class**, **Location**, **Project** | By name or code |
+| **Class**, **Location**, **Project** | By name or code. A column turned off for the journal entry form is not read |
 | **Due date** | On a line on Accounts receivable or payable: the day it falls due. Empty: aged from the journal's date |
 | **Journal date**, **Journal number**, **Memo** | Fill in the journal's own fields. A memo you already typed is kept |
 | **Currency**, **Exchange rate** | The journal's currency (one your company uses) and its rate |

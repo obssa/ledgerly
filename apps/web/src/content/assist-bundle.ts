@@ -1348,7 +1348,13 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "service date on each line",
    "one class for the whole transaction or each line",
    "choose the income account per line",
-   "message on statement"
+   "message on statement",
+   "hide the class column on bank deposits",
+   "remove project from the journal entry form",
+   "turn off location on the deposit form",
+   "choose the columns of the journal entry",
+   "customize the bank deposit form",
+   "class location and project columns on journals"
   ],
   "numbering": [
    "change invoice prefix",
@@ -1438,7 +1444,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "department field on bills",
    "does the pdf show the class and location",
    "add a new class from the form itself",
-   "where do i switch on location tracking"
+   "where do i switch on location tracking",
+   "class column on a bank deposit line",
+   "hide location on journal entries"
   ],
   "turn-one-off": [
    "branch closed stop using it",
@@ -5251,7 +5259,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "i deposited the day's cash",
    "loan or supplier refund banked on the same slip",
    "what entry does a deposit post",
-   "what is total banked on a deposit"
+   "what is total banked on a deposit",
+   "customize this form on a bank deposit",
+   "take the class column off a deposit"
   ],
   "a-customer-or-supplier-with-something-open": [
    "the customer on my deposit line has open invoices",
@@ -6421,7 +6431,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "add a journal",
    "enter a journal voucher",
    "record an entry with debits and credits",
-   "post a general journal entry"
+   "post a general journal entry",
+   "customize this form on a journal entry",
+   "hide the project column on a journal"
   ],
   "import-lines-from-a-spreadsheet": [
    "import journal lines from excel",
