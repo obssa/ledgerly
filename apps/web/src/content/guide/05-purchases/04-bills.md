@@ -104,17 +104,18 @@ first. Each account shows its kind and, if your role may see balances, its balan
 | A loan or another liability | A loan repaid through the supplier, deferred income and the like. | No tax: it is not a purchase |
 | An equity account, such as drawings | The owner's own costs paid through the business. | No tax |
 | An income account | A rare case, such as a rebate netted on the bill. | No tax |
-| Withholding tax payable or receivable | Tax withheld paid to the authority (payable), or tax paid in advance, at customs say (receivable): see [Pay the authority on a bill or an expense](guide:tax/withholding#pay-the-authority-on-a-bill-or-an-expense). Above zero only. | No tax |
+| Withholding tax payable or receivable | Tax withheld paid to the authority (payable), or tax paid in advance, at customs say (receivable): see [Pay the authority on a bill or an expense](guide:tax/withholding#pay-the-authority-on-a-bill-or-an-expense). Below zero on the payable account, it is the tax you withhold from this supplier. | No tax |
 
 Some accounts are never offered, because their own documents keep them: Accounts receivable and Accounts payable (and
 their sub-accounts), Inventory (a stock product's line goes there by itself), goods received not invoiced, undeposited
 funds, customer deposits, retained earnings and opening balance equity. Bank, wallet and cash accounts are not offered
 either: record a [payment](guide:purchases/pay-suppliers), or an [expense](guide:purchases/expenses) paid from the
-account. Nor are the VAT and turnover tax accounts: put the tax code on the line instead. The withholding accounts are
-offered for a line above zero only: a line below zero on one is refused ("… is never below zero: tax withheld is not a
-line of costs. Add it with Add withholding …"), because the tax withheld from a supplier is added with
-**+ Add withholding**, or entered when the bill is paid. A supplier credit and a supplier's usual account never use them. An account kept in another
-currency is not offered.
+account. Nor are the VAT and turnover tax accounts: put the tax code on the line instead. A supplier credit and a
+supplier's usual account never use the withholding accounts. An account kept in another currency is not offered.
+
+To type the tax you withhold as a line of the bill, choose **Withholding tax payable** in **Category** and type the
+amount with a minus, for example **-300.00**. The bill credits that account and the supplier is owed that much less,
+as with **+ Add withholding**. See [Type it as a line](guide:tax/withholding#type-it-as-a-line).
 
 On a line that carries no tax, the **Tax** box is greyed and says **Not a purchase: no tax**. Such a line is also left out
 of the purchases on the VAT return, out of the withholding base when you pay the bill, and out of the purchases

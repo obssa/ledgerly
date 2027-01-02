@@ -35,5 +35,5 @@ export const purchaseItemOption = (i: Item): ItemOption => ({
 export type AccountOption = { id: string; code: string; name: string; parent_id?: string | null; balance?: string; balance_currency?: string;
   /** On a bill's or expense's lines: the account's type and kind, for the Category list's groups (lib/purchaseAccounts). */
   type?: string; subtype?: string | null;
-  /** 172: a withholding account's key, for a line below zero on it (lib/purchaseAccounts withholdingLineProblem). */
+  /** 172: a withholding account's key, for a line below zero on it (lib/purchaseAccounts typedWithheld, withholdingLineProblem). */
   system_key?: string | null };
