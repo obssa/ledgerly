@@ -77,6 +77,9 @@
 //      form under Settings, Forms, and still on the journal entry; S3: a customer added from Received from). Amounts are, beside Add funds to this deposit, has the third
 //      choice a document has: chosen, the Tax column goes and nothing is added to what is typed. The saved deposit
 //      says it is out of scope of tax, shows no Tax column, and opens for an edit the same way. Run before C.
+//   T. A currency with every amount (2 Jan 2027), also in a company with one: the code inside the deposit's cash
+//      back field, in the Amount, Debit and Credit headings of the deposit, journal and invoice forms, before the
+//      deposit's Total banked, and once under the title of a page whose figures are all in it. It saves nothing.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1770,6 +1773,43 @@ try {
     await open(`/customers?q=${encodeURIComponent(name)}`);
     check((await mainText()).includes(name), `${name} is not among the customers`);
     return `${name}, added from Received from, is on the deposit's line and among the customers`;
+  });
+
+  // ----- T. A currency with every amount, also in a company with one: in the field, in the heading, on the total -----
+
+  await step("T1", "every amount names its currency: inside an amount field, in the column headings, on a total and under the title of a page in one currency", async () => {
+    // The headings are shown in capitals by the stylesheet: compared by their words.
+    const heads = async () => (await $("main th").allInnerTexts()).map((t) => tidy(t).toLowerCase());
+    const named = (list, word) => list.find((h) => new RegExp(`^${word} \\([a-z]{3}\\)$`).test(h));
+
+    // The bank deposit: the lines' Amount, the cash back field and the total.
+    await open("/banking/deposits/new");
+    await discardKept("The deposit form");
+    await choose("#bank_account_id", BANK);
+    let h = await heads();
+    check(named(h, "amount"), `the deposit's Amount column names no currency: ${h.join(", ")}`);
+    const code = named(h, "amount").slice(-4, -1).toUpperCase();
+    const cashBack = await $("#cash_back_amount").first().evaluate((el) => el.closest("[data-currency]")?.getAttribute("data-currency") ?? "");
+    check(cashBack === code, `the cash back amount's field shows "${cashBack}" inside it, not ${code}`);
+    const totals = await textOf($('[data-assist="deposit-totals"]').first());
+    check(new RegExp(`Total banked ${code} 0\\.00`).test(totals), `the deposit's total names no currency: "${totals}"`);
+
+    // The journal entry and the invoice: their money columns.
+    await open("/journal/new");
+    await discardKept("The journal form");
+    h = await heads();
+    check(named(h, "debit") === `debit (${code.toLowerCase()})` && named(h, "credit") === `credit (${code.toLowerCase()})`, `the journal's Debit and Credit columns do not name ${code}: ${h.join(", ")}`);
+    await open("/invoices/new");
+    await discardKept("The invoice form");
+    await choose("#contact_id", CUSTOMER);
+    h = await heads();
+    check(h.some((x) => /^amount(?: \(incl\. tax\))? \([a-z]{3}\)$/.test(x)), `the invoice's Amount column names no currency: ${h.join(", ")}`);
+
+    // A page whose figures are all in the company's currency says so once, under its title.
+    await open("/fixed-assets");
+    const said = await $("[data-page-title] [data-amounts-in]").first().innerText().catch(() => "");
+    check(tidy(said) === `Amounts in ${code}`, `the fixed assets page says "${tidy(said)}" under its title, not Amounts in ${code}`);
+    return `${code} inside the deposit's cash back field, in the Amount, Debit and Credit headings, on Total banked, and under the Fixed assets title`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

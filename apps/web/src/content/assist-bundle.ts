@@ -410,7 +410,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "exchange rate decimals",
    "amount field adds .00",
    "typing percentages",
-   "why does my number change when i leave the field"
+   "why does my number change when i leave the field",
+   "which currency is this amount in",
+   "why is ETB shown inside the amount field",
+   "what does the code before the amount mean",
+   "amounts in ETB under the page title",
+   "show the currency beside every amount",
+   "is this amount in birr or dollars",
+   "currency in the column heading"
   ],
   "long-names-and-descriptions": [
    "description is cut off",
