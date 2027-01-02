@@ -601,8 +601,8 @@ export interface BankDepositDetail {
   slip_number: string | null;
   cash_back: { account: DepositAccount | null; amount: string; memo: string | null } | null;
   total: string;
-  /** 171: whether its other money was typed before tax or including it; its lines before tax; the tax by rate and in all. */
-  amounts_are?: "exclusive" | "inclusive";
+  /** 171: whether its other money was typed before tax or including it (182: or is out of scope of tax); its lines before tax; the tax by rate and in all. */
+  amounts_are?: TaxMode;
   subtotal?: string;
   tax_total?: string;
   taxes?: BankDepositTax[];
@@ -638,8 +638,8 @@ export interface BankDepositOptions {
   dimensions: { id: string; kind: "location" | "class" | "project"; name: string }[];
   /** 171: the VAT and turnover tax rates other money may take (the form offers those in force on the deposit's date). */
   tax_rates?: { id: string; code: string; name: string; kind: string; rate: string; effective_from: string; effective_to: string | null }[];
-  /** How a new deposit's other money is typed, as the company's documents are; an edit's own. */
-  amounts_are?: "exclusive" | "inclusive";
+  /** How a new deposit's other money is typed, as the company's documents are (182: out of scope of tax too); an edit's own. */
+  amounts_are?: TaxMode;
   can: { create: boolean };
 }
 

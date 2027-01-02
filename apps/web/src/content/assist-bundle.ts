@@ -5294,7 +5294,12 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "edit a deposit after the vat return is filed",
    "void a deposit in a filed vat period",
    "vat on a dollar deposit",
-   "where does the vat on a deposit go"
+   "where does the vat on a deposit go",
+   "deposit out of scope of tax",
+   "bank deposit with no tax at all",
+   "hide the tax column on a deposit",
+   "keep a deposit off the vat return",
+   "money the owner put in is not taxed"
   ],
   "save-a-draft": [
    "save a deposit and finish later",

@@ -91,7 +91,9 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                 total: d.total,
               }}
               facts={<>Into {account(d.bank_account)}{d.total_base && <> · {d.base_currency} <span className="num">{formatAmount(d.total_base)}</span> at <span className="num">{d.fx_rate}</span></>}
-                {taxed && <> · Amounts {inclusive ? "inclusive" : "exclusive"} of tax</>}</>} />
+                {taxed && <> · Amounts {inclusive ? "inclusive" : "exclusive"} of tax</>}
+                {/* 182: no tax code on any line, and left off the VAT return. */}
+                {d.amounts_are === "out_of_scope" && <> · <span data-amounts-are="out_of_scope">Out of scope of tax</span></>}</>} />
           } />
       }>
       <Card label="Deposit">

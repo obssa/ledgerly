@@ -7901,6 +7901,167 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T254: a deposit out of scope of tax (182). A deposit's amounts are before tax, including tax or out of scope of tax,
+-- and nothing else. A line of a deposit out of scope of tax names no tax rate, with tax or without, and carries no tax
+-- (171's check); its lines without a rate are taken, beside a payment, and the same line with its tax is taken on a
+-- deposit before tax.
+-- T255: such a deposit adds up without tax and its entry names no rate: an entry that names one, or a total with tax
+-- on top, is refused (171's sum), so the VAT return never counts it.
+-- T256: what a posted deposit says of its amounts never changes, to out of scope of tax or from it, for the owner role
+-- too; company B sees none of it and writes no line onto it. Company A as f1. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from, effective_to, reverse_charge) VALUES
+  ('00000000-0000-0000-0000-000000254a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T254VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01', NULL, false);
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  own  constant uuid := '00000000-0000-0000-0000-000000254a01';   -- company A's VAT 15%
+  bank constant uuid := '00000000-0000-0000-0000-000000254b01';   -- a birr bank account
+  uf   constant uuid := '00000000-0000-0000-0000-000000254b02';   -- undeposited funds
+  cap  constant uuid := '00000000-0000-0000-0000-000000254b03';   -- money the owner put in
+  vat  constant uuid := '00000000-0000-0000-0000-000000254b04';   -- VAT payable
+  p1   constant uuid := '00000000-0000-0000-0000-000000254c01';   -- ETB 500.00 waiting in undeposited funds
+  d1   constant uuid := '00000000-0000-0000-0000-000000254d01';   -- out of scope of tax
+  d2   constant uuid := '00000000-0000-0000-0000-000000254d02';   -- before tax
+  dx   constant uuid := '00000000-0000-0000-0000-000000254d0f';   -- each deposit that is refused
+  e1   constant uuid := '00000000-0000-0000-0000-000000254e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000254e02';
+  ex   constant uuid := '00000000-0000-0000-0000-000000254e0f';
+  k    int;
+  n    int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (bank, a, 'T254-1', 'Birr account T254', 'asset', 'bank', NULL, NULL),
+    (uf, a, 'T254-2', 'Undeposited funds T254', 'asset', NULL, 'undeposited_funds', NULL),
+    (cap, a, 'T254-3', 'Owner''s capital T254', 'equity', NULL, NULL, NULL),
+    (vat, a, 'T254-4', 'VAT payable T254', 'liability', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount)
+  VALUES (p1, a, 'in', c1, uf, '2027-08-01', 'cash', 'ETB', 1, 500, 0, NULL);
+
+  -- T254a: amounts that are none of the three are refused.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id)
+    VALUES (ex, a, 92549, '2027-08-07', 'ETB', 1, 'deposit', dx);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+      (a, ex, 1, bank, 100, 0, 100, NULL, false), (a, ex, 2, cap, 0, 100, -100, NULL, false);
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, amounts_are, total, journal_entry_id, created_by)
+    VALUES (dx, a, 2549, '2027-08-07', bank, 'ETB', 'no_tax', 100, ex, f1);
+    RAISE EXCEPTION 'FAIL T254a: a deposit''s amounts were neither before tax, including tax nor out of scope of tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%bank_deposits_amounts_are_check%' THEN RAISE; END IF;
+  END;
+
+  -- d1, out of scope of tax: ETB 1,000.00 the owner put in and the payment of 500.00: 1,500.00 into the bank.
+  -- d2, before tax: ETB 1,000.00 at VAT 15%: 1,150.00 into the bank.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92541, '2027-08-07', 'ETB', 1, 'deposit', d1),
+    (e2, a, 92542, '2027-08-07', 'ETB', 1, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e1, 1, bank, 1500, 0, 1500, NULL, false), (a, e1, 2, uf, 0, 500, -500, NULL, false), (a, e1, 3, cap, 0, 1000, -1000, NULL, false),
+    (a, e2, 1, bank, 1150, 0, 1150, NULL, false), (a, e2, 2, cap, 0, 1000, -1000, own, false), (a, e2, 3, vat, 0, 150, -150, own, true);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, amounts_are, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2541, '2027-08-07', bank, 'ETB', 'out_of_scope', 1500, e1, f1),
+    (d2, a, 2542, '2027-08-07', bank, 'ETB', 'exclusive', 1150, e2, f1);
+
+  -- T254b: out of scope of tax, a line names no tax rate: not with its tax at the rate, not with no tax.
+  FOR k IN 1..2 LOOP
+    BEGIN
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_rate_id, tax_amount)
+      VALUES (a, d1, 9, 'other', cap, 1000, own, CASE WHEN k = 1 THEN 150 ELSE 0 END);
+      RAISE EXCEPTION 'FAIL T254b: a line of a deposit out of scope of tax named a tax rate (case %)', k;
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%out of scope of tax has no tax code on its lines%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  -- T254c: nor does it carry tax without a rate (171).
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, tax_amount) VALUES (a, d1, 9, 'other', cap, 1000, 150);
+    RAISE EXCEPTION 'FAIL T254c: a line of a deposit out of scope of tax had tax without a rate';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%bank_deposit_lines_tax_has_rate%' THEN RAISE; END IF;
+  END;
+  -- T254d: its lines without a rate are taken, beside the payment; the same line with its tax, on the deposit before tax.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, payment_id, amount, tax_rate_id, tax_amount) VALUES
+    (a, d1, 1, 'other', cap, NULL, 1000, NULL, 0), (a, d1, 2, 'payment', NULL, p1, 500, NULL, 0),
+    (a, d2, 1, 'other', cap, NULL, 1000, own, 150);
+  SELECT count(*) INTO n FROM bank_deposit_lines WHERE deposit_id = d1 AND (tax_rate_id IS NOT NULL OR tax_amount <> 0);
+  IF n <> 0 OR (SELECT amounts_are FROM bank_deposits WHERE id = d1) <> 'out_of_scope' THEN
+    RAISE EXCEPTION 'FAIL T254d: a deposit out of scope of tax did not keep its lines without tax';
+  END IF;
+  RAISE NOTICE 'PASS T254 a deposit''s amounts are before tax, including tax or out of scope of tax; out of scope of tax no line names a tax rate or carries tax, and its lines without one are taken';
+
+  -- T255: both deposits add up: the one out of scope of tax without tax, its entry naming no rate.
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  -- a: an entry that names a rate for a deposit out of scope of tax does not add up; b: nor a total with tax on top.
+  FOR k IN 1..2 LOOP
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id)
+      VALUES (ex, a, 92549, '2027-08-07', 'ETB', 1, 'deposit', dx);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+        (a, ex, 1, bank, 1150, 0, 1150, NULL, false),
+        (a, ex, 2, cap, 0, 1000, -1000, CASE WHEN k = 1 THEN own END, false),
+        (a, ex, 3, vat, 0, 150, -150, CASE WHEN k = 1 THEN own END, k = 1);
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, amounts_are, total, journal_entry_id, created_by)
+      VALUES (dx, a, 2549, '2027-08-07', bank, 'ETB', 'out_of_scope', 1150, ex, f1);
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (a, dx, 1, 'other', cap, CASE WHEN k = 1 THEN 1150 ELSE 1000 END);
+      SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T255%: a deposit out of scope of tax added up that should not (case %)', chr(96 + k), k;
+    EXCEPTION WHEN check_violation THEN
+      IF k = 1 AND SQLERRM NOT LIKE '%does not name each tax rate%' THEN RAISE; END IF;
+      IF k = 2 AND SQLERRM NOT LIKE '%and their tax (0.00)%are not its total (1150.00)%' THEN RAISE; END IF;
+    END;
+    SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM journal_lines WHERE company_id = a AND journal_entry_id = e1 AND tax_rate_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'FAIL T255c: the entry of a deposit out of scope of tax names a tax rate';
+  END IF;
+  RAISE NOTICE 'PASS T255 a deposit out of scope of tax adds up without tax and its entry names no rate; an entry naming one, or a total with tax on top, is refused';
+
+  -- T256a: what a posted deposit says of its amounts never changes: to out of scope of tax, or from it.
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'out_of_scope' WHERE id = d2;
+    RAISE EXCEPTION 'FAIL T256a: a posted deposit''s amounts became out of scope of tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%A posted deposit is not changed%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'exclusive' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T256a: a posted deposit out of scope of tax became one before tax';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%A posted deposit is not changed%' THEN RAISE; END IF;
+  END;
+  -- T256b: company B sees neither deposit nor their lines, and writes no line onto one.
+  PERFORM set_config('app.company_id', b::text, true);
+  SELECT (SELECT count(*) FROM bank_deposits WHERE id IN (d1, d2)) + (SELECT count(*) FROM bank_deposit_lines WHERE deposit_id IN (d1, d2)) INTO n;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T256b: company B saw company A''s deposits';
+  END IF;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (b, d1, 8, 'other', cap, 5);
+    RAISE EXCEPTION 'FAIL T256b: company B wrote a line onto company A''s deposit';
+  EXCEPTION WHEN check_violation OR insufficient_privilege OR foreign_key_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', a::text, true);
+END $$;
+-- T256a: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposits SET amounts_are = 'inclusive' WHERE id = '00000000-0000-0000-0000-000000254d01';
+    RAISE EXCEPTION 'FAIL T256a: the owner role changed what a posted deposit out of scope of tax says of its amounts';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T256 what a posted deposit says of its amounts never changes, to out of scope of tax or from it, for the owner role too; company B sees none of it and writes no line onto it';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

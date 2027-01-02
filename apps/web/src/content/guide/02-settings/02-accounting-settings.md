@@ -52,9 +52,9 @@ The label at the top of the **Books** card tells you whether you can still chang
 
 ## Tax defaults
 
-**New documents: amounts are** sets how new invoices, bills and cash sales start: **Exclusive of tax** (tax is added on
-top of the amounts you type), **Inclusive of tax** (the amounts you type already include it) or **Out of scope of tax**.
-You can change it on any document.
+**New documents: amounts are** sets how new invoices, bills, cash sales and bank deposits start: **Exclusive of tax**
+(tax is added on top of the amounts you type), **Inclusive of tax** (the amounts you type already include it) or
+**Out of scope of tax**. You can change it on any document.
 
 Tick **Email the people who file tax when a return is due within ten days, and when it is overdue** to have Evenbooks
 remind them. It is on unless you turn it off. See

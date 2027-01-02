@@ -51,6 +51,8 @@ use Illuminate\Validation\ValidationException;
  * the line is kept before tax with its tax beside it, and the entry has the line and its tax line, both naming the rate,
  * so the VAT return counts the deposit. In another currency the tax is worked out in it and valued at the deposit's rate,
  * as a journal in that currency values its tax. A payment line never has a tax code: its tax was on its invoice.
+ * Out of scope of tax (182), the third choice a document has (110): no line carries a tax code, whatever was sent, so
+ * the entry names no rate and the VAT return never counts the deposit.
  * Closed books are reopened for an edit or a void by an admin only, and closed again; both
  * steps are audited. Every id from the request is loaded through a company-scoped model (CLAUDE.md rule 4).
  *
@@ -150,7 +152,8 @@ final class BankDeposits
      *              banked?: array<string, ?string>, lines?: list<array<string, mixed>>, cash_back_account_id?: ?string, cash_back_amount?: ?string,
      *              cash_back_memo?: ?string, amounts_are?: ?string} $data  banked: what the bank gave, in the company's currency, for a payment
      *              in another currency on a deposit in the company's, by payment id (its booked value when left out); amounts_are:
-     *              exclusive (other money typed before tax, the default) or inclusive (typed with its tax)
+     *              exclusive (other money typed before tax, the default), inclusive (typed with its tax) or out_of_scope (no tax
+     *              on any line, whatever was sent: 182)
      */
     public function save(array $data, string $userId, ?Membership $membership, ?BankDeposit $replaces = null, ?string $reason = null, array $acknowledge = []): BankDeposit
     {
@@ -168,9 +171,13 @@ final class BankDeposits
         $currency = $bank->currency ?? $base;
         $rate = $currency === $base ? '1' : $this->rates->forDocument($company, $currency, $data['date'], $data['fx_rate'] ?? null);
 
-        $inclusive = ($data['amounts_are'] ?? null) === 'inclusive';
+        $mode = in_array($data['amounts_are'] ?? null, ['inclusive', 'out_of_scope'], true) ? $data['amounts_are'] : 'exclusive';
+        $inclusive = $mode === 'inclusive';
+        // 182: out of scope of tax, no rate and no tax on any line, whatever was sent (as a document's lines are, 110).
+        $other = $mode !== 'out_of_scope' ? ($data['lines'] ?? [])
+            : array_map(fn ($l) => is_array($l) ? [...$l, 'tax_rate_id' => null] : $l, $data['lines'] ?? []);
         $lines = [...$this->paymentLines($data['payments'] ?? [], $data['banked'] ?? [], $replaces, $currency),
-            ...$this->otherLines($data['lines'] ?? [], $bank, $currency, $data['date'], $inclusive, $replaces)];
+            ...$this->otherLines($other, $bank, $currency, $data['date'], $inclusive, $replaces)];
         if ($lines === []) {
             throw ValidationException::withMessages(['payments' => ['Select a payment to deposit, or add other money on a line.']]);
         }
@@ -216,7 +223,7 @@ final class BankDeposits
             $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "edit deposit {$replaces->number}");
         }
 
-        $depositId = DB::transaction(function () use ($data, $userId, $company, $base, $currency, $rate, $fxAccount, $bank, $lines, $inclusive, $cashBack, $cashBackAccount, $banked, $replaces, $reason, $reopen, $closedUntil, $warnings, $membership, $acknowledge) {
+        $depositId = DB::transaction(function () use ($data, $userId, $company, $base, $currency, $rate, $fxAccount, $bank, $lines, $mode, $cashBack, $cashBackAccount, $banked, $replaces, $reason, $reopen, $closedUntil, $warnings, $membership, $acknowledge) {
             $before = null;
             if ($replaces !== null) {
                 $replaces = BankDeposit::query()->with('lines')->lockForUpdate()->findOrFail($replaces->getKey());
@@ -258,7 +265,7 @@ final class BankDeposits
                 'version' => $replaces === null ? 1 : $replaces->version + 1, 'replaces_id' => $replaces?->getKey(),
                 'edit_reason' => $replaces === null ? null : $reason,
                 'deposit_date' => $data['date'], 'bank_account_id' => $bank->getKey(), 'currency' => $currency, 'fx_rate' => $rate,
-                'amounts_are' => $inclusive ? 'inclusive' : 'exclusive', 'memo' => $memo,
+                'amounts_are' => $mode, 'memo' => $memo,
                 'slip_number' => $data['slip_number'] ?? null,
                 'cash_back_account_id' => $cashBackAccount?->getKey(), 'cash_back_amount' => $cashBack->toDecimalString(),
                 'cash_back_memo' => $cashBack->isZero() ? null : ($data['cash_back_memo'] ?? null),
@@ -346,7 +353,9 @@ final class BankDeposits
             'memo' => $d->memo, 'slip_number' => $d->slip_number, 'total' => (string) $d->total, 'currency' => $d->currency,
             ...($d->currency !== $this->current->get()->base_currency ? ['rate' => Transfers::rate($d->fx_rate)] : []),
             'cash_back' => (string) $d->cash_back_amount === '0.00' ? null : ['account' => $label($d->cash_back_account_id), 'amount' => (string) $d->cash_back_amount, 'memo' => $d->cash_back_memo],
-            ...($taxed ? ['amounts_are' => $d->amounts_are === 'inclusive' ? 'Inclusive of tax' : 'Exclusive of tax'] : []),
+            // 182: a deposit out of scope of tax says so; before or including tax only when a line carries tax.
+            ...($d->amounts_are === 'out_of_scope' ? ['amounts_are' => 'Out of scope of tax']
+                : ($taxed ? ['amounts_are' => $d->amounts_are === 'inclusive' ? 'Inclusive of tax' : 'Exclusive of tax'] : [])),
             'lines' => $d->lines->map(fn ($l) => [
                 'kind' => $l->kind, 'received_from' => $l->contact_id ? ($contacts[$l->contact_id] ?? null) : null,
                 'account' => $l->kind === 'payment' ? 'Undeposited funds' : $label($l->account_id), 'description' => $l->description,

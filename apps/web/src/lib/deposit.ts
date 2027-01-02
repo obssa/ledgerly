@@ -21,8 +21,15 @@ export interface DepositLineInput {
   tax_rate_id: string;
 }
 
-/** Whether a deposit's other money is typed before tax (the tax added to it) or including its tax (171). */
-export type AmountsAre = "exclusive" | "inclusive";
+/**
+ * Whether a deposit's other money is typed before tax (the tax added to it) or including its tax (171), or is out of
+ * scope of tax (182): no tax code on any line, and the deposit left off the VAT return, as a document's amounts are.
+ */
+export type AmountsAre = "exclusive" | "inclusive" | "out_of_scope";
+
+/** What was kept or sent as a deposit's Amounts are, when it is one of the three; else the fallback. */
+export const amountsAreOf = (value: unknown, fallback: AmountsAre = "exclusive"): AmountsAre =>
+  (value === "exclusive" || value === "inclusive" || value === "out_of_scope" ? value : fallback);
 
 let next = 0;
 /** A blank line, with a key of its own for React. */
@@ -93,13 +100,16 @@ export function depositTotals(payments: string[], lines: DepositLineInput[], cas
   return { payments: toString(p), other: toString(o), subtotal: toString(p + o), taxes, tax: toString(t), cashBack: toString(c), total: toString(p + o + t - c) };
 }
 
-/** The lines the API is sent (blank rows left out), in the API's shape. */
-export function depositLinesBody(lines: DepositLineInput[]): Record<string, string>[] {
+/**
+ * The lines the API is sent (blank rows left out), in the API's shape. Out of scope of tax (182, `untaxed`): no line
+ * sends its tax code, as the API would keep none.
+ */
+export function depositLinesBody(lines: DepositLineInput[], untaxed = false): Record<string, string>[] {
   return lines.filter((l) => !blankDepositLine(l)).map((l) => {
     const out: Record<string, string> = { account_id: l.account_id, amount: cleanAmount(l.amount) ?? l.amount.trim() };
     for (const k of ["contact_id", "description", "method", "reference", "location_id", "class_id", "project_id", "tax_rate_id"] as const) {
       const v = l[k].trim();
-      if (v) out[k] = v;
+      if (v && !(untaxed && k === "tax_rate_id")) out[k] = v;
     }
     if (l.payment_method_id) out.payment_method_id = l.payment_method_id;
     return out;

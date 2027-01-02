@@ -22,7 +22,7 @@ import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import {
   bankedBad, bankedBody, blankDepositLine, cleanAmount, depositablePayments, depositInBase, depositLinesBody, depositLinesFrom, depositTotals, exchangeDifference, MONEY_KIND,
-  depositLineTax, moneyKind, moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, waitingElsewhereNote, type AmountsAre, type DepositLineInput,
+  amountsAreOf, depositLineTax, moneyKind, moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, waitingElsewhereNote, type AmountsAre, type DepositLineInput,
 } from "@/lib/deposit";
 import { ratesOn } from "@/lib/journal";
 import { toString } from "@/lib/decimal";
@@ -89,8 +89,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const [methodList, setMethodList] = useState<PaymentMethod[]>(options.paymentMethods?.data ?? []);
   const [addingMethodFor, setAddingMethodFor] = useState<string | null>(null);   // the line key whose method list is adding one
   // 171: an edit opens as the deposit was typed; a draft as it was kept; a new one as the company's documents are.
-  const keptAre = kept("amounts_are");
-  const [amountsAre, setAmountsAre] = useState<AmountsAre>(deposit?.amounts_are ?? (keptAre === "inclusive" || keptAre === "exclusive" ? keptAre : options.amounts_are ?? "exclusive"));
+  const [amountsAre, setAmountsAre] = useState<AmountsAre>(deposit?.amounts_are ?? amountsAreOf(kept("amounts_are"), options.amounts_are ?? "exclusive"));
   const [lines, setLines] = useState<DepositLineInput[]>(() => {
     const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
     const kept = deposit ? depositLinesFrom(deposit.lines, deposit.amounts_are === "inclusive") : rows(draft?.payload, "lines").map((l): DepositLineInput => ({
@@ -140,9 +139,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   };
   const chosen = waiting.filter((p) => selected.includes(p.id));
   // 171: the VAT and turnover tax rates in force on the deposit's date, and a line's own when it has another.
-  const rates = useMemo(() => options.tax_rates ?? [], [options.tax_rates]);
-  const showTax = rates.length > 0;
+  const allRates = useMemo(() => options.tax_rates ?? [], [options.tax_rates]);
+  const showTax = allRates.length > 0;
   const inclusive = showTax && amountsAre === "inclusive";
+  // 182: out of scope of tax. The Tax column goes, no line counts or sends its tax code (each keeps it, for when the
+  // choice is changed back), and the totals carry no tax, as on an invoice.
+  const untaxed = showTax && amountsAre === "out_of_scope";
+  const taxColumn = showTax && !untaxed;
+  const rates = useMemo(() => (untaxed ? [] : allRates), [untaxed, allRates]);
   const inEffect = ratesOn(rates, date || todayIn());
   const rateChoices = (l: DepositLineInput) => [...inEffect, ...rates.filter((r) => r.id === l.tax_rate_id && !inEffect.includes(r))];
   const totals = depositTotals(chosen.map((p) => paymentAmount(p, currency, banked)), lines, cashBack, rates, inclusive);
@@ -152,7 +156,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   // In another currency: what the account takes in the company's, as the API books it.
   const inBase = foreign ? depositInBase(chosen.map((p) => p.booked), lines, cashBack, rate, rates, inclusive) : null;
   const difference = foreign ? "0.00" : exchangeDifference(chosen, currency, banked);
-  const sentLines = depositLinesBody(lines);
+  const sentLines = depositLinesBody(lines, untaxed);
   const nothing = chosen.length === 0 && sentLines.length === 0;
   const notPositive = !nothing && (totals.total.startsWith("-") || totals.total === "0.00");
   const cashBackBad = cleanAmount(cashBack || "0") === null || (cleanAmount(cashBack || "0") ?? "0").startsWith("-");
@@ -418,10 +422,13 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
             <div>
               {/* 171: as on an invoice. The amounts typed are before tax, or include it. */}
               <label className="field-label" htmlFor="amounts_are">Amounts are</label>
-              <select className={`field ${fields.amounts_are ? "!border-bad" : ""}`} id="amounts_are" value={amountsAre} onChange={(e) => setAmountsAre(e.target.value === "inclusive" ? "inclusive" : "exclusive")}>
+              <select className={`field ${fields.amounts_are ? "!border-bad" : ""}`} id="amounts_are" value={amountsAre} aria-describedby={untaxed ? "amounts-are-note" : undefined}
+                onChange={(e) => setAmountsAre(amountsAreOf(e.target.value))}>
                 <option value="exclusive">Exclusive of tax</option>
                 <option value="inclusive">Inclusive of tax</option>
+                <option value="out_of_scope">Out of scope of tax</option>
               </select>
+              {untaxed && <p id="amounts-are-note" className="mt-1.5 max-w-[17rem] text-[13px] text-muted">No tax on any line, and left off the VAT return.</p>}
             </div>
           )}
         </div>
@@ -433,7 +440,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
             <thead><tr>
               <th scope="col" className="w-8">#</th><th scope="col" className={dimCols.length > 0 ? "w-[15%]" : "w-[17%]"}>Received from</th><th scope="col" className={dimCols.length > 0 ? "w-[18%]" : "w-[22%]"}>Account</th><th scope="col">Description</th>
               <th scope="col" className="w-[9rem]">Method</th><th scope="col" className="w-[8rem]">Ref no.</th><th scope="col" className="w-[9.5rem] !text-right">Amount</th>
-              {showTax && <th scope="col" className="w-[10rem]">Tax</th>}
+              {taxColumn && <th scope="col" className="w-[10rem]">Tax</th>}
               {dimCols.map((k) => <th key={k} scope="col" className="w-[9.5rem]">{DIM_LABEL[k]}</th>)}
               <th scope="col" className="w-10"><span className="sr-only">Remove</span></th>
             </tr></thead>
@@ -502,7 +509,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                         value={l.amount} aria-invalid={Boolean(amountBad) || undefined} onChange={(e) => setLine(l.key, { amount: e.target.value })} />
                       {amountBad && <div className="mt-1 text-[12px] text-bad">{amountBad}</div>}
                     </td>
-                    {showTax && (
+                    {taxColumn && (
                       <td data-label="Tax">
                         <select className={`field ${taxBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} tax`} value={l.tax_rate_id}
                           aria-invalid={Boolean(taxBad) || undefined} aria-describedby={lineTaxed !== 0n ? `tax-note-${l.key}` : undefined}
@@ -539,7 +546,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                   {says && named && (
                     <tr className="line-more">
                       <td className="max-sm:hidden" />
-                      <td colSpan={(showTax ? 8 : 7) + dimCols.length} className="line-wide">
+                      <td colSpan={(taxColumn ? 8 : 7) + dimCols.length} className="line-wide">
                         <div id={`name-note-${l.key}`}>
                           <NameNoteView note={says} contactId={named.id} currency={currency}
                             onReceive={() => setQuick({ kind: "receive", key: l.key })} onRefund={() => setQuick({ kind: "refund", key: l.key })}
@@ -552,7 +559,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 );
               })}
             </tbody>
-            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(typed)}</td>{showTax && <td className="max-sm:hidden" />}<td colSpan={1 + dimCols.length} className="max-sm:hidden" /></tr></tfoot>
+            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(typed)}</td>{taxColumn && <td className="max-sm:hidden" />}<td colSpan={1 + dimCols.length} className="max-sm:hidden" /></tr></tfoot>
           </table>
         </LineTable>
         <div className="flex flex-wrap gap-2 px-3 pb-2">

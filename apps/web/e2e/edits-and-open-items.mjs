@@ -73,6 +73,9 @@
 //      the Subtotal and end with what the supplier is paid; another amount typed stands, and Use it goes back to the
 //      rate's. Saved and posted, the page shows the same rows and the entry credits withholding payable. Run before
 //      C, whose closed books would refuse the expense.
+//   S. A bank deposit out of scope of tax (2 Jan 2027). Amounts are, beside Add funds to this deposit, has the third
+//      choice a document has: chosen, the Tax column goes and nothing is added to what is typed. The saved deposit
+//      says it is out of scope of tax, shows no Tax column, and opens for an edit the same way. Run before C.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1665,6 +1668,55 @@ try {
       `the line opens as "${await last.locator('[aria-label="Description"]').inputValue()}" ${await last.locator('input[aria-label="Amount"]').inputValue()}`);
     check(!(await $('section[aria-label="Withholding"]').count()), "the bill opens with the line in a Withholding card");
     return `bill ${billNo}: -300.00 typed on withholding payable, total ${money(total)}, balance due ${money(total - 30000)}, and the line there again to edit`;
+  });
+
+  // ----- S. A bank deposit out of scope of tax -----
+  await step("S1", "a bank deposit out of scope of tax: the Tax column goes, nothing is added to what is typed, and the saved deposit says so", async () => {
+    await open("/banking/deposits/new");
+    await discardKept("The deposit form");
+    const are = $("#amounts_are");
+    if (!(await are.count())) throw new Skip("the company has no VAT or turnover tax rate, so the deposit form offers no Amounts are");
+    await choose("#bank_account_id", BANK);
+    const totals = () => textOf($('[data-assist="deposit-totals"]').first());
+
+    // Before tax, a line takes a tax code and its tax is added.
+    await are.selectOption("exclusive");
+    await choose($('select[aria-label="Line 1 account"]').first(), /^3050 /);   // Owner's capital
+    await $('input[aria-label="Line 1 amount"]').first().fill("1000");
+    const tax = $('select[aria-label="Line 1 tax"]').first();
+    check(await tax.count(), "with amounts before tax, the line has no Tax list");
+    const fifteen = await tax.evaluate((el) => [...el.options].find((o) => /15%/.test(o.text))?.value ?? null);
+    if (fifteen) {
+      await tax.selectOption(fifteen);
+      await page.waitForTimeout(300);
+      const withTax = await totals();
+      check(/Total banked 1,150\.00/.test(withTax), `with a 15% tax on 1,000.00 before tax the totals say: "${withTax}"`);
+    } else note("S1: no 15% rate is offered on a deposit line, so the tax added to an amount before tax was not read");
+
+    // Out of scope of tax: the Tax column goes, and what is typed is what is banked.
+    await are.selectOption("out_of_scope");
+    await page.waitForTimeout(300);
+    check(!(await $('select[aria-label="Line 1 tax"]').count()), "out of scope of tax, the line still has its Tax list");
+    check((await mainText()).includes("No tax on any line, and left off the VAT return."), "the form does not say what out of scope of tax means");
+    const plain = await totals();
+    check(/Total banked 1,000\.00/.test(plain) && !/Subtotal/.test(plain), `out of scope of tax the totals say: "${plain}"`);
+
+    // Saved: the deposit says so, with no Tax column and nothing added.
+    await $('[aria-label="Line 1 description"]').first().fill(`E2E S1 ${stamp}: money put in, outside tax`);
+    await send(page.getByRole("button", { name: "Save and close" }), at(`/banking/deposits/${UUID}`));
+    const deposit = pathOf();
+    const saved = await mainText();
+    check(await $('[data-amounts-are="out_of_scope"]').count(), `the saved deposit does not say it is out of scope of tax: "${saved.slice(0, 300)}"`);
+    const heads = (await $("main th").allInnerTexts()).map(tidy);
+    check(!heads.includes("Tax"), `the saved deposit's lines have a Tax column: ${heads.join(", ")}`);
+    check(saved.includes("1,000.00") && !saved.includes("1,150.00"), `the saved deposit does not show 1,000.00 alone: "${saved.slice(0, 300)}"`);
+
+    // Its edit opens the same way.
+    await open(`${deposit}/edit`);
+    const kept = await $("#amounts_are").inputValue();
+    check(kept === "out_of_scope", `the deposit's edit opens with Amounts are "${kept}"`);
+    check(!(await $('select[aria-label="Line 1 tax"]').count()), "the deposit's edit shows a Tax list on its line");
+    return "a deposit of 1,000.00 out of scope of tax: no Tax column on the form, the saved deposit or its edit, and nothing added to what was typed";
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
