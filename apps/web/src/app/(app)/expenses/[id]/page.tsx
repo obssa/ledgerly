@@ -24,6 +24,8 @@ import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/
 import { PostingPreview } from "@/components/assist/PostingPreview";
 import { withheldRows } from "@/lib/documentWithholding";
 import { postExpense, voidExpense } from "../actions";
+import { notPostedLine } from "@/lib/refusedPosting";
+import { refusalFor } from "@/lib/session";
 
 export const metadata = { title: "Expense" };
 
@@ -34,7 +36,7 @@ export const metadata = { title: "Expense" };
  * another number (Change number, 177) or voided, from More.
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
-  const [{ id }, { attachment, corrected, was }] = await Promise.all([params, searchParams]);
+  const [{ id }, { attachment, corrected, was, posted: flag }] = await Promise.all([params, searchParams]);
   const [expense, history, files, tags, dims, rateNames, methods] = await Promise.all([
     getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(), getPaymentMethods(),
   ]);
@@ -44,6 +46,8 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
   const draft = expense.status === "draft";
   const posted = !voided && !draft;
   const base = `/expenses/${encodeURIComponent(expense.id)}`;
+  // A posting refused as the form was saved: the draft's page says why (kept five minutes for this document only).
+  const notPosted = flag === "0" && draft ? notPostedLine(await refusalFor(expense.id)) : null;
   const canVoid = !voided && Boolean(expense.can?.void);
   const canCorrect = posted && Boolean(expense.can?.correct);
   const canRenumber = posted && Boolean(expense.can?.renumber);
@@ -71,7 +75,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         crumbs={<>Expense</>}
         title={<>Expense <span className="num">{expense.number}</span></>}
         status={voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}
-        primary={draft && expense.can?.post ? <PageActionButton name="post" fields={{ id: expense.id }} label="Post expense" busy="Posting…" /> : undefined}
+        primary={draft && expense.can?.post ? <PageActionButton name="post" fields={{ id: expense.id }} label="Post" busy="Posting…" /> : undefined}
         edit={draft && expense.can?.edit ? { href: `${base}/edit`, label: "Edit draft" } : canCorrect ? { href: `${base}/edit`, label: "Edit", warnings: expense.edit_warnings } : null}
         menus={groups}
       />
@@ -82,7 +86,8 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           Changes saved. Activity shows what changed, and the version before.
         </p>
       )}
-      {draft && (
+      {notPosted && <p role="status" data-not-posted="" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{notPosted}</p>}
+      {draft && !notPosted && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">
           A draft: nothing is in the books yet. Post it when it is ready, or edit it first.
         </p>

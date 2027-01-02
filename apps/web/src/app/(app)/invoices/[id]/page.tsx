@@ -21,6 +21,8 @@ import { BadDebtPanel } from "./BadDebtPanel";
 import { InterestPanel } from "./InterestPanel";
 import { BatchInvoice } from "./BatchInvoice";
 import { InvoiceWorkflow, WorkflowButton } from "./InvoiceActions";
+import { notPostedLine, SENT_FOR_APPROVAL } from "@/lib/refusedPosting";
+import { refusalFor } from "@/lib/session";
 import { SendInvoice } from "./SendInvoice";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
 import { TagsBody, hasTags } from "../../tags/TagsPanel";
@@ -102,8 +104,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   // The Apply credit pop-up stays on the page once the credit is used up: it is there to say so, and that it was applied.
   const applies = creditNote && invoice.can.apply && booked && live;
 
+  const waiting = invoice.status === "awaiting_approval";
+  // A posting refused as the form was saved: the draft's page says why (kept five minutes for this document only).
+  const notPosted = posted === "0" && invoice.status === "draft" ? notPostedLine(await refusalFor(invoice.id)) : null;
   const primary = flow.approve
-    ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={invoice.id} step="approve" /></>
+    ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={invoice.id} step="approve" waiting={waiting} /></>
     : flow.submit ? <WorkflowButton id={invoice.id} step="submit" />
     : live && !creditNote && owed ? <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}&currency=${encodeURIComponent(invoice.currency)}`} className="btn btn-primary">Receive payment</Link>
     : canApply ? <OpenAction name="apply" className="btn btn-primary">Apply credit</OpenAction>
@@ -204,15 +209,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         {[company.address_line1, company.address_line2, company.city].filter(Boolean).join(", ") && <div>{[company.address_line1, company.address_line2, company.city].filter(Boolean).join(", ")}</div>}
         {(company.phone || company.email) && <div>{[company.phone, company.email].filter(Boolean).join(" · ")}</div>}
       </div>
-      {posted === "0" && invoice.status !== "posted" && (
-        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-          Saved as a draft but not posted. Click Approve and post to see why, or send it for approval.
-        </p>
-      )}
+      {notPosted && <p role="status" data-not-posted="" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{notPosted}</p>}
+      {posted === "sent" && waiting && <p role="status" data-sent-for-approval="" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{SENT_FOR_APPROVAL}</p>}
       {invoice.warnings.map((w) => (
         <p key={w.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">{w.message}</p>
       ))}
-      {live && invoice.can.approve && ["draft", "awaiting_approval"].includes(invoice.status) && <PostingPreview kind="invoices" id={invoice.id} action="approve" />}
+      {live && invoice.can.approve && ["draft", "awaiting_approval"].includes(invoice.status) && <PostingPreview kind="invoices" id={invoice.id} action="approve" waiting={waiting} />}
 
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label={`More about this ${noun}`}

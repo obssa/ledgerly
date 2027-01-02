@@ -62,8 +62,11 @@ during the day and checked before they go into the books.
    recorded and no stock leaves the warehouse.
 3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
    it in the same step.
-4. When it is ready, click **Post cash sale** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post**
+4. When it is ready, click **Post** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post**
    on the form, and keeps its number. Where e-invoicing applies, it is registered when it is posted, not before.
+
+If **Save and post** cannot post the sale (the period is closed, for example), nothing is lost: it
+is kept as a draft, and a message at the top of its page says why. Put it right with **Edit draft**, then post it.
 
 A draft that should not be posted at all is voided: click **More**, then **Void**, type the **Reason** in the pop-up
 and click **Void cash sale**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
@@ -84,7 +87,7 @@ you will see a sale to Tomoca Café Bole of five bags of roasted Yirgacheffe cof
 Click a number to open the cash sale. It shows the customer, **Date**, **Slip**, **Received into** and **Payment method**,
 the lines, the **Total received**, and its **Transaction journal**. The bar at the top has **Edit**, then the menus
 **Print** and **More**; **More** has **Fix a mistake**, **Issue a credit note** and **Void** (see
-[Correct a cash sale](#correct-a-cash-sale)). A draft has **Post cash sale** and **Edit draft** instead, and no journal
+[Correct a cash sale](#correct-a-cash-sale)). A draft has **Post** and **Edit draft** instead, and no journal
 yet. Beside the sale, a panel shows the total received, with the tabs **Activity** and **Files** (and **E-invoice**
 once it was sent to the tax authority). To keep the till slip or a photo with the sale, click **Files**, then
 **Choose files**.

@@ -28,10 +28,11 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
    note gives back, and remove (**×**) the lines it does not cover.
 7. If the credit is for goods you sent back, tick **The goods went back to the supplier** (shown when a line is a
    product). Leave it off for a price correction on goods you keep.
-8. Check the **Credit** total, then click **Save supplier credit**.
+8. Check the **Credit** total, then click **Save and post**. The credit is saved and posted in one step, and opens on
+   its own page. If your role does not approve bills, the button reads **Save and send for approval**.
 
-The credit opens on its own page as a draft. Approve it as you would a bill: click **Approve and post**, or **Send for
-approval** if your role does not approve bills.
+To keep it unposted for now, click **Save draft** instead, and post it later with **Post** at the top of its page. If
+it cannot be posted (the period is closed, for example), it is kept as a draft and its page says why.
 
 A credit can never take back more than the bill still has to credit: Evenbooks refuses a credit larger than that. Its
 lines are above zero, as the credit itself takes the amount away: a minus in **Qty** or **Unit price** is refused as you

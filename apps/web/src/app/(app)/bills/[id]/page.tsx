@@ -16,6 +16,8 @@ import { ApplyCredit } from "../../invoices/[id]/ApplyCredit";
 import { AppliedList } from "@/components/AppliedList";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { InvoiceWorkflow, WorkflowButton } from "../../invoices/[id]/InvoiceActions";
+import { notPostedLine, SENT_FOR_APPROVAL } from "@/lib/refusedPosting";
+import { refusalFor } from "@/lib/session";
 import { LandedCostPanel } from "./LandedCostPanel";
 import { TagsBody, hasTags } from "../../tags/TagsPanel";
 import { FixMistake, hasFixes } from "@/components/FixMistake";
@@ -84,8 +86,11 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   // The Apply credit pop-up stays on the page once the credit is used up: it is there to say so, and that it was applied.
   const applies = credit && Boolean(bill.can.apply) && booked && live;
 
+  const waiting = bill.status === "awaiting_approval";
+  // A posting refused as the form was saved: the draft's page says why (kept five minutes for this document only).
+  const notPosted = posted === "0" && bill.status === "draft" ? notPostedLine(await refusalFor(bill.id)) : null;
   const primary = flow.approve
-    ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={bill.id} step="approve" /></>
+    ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={bill.id} step="approve" waiting={waiting} /></>
     : flow.submit ? <WorkflowButton id={bill.id} step="submit" />
     // A payment already scheduled: paying now is the exception (pay, then cancel the schedule; the scheduled page says so).
     : payable ? (bill.scheduled_payment ? <Link href={payHref} className="btn">Pay now instead</Link> : <Link href={payHref} className="btn btn-primary">Pay this bill</Link>)
@@ -147,11 +152,8 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           Changes saved. Activity shows what changed, and the version before.
         </p>
       )}
-      {posted === "0" && bill.status !== "posted" && (
-        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-          Saved as a draft but not posted. Click Approve and post to see why, or send it for approval.
-        </p>
-      )}
+      {notPosted && <p role="status" data-not-posted="" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{notPosted}</p>}
+      {posted === "sent" && waiting && <p role="status" data-sent-for-approval="" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{SENT_FOR_APPROVAL}</p>}
       {bill.warnings.map((w) => (
         <p key={`${w.type}-${w.bill_id ?? ""}`} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           Possible duplicate: {w.message}{" "}
@@ -162,7 +164,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
       {bill.match && bill.match.warnings.map((w) => (
         <p key={w} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Check against the order: {w}</p>
       ))}
-      {live && bill.can.approve && ["draft", "awaiting_approval"].includes(bill.status) && <PostingPreview kind="bills" id={bill.id} action="approve" />}
+      {live && bill.can.approve && ["draft", "awaiting_approval"].includes(bill.status) && <PostingPreview kind="bills" id={bill.id} action="approve" waiting={waiting} />}
 
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label={`More about this ${noun}`}

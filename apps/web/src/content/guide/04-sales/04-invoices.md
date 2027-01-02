@@ -56,8 +56,9 @@ through.
 > Open **What this posts to the books** at the bottom of the form to see the entry before you save it: Accounts
 > receivable, income by account and tax payable.
 
-If **Save and approve** cannot post the invoice (it is above the approval limit, the period is closed), the draft is
-still saved, and its page says so. Click **Approve and post** there to see the reason.
+If **Save and approve** cannot post the invoice (the period is closed, for example), the draft is still saved, and a
+message at the top of its page says why. An invoice above your approval limit is saved and sent for approval in the
+same step, and its page says so: someone else approves and posts it.
 
 ## The invoice form
 
@@ -133,9 +134,9 @@ sales, from the day your company is registered for VAT. A credit note takes the 
 ## Approve and post an invoice
 
 1. Open the draft from **Sales › Invoices**.
-2. Click **Approve and post**, at the top of the page.
+2. Click **Post**, at the top of the page.
 
-![A draft invoice with the Approve and post button at the top of the page](shot:sales-invoice-draft)
+![A draft invoice with the Post button at the top of the page](shot:sales-invoice-draft)
 
 A green message at the top of the page says the invoice is posted. If it cannot be posted, a red message says why and
 stays until you close it.
@@ -148,8 +149,9 @@ To send it back instead, the approver clicks **Reject**, types the **Reason** (a
 it can then change it and send it for approval again.
 
 Your company may also set an approval limit under **Approval**, **Invoices above** in
-[Accounting settings](guide:settings/accounting-settings). An invoice above that amount cannot be approved by the
-person who created it: someone else must approve it.
+[Accounting settings](guide:settings/accounting-settings). An invoice above that amount cannot be posted by the
+person who created it. **Post**, and **Save and approve** on the form, send it for approval instead and say so, and
+someone else approves it.
 
 When the invoice would take the customer over their credit limit, a yellow message says so. It is a warning only: the
 invoice still posts.
@@ -158,8 +160,8 @@ invoice still posts.
 
 Everything you can do with an invoice is in the bar at the top of its page. The bar stays in sight while you scroll.
 
-- **The main button** is the next step: **Approve and post** on a draft, **Receive payment** on an invoice that is
-  owed.
+- **The main button** is the next step: **Post** on a draft, **Approve and post** on one awaiting approval, **Receive
+  payment** on an invoice that is owed.
 - **Edit** opens the invoice to change it (**Edit draft** on a draft).
 - **Send** has **Email** and **WhatsApp**.
 - **Print** has **Print**, **Download PDF** and, on a posted invoice, **Delivery note**.

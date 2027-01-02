@@ -144,10 +144,13 @@ A draft bill is not in the books. To post it:
 
 1. Open the bill from **Purchases › Bills**.
 2. Check it against the supplier's invoice.
-3. Click **Approve and post**.
+3. Click **Post**.
 
 If your role enters bills but does not approve them, click **Send for approval** instead. The bill shows **Awaiting
-approval** until someone who approves bills posts it.
+approval** until someone who approves bills opens it and clicks **Approve and post**.
+
+If **Save and approve** on the form cannot post the bill (the period is closed, for example), the draft is still
+saved, and a message at the top of its page says why.
 
 To send it back instead, the approver clicks **Reject**, types the **Reason** (at least three characters) and clicks
 **Reject** again. The bill returns to **Draft**, unposted, and the reason is kept under **Activity**. Whoever entered it
@@ -155,8 +158,8 @@ can then change it and send it for approval again.
 
 > [!IMPORTANT]
 > Your company can set an approval limit in **Settings › Accounting**, under **Approval**, **Bills above**. A bill above
-> that amount cannot be approved by the person who made it. See
-> [Accounting settings](guide:settings/accounting-settings).
+> that amount cannot be posted by the person who made it: **Post**, and **Save and approve** on the form, send it for
+> approval instead and say so. See [Accounting settings](guide:settings/accounting-settings).
 
 When you open a bill, Evenbooks also warns **Possible duplicate:** if the same supplier has another bill with the same
 total on the same date. That is only a warning: it does happen. Click **Open it** to compare.
@@ -221,7 +224,8 @@ today, in plain words ("You owe suppliers 3,680.00 more") and as debits and cred
 Open any bill to see the supplier, the lines and the totals. Everything you can do with the bill is in the bar at the
 top of its page, which stays in sight while you scroll:
 
-- **The main button** is the next step: **Approve and post** on a draft, **Pay this bill** on a bill that is owed. See
+- **The main button** is the next step: **Post** on a draft, **Approve and post** on one awaiting approval, **Pay this
+  bill** on a bill that is owed. See
   [Pay suppliers](guide:purchases/pay-suppliers). When a payment is already scheduled, the button reads **Pay now
   instead**.
 - **Edit** opens the bill to change it (**Edit draft** on a draft).

@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { packRefusal, refusalReason, unpackRefusal } from "./refusedPosting";
 
 /**
  * The signed-in session lives in HttpOnly cookies, read only on the server: the API token never reaches
@@ -94,6 +95,24 @@ export async function heldChallenge(): Promise<string | undefined> {
 }
 
 /**
+ * Why a draft that was just saved could not be posted, kept five minutes for its own page (lib/refusedPosting): the
+ * API's message for the person, never a secret, and never text in the address. One is kept at a time. Set from a
+ * Server Function; the page only reads it.
+ */
+const NOT_POSTED_COOKIE = "ledgerly_not_posted";
+
+export async function keepRefusal(id: string, error: unknown): Promise<void> {
+  const packed = packRefusal(id, refusalReason(error));
+  const jar = await cookies();
+  if (packed === null) jar.delete(NOT_POSTED_COOKIE);
+  else jar.set(NOT_POSTED_COOKIE, packed, { ...options, maxAge: 60 * 5 });
+}
+
+export async function refusalFor(id: string): Promise<string | null> {
+  return unpackRefusal((await cookies()).get(NOT_POSTED_COOKIE)?.value, id);
+}
+
+/**
  * After a password change the API ends every session and hands this one a new token, valid for a new 12 hours. The
  * name and company go on with it, so they don't expire before it.
  */
@@ -120,5 +139,5 @@ export async function selectCompany(companyId: string): Promise<void> {
 
 export async function endSession(): Promise<void> {
   const jar = await cookies();
-  for (const name of [TOKEN_COOKIE, COMPANY_COOKIE, NAME_COOKIE, CHALLENGE_COOKIE, DEMO_COOKIE, ENDS_COOKIE]) jar.delete(name);
+  for (const name of [TOKEN_COOKIE, COMPANY_COOKIE, NAME_COOKIE, CHALLENGE_COOKIE, DEMO_COOKIE, ENDS_COOKIE, NOT_POSTED_COOKIE]) jar.delete(name);
 }

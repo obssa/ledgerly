@@ -66,7 +66,8 @@ See [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
 ### Why does an invoice need someone else to approve it?
 
 Your company has set an approval limit in **Settings › Accounting**. Above that amount, someone other than the person
-who made the invoice, bill or manual journal approves it. Below it, anyone allowed to post can post their own.
+who made the invoice, bill, expense or manual journal approves or posts it. Below it, anyone allowed to post can post
+their own.
 
 ### I was signed out while typing. Is my work lost?
 

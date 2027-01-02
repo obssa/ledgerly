@@ -87,8 +87,15 @@ else checks the expense before it goes into the books.
    no money leaves the **Paid from** account.
 3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
    it in the same step.
-4. When it is ready, click **Post expense** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post** on
+4. When it is ready, click **Post** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post** on
    the form, and keeps its number.
+
+If **Save and post** cannot post the expense (the period is closed, for example), nothing is lost: it is kept as a
+draft, and a message at the top of its page says why. Put it right with **Edit draft**, then post it.
+
+An expense above your company's approval limit for purchases (**Bills above** in
+[Accounting settings](guide:settings/accounting-settings)) cannot be posted by the person who recorded it. It stays a
+draft until someone else who records expenses opens it and clicks **Post**.
 
 A draft that should not be posted at all is voided: click **More**, then **Void**, type the **Reason** in the pop-up
 and click **Void expense**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
@@ -99,7 +106,7 @@ and click **Void expense**. Nothing was posted, so nothing is reversed; the numb
 
 ## What happens in your books
 
-A draft posts nothing. An expense posts when you click **Save and post**, or **Post expense** on a draft:
+A draft posts nothing. An expense posts when you click **Save and post**, or **Post** on a draft:
 
 | Account | Debit | Credit |
 | --- | --- | --- |
@@ -118,7 +125,7 @@ asset**, **Dr VAT receivable**, **Cr Paid from**.
 
 A foreign-currency expense must be paid from an account in that currency or in your company's currency.
 
-On a saved draft, **What will this do to my books?** shows the entry that **Post expense** would make today, in plain
+On a saved draft, **What will this do to my books?** shows the entry that **Post** would make today, in plain
 words and as debits and credits, without saving anything. See
 [See what a draft will post](guide:help/the-assistant#see-what-a-draft-will-post).
 
@@ -128,7 +135,7 @@ Click an expense's number in the list. It shows who was **Paid to**, the **Date*
 by**, the lines and the **Total paid**, with the journal entry it posted below. With tax withheld, it shows **Tax
 withheld** with the receipt number and **Print it** for the withholding certificate, and the totals end with **Paid to
 the supplier**. The status is **Paid** (or **Draft** or
-**Void**). The bar at the top has **Edit** (or, on a draft, **Post expense** and **Edit draft**) and a **More** menu
+**Void**). The bar at the top has **Edit** (or, on a draft, **Post** and **Edit draft**) and a **More** menu
 with **Print**, **Change number**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
 **Activity** (who recorded, edited or voided it, with every earlier version), **Files** and **Tags**. To add a photo of
 the receipt, click **Files**, then **Choose files**.

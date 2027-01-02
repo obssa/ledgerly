@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly, type WithholdingAdvice } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
+import { postSaved } from "@/lib/postSaved";
 import { numberShown, withQuery } from "@/lib/numbering";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
@@ -39,8 +40,10 @@ function refusal(error: unknown): FormState {
 }
 
 /**
- * Records and posts the expense at once (the money has already been spent), or keeps it as a draft (Save draft, E1).
- * The draft being changed (id, with the version it was read at) is saved, and posted too with Save and post.
+ * Saves the expense, then posts it (the money has already been spent), or keeps it as a draft (Save draft, E1). The two
+ * are separate steps, as for an invoice: a posting a rule of the books refuses (closed period, the approval limit)
+ * leaves the draft, and its page says why. The draft being changed (id, with the version it was read at) is saved, and
+ * posted too with Save and post.
  * A posted expense is edited in place with a reason (intent=correct): it keeps its number and shows the new figures,
  * and the API keeps the version before in its history.
  */
@@ -48,7 +51,7 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
   const ctx = await context();
   const existing = text(form, "id");
   const correcting = Boolean(existing) && form.get("intent") === "correct";
-  const intent = form.get("intent") === "draft" ? "draft" : "post";
+  const posting = !correcting && form.get("intent") !== "draft";
   let id: string;
   let was = "";   // the number the form showed, when it was saved under another
   try {
@@ -57,7 +60,7 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     // An edit of a posted expense has no draft-or-post choice: it stays posted.
-    const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent };
+    const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent: "draft" };
     const version = Number(text(form, "lock_version"));
     if (existing) {
       id = (await ledgerly.updateExpense(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
@@ -75,8 +78,10 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
   const page = withQuery(`/expenses/${encodeURIComponent(id)}`, was);
   const pending = await afterSave("expense", id, form, ctx, page);
+  const flag = posting ? await postSaved(id, () => ledgerly.postExpense(id, ctx)) : "";
+  if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, flag) } };
   if (pending) return pending;
-  redirect(page);
+  redirect(withQuery(page, flag));
 }
 
 /** A draft posted from its page: the entry is made as recording it would have made it, under its number. */

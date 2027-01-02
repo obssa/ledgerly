@@ -8,6 +8,7 @@ use App\Domain\Compliance\ConnectorRegistry;
 use App\Domain\Compliance\Jobs\SubmitEInvoice;
 use App\Domain\Compliance\Models\EInvoiceSubmission;
 use App\Domain\Inventory\DocumentStock;
+use App\Domain\Ledger\Exceptions\AboveApprovalLimit;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\Models\Account;
@@ -27,8 +28,10 @@ use Illuminate\Support\Str;
  * Bills post the same way, to accounts payable, with no clearance: the supplier registers its own invoice.
  * State machine: draft or awaiting_approval -> posted.
  *
- * The one optional approval step: when the company sets settings.approval.invoice_above (bill_above for bills),
- * a document above that amount cannot be approved by the person who created it.
+ * The one optional approval step: when the company sets settings.approval.invoice_above (bill_above for what is
+ * bought: bills, supplier credits and expenses), a document above that amount cannot be approved by the person who
+ * created it. The refusal has its own type (AboveApprovalLimit), so a form can send the draft for approval instead.
+ * A cash sale records money already received and is never held.
  *
  * The clearance job leaves only after the request's transaction commits, retries on its own, and stores
  * the registration number and QR. The response therefore shows the submission as queued; the client
@@ -64,12 +67,16 @@ final class ApproveInvoice
                 throw new LedgerException("{$invoice->label()} is your own expense claim: someone else approves it.");
             }
 
-            $limit = $company->settings['approval'][in_array($invoice->type, ['bill', 'vendor_credit'], true) ? 'bill_above' : 'invoice_above'] ?? null;
-            // A cash sale (070) records money already received, as an expense records money already spent.
+            // What is bought is held by the purchases limit: a bill, a supplier credit and an expense (which was checked
+            // against the sales limit until the two were told apart). A cash sale (070) records money already received.
+            $bought = in_array($invoice->type, ['bill', 'vendor_credit', 'expense'], true);
+            $limit = $company->settings['approval'][$bought ? 'bill_above' : 'invoice_above'] ?? null;
             if ($limit !== null && $userId !== null && $invoice->created_by === $userId && $invoice->type !== 'sales_receipt') {
                 $totalBase = Money::of($invoice->total, $invoice->currency)->convertTo($company->base_currency, (string) $invoice->fx_rate);
                 if (Money::of((string) $limit, $company->base_currency)->minus($totalBase)->isNegative()) {
-                    throw new LedgerException("{$invoice->label()} is above the approval limit; someone other than its creator must approve it.");
+                    // An expense has no approval step of its own: another person who records expenses posts the draft.
+                    $step = $invoice->type === 'expense' ? 'post' : 'approve';
+                    throw new AboveApprovalLimit("{$invoice->label()} is above the approval limit; someone other than its creator must {$step} it.");
                 }
             }
 

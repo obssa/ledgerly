@@ -56,6 +56,10 @@
 //      in the birr column is turned into dollars, and that birr is what the bank pays, to the cent, with the rate
 //      worked out from it. The line above the save bar says the payment in both currencies. Recorded, the bill falls
 //      by the dollars, the bank by the birr typed, and the exchange loss is booked. Run before C.
+//   O. Saving behaves the same on every document (2 Jan 2027). An expense dated in the locked opening balances is
+//      saved, then refused when it is posted: it is kept as a draft under its number and its page says why; its date
+//      put right from Edit draft, Save and post posts it under the same number. A credit note has Save draft beside
+//      Save and post, and Save and post leaves it posted, with the invoice owing that much less. Run before C.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -778,6 +782,7 @@ try {
   // after the conversion date, so it also shows the work after a lock going on as before.
 
 
+  let conversion = null;   // the conversion date as a date field takes it, from E1, for O1
   await step("E1", "the opening balances locked with the equity move: read-only, a journal on the conversion date refused, a bill from the old books still paid", async () => {
     await open("/opening-balances");
     const finish = page.getByRole("button", { name: "Finish and lock…" });
@@ -793,7 +798,8 @@ try {
     const asAt = new URL(href ?? "/", base).searchParams.get("as_of");
     check(/^\d{4}-\d{2}-\d{2}$/.test(asAt ?? ""), `the lock pop-up links to no trial balance as at the conversion date: ${href}`);
     const [y, m, d] = asAt.split("-");
-    await $("#issue_date").fill(`${d}/${m}/${y}`);
+    conversion = `${d}/${m}/${y}`;
+    await $("#issue_date").fill(conversion);
     await $("#amount").fill("1800");
     await page.getByRole("button", { name: "Bring in the bill" }).click();
     let bill = "";
@@ -1227,6 +1233,87 @@ try {
     await open(bill);
     check(cents(await figure("Balance due")) === owed - 50_066, `after the payment the bill owes ${await figure("Balance due")}, not USD ${money(owed - 50_066)}`);
     return `bill ${billNo} (${ours}), USD ${money(owed)}: USD 500.66 paid with ETB 76,100.00 from the bank at 151.999361, exchange loss ETB 1,001.00`;
+  });
+
+  // ----- O. Saving behaves the same on every document -----
+  // Before C, as M and N: these post.
+  await step("O1", "an expense that cannot be posted is kept as a draft and its page says why; put right, it posts under the same number", async () => {
+    // What refuses a posting in these books: the opening balances locked in E1 take nothing dated on or before the
+    // conversion date. The draft itself is saved with any date up to today.
+    if (!conversion) {
+      await open("/opening-balances");
+      const as = /as at (\d{2}\/\d{2}\/\d{4})/.exec(await mainText());
+      if (!as) throw new Skip("the opening balances are not locked in these books (E1 did not run), so nothing refuses a posting");
+      conversion = as[1];
+    }
+    await open("/expenses/new");
+    await discardKept("The expense form");
+    await choose("#contact_id", BILL_SUPPLIER);
+    await choose("#paid_from_account_id", BANK);
+    await choose($('select[aria-label="Category"]').first(), FUEL);
+    await $('[aria-label="Description"]').first().fill(`E2E O1 ${stamp}: dated in the old books`);
+    await $('input[aria-label="Amount"]').first().fill("330");
+    const today = await $("#issue_date").inputValue();
+    check(today !== "" && today !== conversion, `the expense form opened dated "${today}"`);
+    await $("#issue_date").fill(conversion);
+    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+
+    // Saved, not posted: the draft is open, under its number, and says why.
+    const draft = pathOf();
+    check(new URL(page.url()).searchParams.get("posted") === "0", `an expense dated ${conversion}, in the locked opening balances, opened as ${page.url().replace(base, "")}: posted, or with no word that it was not`);
+    const number = await textOf($("h1 span.num").first());
+    check(number !== "", "the draft kept has no number");
+    check(/Draft/.test(await textOf($("h1").first())), `the expense kept is not a draft: its title reads "${await textOf($("h1").first())}"`);
+    const why = await textOf($("[data-not-posted]").first());
+    check(/^Saved as a draft, not posted\. /.test(why) && /opening balances are locked/i.test(why), `the draft's page does not say why it was not posted: "${why}"`);
+    check(await page.getByRole("button", { name: "Post", exact: true }).count(), "the draft's page has no Post button");
+
+    // Opened again without the flag, it is a draft like any other: the reason was for the save that was refused.
+    await open(draft);
+    check(!(await $("[data-not-posted]").count()), "the draft still says it was not posted when opened from its own address");
+    check(/Draft/.test(await textOf($("h1").first())), "the expense is no longer a draft when opened again");
+
+    // Put right from Edit draft, it posts under the number it was saved with.
+    await open(`${draft}/edit`);
+    await $("#issue_date").fill(today);
+    await send(page.getByRole("button", { name: "Save and post" }), at(draft));
+    check(!page.url().includes("posted=0"), `dated ${today} the expense was still not posted: ${await textOf($("[data-not-posted]").first()).catch(() => "no reason shown")}`);
+    const title = await textOf($("h1").first());
+    check(!/Draft/.test(title), `dated ${today} the expense is still a draft: its title reads "${title}"`);
+    check((await textOf($("h1 span.num").first())) === number, `posted, the expense is ${await textOf($("h1 span.num").first())}, not the ${number} it was saved as`);
+    return `expense ${number}: dated ${conversion} kept as a draft ("${why.slice(0, 110)}"), dated ${today} posted`;
+  });
+
+  await step("O2", "a credit note saved and posted in one step: Save draft beside Save and post, posted when it opens, the invoice owing that much less", async () => {
+    await postDocument("invoice", async () => {
+      await choose("#contact_id", CUSTOMER);
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
+      if ((await price.inputValue()).trim() === "") await price.fill("6500");
+      await $('input[aria-label="Quantity"]').first().fill("2");
+    });
+    const invoice = pathOf();
+    const number = await textOf($("h1 span.num").first());
+    const total = cents(await figure("Total"));
+    check(total > 0 && total % 2 === 0, `the posted invoice's total is ${await figure("Total")}`);
+
+    await open(`${invoice}/credit-note`);
+    await discardKept("The credit note form");
+    check(await page.getByRole("button", { name: "Save draft", exact: true }).count(), "the credit note form has no Save draft");
+    check(!(await page.getByRole("button", { name: "Save credit note" }).count()), "the credit note form still has its old Save credit note button");
+    await $("#notes").fill(`E2E O2 ${stamp}: one of the two events cancelled`);
+    await $('input[aria-label="Quantity"]').first().fill("1");
+    await send(page.getByRole("button", { name: "Save and post", exact: true }), (u) => at(`/invoices/${UUID}`)(u) && u.pathname !== invoice);
+    check(!/posted=(0|sent)/.test(page.url()), `the credit note was saved but not posted: ${await textOf($("[data-not-posted], [data-sent-for-approval]").first()).catch(() => "no reason shown")}`);
+    const title = await textOf($("h1").first());
+    check(/Credit note/.test(title) && !/Draft|Awaiting approval/.test(title), `the credit note is not posted: its title reads "${title}"`);
+    const credit = await textOf($("h1 span.num").first());
+    check(!(await page.getByRole("button", { name: /^(Post|Approve and post)$/ }).count()), "the posted credit note still offers Post");
+
+    // Posted, it came off what the invoice owes at once.
+    await open(invoice);
+    check(cents(await figure("Balance due")) === total / 2, `after the credit note invoice ${number} owes ${await figure("Balance due")}, not ${money(total / 2)}`);
+    return `invoice ${number}, ${money(total)}: credit note ${credit} for ${money(total / 2)} posted from its form`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

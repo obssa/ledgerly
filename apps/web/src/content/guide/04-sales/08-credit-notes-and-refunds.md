@@ -36,8 +36,11 @@ the money.
    **Qty** or **Unit price**; remove the others with **×**.
 6. If the goods came back, tick **The goods came back into stock**. Leave it off for a price correction on goods the
    customer keeps.
-7. Check the **Credit** total, then click **Save credit note**. The credit note opens as a draft.
-8. Click **Approve and post** (or **Send for approval** if your role cannot post).
+7. Check the **Credit** total, then click **Save and post**. The credit note is saved and posted in one step, and
+   opens on its own page. If your role cannot post, the button reads **Save and send for approval**.
+
+To keep it unposted for now, click **Save draft** instead, and post it later with **Post** at the top of its page. If
+it cannot be posted (the period is closed, for example), it is kept as a draft and its page says why.
 
 ![The credit note form with the reason, the restock box and the lines copied from the invoice](shot:sales-credit-note-new)
 

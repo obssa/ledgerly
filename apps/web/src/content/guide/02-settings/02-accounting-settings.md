@@ -91,14 +91,15 @@ See [VAT](guide:tax/vat) for VAT returns.
 
 Under **Approval**, set amounts in your currency above which **someone other than the person who made it** must approve:
 
-- **Invoices above**
-- **Bills above**
+- **Invoices above**, which also holds a credit note
+- **Bills above**, which also holds a supplier credit and an expense
 - **Manual journals above**
 
 Leave a field empty for no limit. For example, with **Invoices above** at ETB 50,000.00, an accountant who writes an
 invoice for ETB 80,000.00 cannot post it alone: another person who may post invoices (an approver, another accountant,
-an owner or an admin) approves it, and only then does it post to the books. Below the limit, whoever may post invoices
-posts their own. See [invoices](guide:sales/invoices) and [journal entries](guide:accounting/journal-entries).
+an owner or an admin) approves it, and only then does it post to the books. Saving it sends it for approval in the same
+step. Below the limit, whoever may post invoices posts their own. An expense above **Bills above** stays a draft until
+someone other than the person who recorded it posts it. See [invoices](guide:sales/invoices) and [journal entries](guide:accounting/journal-entries).
 
 Click **Save accounting settings** to save any change on the **Books** form. Every change is recorded in the audit log.
 
