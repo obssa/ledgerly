@@ -11,6 +11,8 @@ import { ExportLink, ReportsNav } from "../ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { exportPeriod } from "@/lib/periodParams";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Changes" };
 
@@ -36,20 +38,23 @@ export default async function ChangesReport({ searchParams }: PageProps<"/report
   return (
     <>
       <PageTitle title="Changes" description="Every edit, void and credit of an invoice or bill: who made it, when, why, and exactly what changed."
-        actions={log ? <ExportLink report="changes" params={{ ...exportPeriod(period.picked), user_id: filters.user_id, ...pf.query }} /> : undefined} />
+        actions={log ? <ExportLink nav="/reports/changes" report="changes" params={{ ...exportPeriod(period.picked), user_id: filters.user_id, ...pf.query }} /> : <ReportsNav current="/reports/changes" />} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/changes" />
         <div className="min-w-0 flex-[4_1_560px]">
           {!log ? <p className="text-[14px] text-muted">Shown to owners, admins and accountants.</p> : (
             <>
-              <DateRangeFilter picked={period.picked} keep={q} fields={["user_id", "before_id", ...filterFields("changes")]}>
-                <div><label className="field-label" htmlFor="user_id">Changed by</label>
-                  <select className="field" id="user_id" name="user_id" defaultValue={filters.user_id ?? ""}>
-                    <option value="">Anyone</option>
-                    {log.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select></div>
-                <FilterFields report="changes" filters={pf.filters} choices={pf.choices} />
-              </DateRangeFilter>
+              <ReportBar>
+                <DateRangeFilter bar picked={period.picked} keep={q} fields={["user_id", "before_id", ...filterFields("changes")]}>
+                  <FilterFields report="changes" filters={pf.filters} choices={pf.choices} />
+                  <BarPanel label="Changed by" value={log.people.find((p) => p.id === filters.user_id)?.name ?? "Anyone"} assist="report-view">
+                    <label className="field-label" htmlFor="user_id">Changed by</label>
+                    <select className="field" id="user_id" name="user_id" defaultValue={filters.user_id ?? ""}>
+                      <option value="">Anyone</option>
+                      {log.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </BarPanel>
+                </DateRangeFilter>
+              </ReportBar>
               <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/changes", keep, f)} clear={withFilters("/reports/changes", keep, {})} />
               <Card className="!p-2" label="Changes">
                 <div className="px-3 pt-3"><ReportHeader title="Changes: who changed what" period={rangeLabel(period.picked, period.ctx)}

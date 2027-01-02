@@ -1,6 +1,6 @@
 [
   {"name": "reports-all-reports", "path": "/reports", "steps": [{"click": "summary:has-text(\"All reports\")"}]},
-  {"name": "reports-compare", "path": "/reports?c1=previous_year"},
+  {"name": "reports-compare", "path": "/reports?c1=previous_year", "steps": [{"click": "[data-assist=\"compare-with\"] > summary"}]},
   {"name": "reports-profit-and-loss", "path": "/reports"},
   {"name": "reports-balance-sheet", "path": "/reports/balance-sheet"},
   {"name": "reports-notes-pack", "path": "/reports/notes-pack"},

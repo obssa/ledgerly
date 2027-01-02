@@ -22,6 +22,8 @@ import { PERIOD_GROSS, TB_ROWS, balanceSide, collapseParam, parentCodes, periodR
 import { foldUnion, isHidden } from "@/lib/fold";
 import { FoldAll, FoldInput, FoldRow, FoldToggle } from "@/components/Fold";
 import { ModeSwitch } from "./ModeSwitch";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -78,30 +80,36 @@ export async function PeriodTrialBalance({ q }: { q: Query }) {
     <>
       <PageTitle
         title={<>Trial balance {rows && (balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
-        actions={<ExportLink report="trial-balance" params={{ ...exportPeriod(period.picked), ...kept, collapse: foldNow }} />} />
-      <ModeSwitch mode="period" keep={{ ...(fx ? { fx: "1" } : {}), ...dims, ...options, ...(foldNow ? { collapse: foldNow } : {}) }} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("trial-balance")]}>
-        <FoldInput initial={foldNow} />
-        <div>
-          <label className="field-label" htmlFor="rows">Rows</label>
-          <select className="field" id="rows" name="rows" defaultValue={show}>
-            {TB_ROWS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="field-label" htmlFor="codes">Account codes</label>
-          <select className="field" id="codes" name="codes" defaultValue={codes ? "" : "hide"}>
-            <option value="">Show</option>
-            <option value="hide">Hide</option>
-          </select>
-        </div>
-        <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
-        <CompareFilter slots={cmp.slots} diff="none" />
-        <FilterFields report="trial-balance" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+        actions={<ExportLink nav="/reports/trial-balance" report="trial-balance" params={{ ...exportPeriod(period.picked), ...kept, collapse: foldNow }} />} />
+      <ReportBar>
+        <ModeSwitch mode="period" keep={{ ...(fx ? { fx: "1" } : {}), ...dims, ...options, ...(foldNow ? { collapse: foldNow } : {}) }} />
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("trial-balance")]}>
+          <FoldInput initial={foldNow} />
+          <CompareFilter slots={cmp.slots} diff="none" />
+          <FilterFields report="trial-balance" filters={pf.filters} choices={pf.choices} />
+          <BarPanel label="View" value={[TB_ROWS.find(([k]) => k === show)?.[1], codes ? null : "no codes", fx ? "foreign currency" : null].filter(Boolean).join(", ")} assist="report-view">
+            <div className={PANEL_ROW}>
+              <div>
+                <label className="field-label" htmlFor="rows">Rows</label>
+                <select className="field" id="rows" name="rows" defaultValue={show}>
+                  {TB_ROWS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="codes">Account codes</label>
+                <select className="field" id="codes" name="codes" defaultValue={codes ? "" : "hide"}>
+                  <option value="">Show</option>
+                  <option value="hide">Hide</option>
+                </select>
+              </div>
+              <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
+            </div>
+          </BarPanel>
+        </DateRangeFilter>
+        <FindNumber />
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/trial-balance", { ...periodQuery(period.picked), ...kept, collapse: foldNow }, f)}
         clear={withFilters("/reports/trial-balance", { ...periodQuery(period.picked), ...kept, collapse: foldNow }, {})} />
-      <FindNumber />
       {!rows || !all ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card className="!p-2" label="Trial balance">
           <div className="px-3 pt-3"><ReportHeader title="Trial balance" period={rangeLabel(period.picked, period.ctx)}

@@ -10,6 +10,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CLOSED_RANGE_PRESETS } from "@/lib/periods";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 import { exportPeriod } from "@/lib/periodParams";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Financial health" };
 
@@ -22,10 +23,11 @@ export default async function FinancialHealthPage({ searchParams }: PageProps<"/
 
   return (
     <>
-      <PageTitle title="Financial health" actions={h ? <ExportLink report="financial-health" params={exportPeriod(period.picked)} /> : undefined} />
-      <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} />
+      <PageTitle title="Financial health" actions={h ? <ExportLink nav="/reports/financial-health" report="financial-health" params={exportPeriod(period.picked)} /> : <ReportsNav current="/reports/financial-health" />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} />
+      </ReportBar>
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/financial-health" />
         {!h ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <div className="min-w-0 flex-[4_1_560px]">
             <ReportHeader title="Financial health" period={rangeLabel(period.picked, period.ctx)} filters={[`Balances at the end; margins, DSO and DPO over ${h.days} days`]} />

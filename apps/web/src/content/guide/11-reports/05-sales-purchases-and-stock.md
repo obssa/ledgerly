@@ -12,8 +12,8 @@ is worth and which items no longer sell. Most are under **All reports** on any r
 Your sales for a period, grouped the way you choose. Credit notes are taken off, and everything is in birr.
 
 1. Open **All reports** and click **Sales analysis** (under Customers and suppliers).
-2. Choose the **Report period**.
-3. In **By**, choose **Customer**, **Product/service**, **Month** or **Salesperson**.
+2. Click **Period** and choose the **Report period**.
+3. Click **View**, and in **By** choose **Customer**, **Product/service**, **Month** or **Salesperson**.
 4. Click **Run report**.
 
 ![Sales analysis by customer for the fiscal year to date, with each customer's share](shot:reports-sales-analysis)
@@ -32,7 +32,7 @@ longer opens their invoice list, which would show all their invoices.
 
 ## Purchases analysis
 
-The same for what you bought: open **All reports** and click **Purchases analysis**. In **By**, choose **Supplier**,
+The same for what you bought: open **All reports** and click **Purchases analysis**. Under **View**, in **By**, choose **Supplier**,
 **Product/service** or **Month**. **Filter** has **Name**, **Number**, **Item**, **Location** and **Class**.
 
 ## Invoice and bill lists
@@ -64,7 +64,7 @@ a **Currency**, a **Payment method** or who entered it. For example, for the pay
 10,000.00, choose **Abebe Trading** in **Name**, type **10,000.00** in **Amount from** and click **Run report**.
 
 > [!TIP]
-> All these lists share **Customize: columns, sort and grouping**. Add **TIN**, **Amount before tax** and **Tax** to the
+> All these lists have a **Columns** button. Add **TIN**, **Amount before tax** and **Tax** to the
 > invoice list for a quick sales register.
 
 ## Inventory valuation
@@ -72,7 +72,7 @@ a **Currency**, a **Payment method** or who entered it. For example, for the pay
 What your stock is worth at a date, at cost.
 
 1. Open **All reports** and click **Inventory valuation** (under Inventory and assets).
-2. Choose **As of** and click **Run report**.
+2. Click **As of**, choose the date and click **Run report**.
 
 ![The inventory valuation, each product by warehouse with its quantity, average cost and value](shot:reports-inventory-valuation)
 
@@ -120,7 +120,8 @@ Cards at the top show the value in each band: **Sold in the last 30 days**, **31
 Your profit and loss split by branch, class or project.
 
 1. Open **All reports** and click **Profit by location, class or project** (under Management).
-2. In **By**, choose **Location**, **Class** or **Project**, choose the period and click **Run report**.
+2. Click **Period** and choose the period. Click **View**, choose **Location**, **Class** or **Project** in **By**, and
+   click **Run report**.
 
 Each row shows **Income**, **Cost of sales**, **Expenses**, **Profit** and **Margin**. Lines with no location (or class,
 or project) appear as not tagged, so the total is the profit and loss of the period. Click a name to open the profit and
@@ -132,7 +133,7 @@ loss of that location, class or project alone. **Filter** narrows it to some **A
 Income and expenses by the tags you put on invoices, bills, expenses and journal entries.
 
 1. Open **All reports** and click **Profit by tag**.
-2. Choose the period and click **Run report**.
+2. Click **Period**, choose the period and click **Run report**.
 
 Each tag shows the accounts it touched and the amount on each. A transaction with two tags counts under each. With no
 tags yet, the report says so; click **Manage tags** to add them. See [Tags](guide:accounting/tags). **Filter** narrows
@@ -151,7 +152,7 @@ For companies that trade in other currencies (the demo company sells to Hamburg 
 
 ## Export and save
 
-Every report on this page has **Download CSV**, **Download Excel** and **Print or save as PDF**, with its filters.
+Every report on this page has **Export** (**Download CSV** and **Download Excel**) and **Print**, with its filters.
 The analysis reports, the lists, inventory valuation, stock movement, stock ageing and profit by location, class or
 project can also be saved and scheduled. See [Custom and saved reports](guide:reports/custom-and-saved-reports).
 

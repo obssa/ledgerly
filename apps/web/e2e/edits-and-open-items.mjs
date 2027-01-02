@@ -80,6 +80,9 @@
 //   T. A currency with every amount (2 Jan 2027), also in a company with one: the code inside the deposit's cash
 //      back field, in the Amount, Debit and Credit headings of the deposit, journal and invoice forms, before the
 //      deposit's Total banked, and once under the title of a page whose figures are all in it. It saves nothing.
+//   U. A report's toolbar (2 Jan 2027): on Profit and loss at 1280 by 800 the report's own heading is inside the
+//      first screen; Period, Compare, Filter and View each open one panel, which runs the report with what was chosen
+//      in all of them; on a phone no panel leaves the screen. It saves nothing.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -238,9 +241,14 @@ async function openFilter() {
   await page.evaluate(() => { for (const d of document.querySelectorAll("details[data-filter]")) d.open = true; });
 }
 
-/** A period form's button (Run report): the page opens again with what was chosen. */
+/**
+ * A period form's button (Run report): the page opens again with what was chosen. In a report's toolbar every panel
+ * ends with one: that of the panel now open, else the period's, opened for it.
+ */
 async function runReport() {
-  await $('form[aria-label="Report period"], form[aria-label="As of"]').first().locator('button[type="submit"]').click();
+  const buttons = $('form[aria-label="Report period"] button[type="submit"], form[aria-label="As of"] button[type="submit"]');
+  if (!(await buttons.count())) await $('[data-assist="report-period"] > summary').first().click();
+  await buttons.first().click();
   await page.waitForURL((u) => u.searchParams.has("shown"));
   await landed();
 }
@@ -571,7 +579,7 @@ try {
     await page.waitForURL((u) => u.searchParams.has("item") && u.searchParams.has("warehouse"));
     await landed();
     // The Document column names the invoice of each move: ticked under Customize.
-    await $("summary").filter({ hasText: "Customize: columns" }).click();
+    await $('[data-assist="customize-columns"] > summary').click();
     await $('input[name="col"][value="document"]').check();
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await page.waitForURL((u) => u.searchParams.get("customize") === "1");
@@ -1862,6 +1870,81 @@ try {
     const said = await $("[data-page-title] [data-amounts-in]").first().innerText().catch(() => "");
     check(tidy(said) === `Amounts in ${code}`, `the fixed assets page says "${tidy(said)}" under its title, not Amounts in ${code}`);
     return `${code} inside the deposit's cash back field, in the Amount, Debit and Credit headings, on Total banked, and under the Fixed assets title`;
+  });
+
+  // ----- U. A report's toolbar: the report straight away, and every panel runs it -----
+
+  await step("U1", "Profit and loss: the report's heading is in the first screen, each of the toolbar's panels runs the report, and a panel stays on a phone's screen", async () => {
+    const wide = page.viewportSize();
+    const heading = () => $('section[aria-label="Profit and loss statement"] .report-header h2').first();
+    const button = (label) => $("[data-report-bar] details[data-bar-panel] > summary").filter({ hasText: new RegExp(`^${label}`) }).first();
+    const panels = () => $("[data-report-bar] .bar-panel");
+    const press = async (label) => {
+      await button(label).click();
+      await page.waitForTimeout(250);
+      check((await panels().count()) === 1, `with ${label} pressed, ${await panels().count()} panels are open, not one`);
+    };
+    const run = async (label) => {
+      // The address may hold "shown" from the run before: wait for the page itself to open again.
+      await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), panels().first().locator('button[type="submit"]').click()]);
+      await landed();
+      check(new URL(page.url()).searchParams.has("shown"), `${label}'s Run report did not send the form: ${page.url()}`);
+      check((await panels().count()) === 0, `after Run report in ${label}, a panel still lies over the report`);
+    };
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open("/reports");
+      const box = await heading().boundingBox();
+      check(box && box.y >= 0 && box.y + Math.min(box.height, 60) <= 800, `the report's heading is not in the first screen: ${JSON.stringify(box)}`);
+
+      await press("Period");
+      await $("#range").selectOption("this_fiscal_year");
+      await run("Period");
+      check(new URL(page.url()).searchParams.get("range") === "this_fiscal_year", `Period did not run the report for this fiscal year: ${page.url()}`);
+      check(/This fiscal year/.test(await textOf(button("Period"))), `the Period button says "${await textOf(button("Period"))}"`);
+
+      await press("Compare");
+      await $("#c1").selectOption({ index: 1 });
+      await run("Compare");
+      const q = new URL(page.url()).searchParams;
+      check(q.get("c1") && q.get("range") === "this_fiscal_year", `Compare lost the period or its own choice: ${page.url()}`);
+      check(!/None/.test(await textOf(button("Compare"))), `the Compare button says "${await textOf(button("Compare"))}" with a comparison shown`);
+
+      await press("Filter");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(250);
+      check((await panels().count()) === 0, "Escape does not close the Filter panel");
+      await press("Filter");
+      await run("Filter");
+      check(new URL(page.url()).searchParams.get("c1") === q.get("c1"), `Filter lost the comparison: ${page.url()}`);
+
+      await press("View");
+      await $("#by").selectOption("month");
+      await run("View");
+      check(new URL(page.url()).searchParams.get("by") === "month", `View did not run the report by month: ${page.url()}`);
+      check(/Months/.test(await textOf(button("View"))), `the View button says "${await textOf(button("View"))}"`);
+
+      // All reports and Export open from the title row, over the page.
+      await open("/reports");
+      await $('[data-assist="all-reports"]').click();
+      check(await $('nav[aria-label="Reports by accounting cycle"] a[href="/reports/balance-sheet"]').count(), "All reports does not list the balance sheet");
+      await $('[data-assist="export-menu"]').click();
+      await page.waitForTimeout(250);
+      check(!(await $('nav[aria-label="Reports by accounting cycle"]').count()), "All reports stays open under Export");
+      for (const what of ["Save this report", "Download CSV", "Download Excel"]) check(await $('[data-assist="report-export"] a').filter({ hasText: what }).count(), `Export does not offer ${what}`);
+
+      // A phone: no panel reaches past the screen's sides.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open("/reports");
+      for (const label of ["Period", "Compare", "Filter", "View"]) {
+        await press(label);
+        const p = await panels().first().boundingBox();
+        check(p && p.x >= 0 && p.x + p.width <= 391, `on a phone the ${label} panel leaves the screen: ${JSON.stringify(p)}`);
+      }
+      return `the heading ${Math.round(box.y)} px down a screen of 800; Period, Compare, Filter and View each ran the report and kept the others' choices`;
+    } finally {
+      await page.setViewportSize(wide);
+    }
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

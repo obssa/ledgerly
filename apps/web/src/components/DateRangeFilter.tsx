@@ -22,7 +22,7 @@ function Kept({ keep, fields = [] }: { keep?: Keep; fields?: string[] }) {
  * underneath a plain GET form, so it works without JavaScript; `shown` tells the server which preset the page was
  * showing, so typed dates count as Custom and a newly picked preset wins (lib/periodParams.ts).
  */
-export async function DateRangeFilter({ picked, keep, fields, allowed, label = "Report period", button = "Run report", children }: {
+export async function DateRangeFilter({ picked, keep, fields, allowed, label = "Report period", button = "Run report", bar, children }: {
   picked: { preset: RangePreset; from: string | null; to: string | null };
   keep?: Keep;
   /** Names of the fields passed as children, so they are not also kept as hidden inputs. */
@@ -30,30 +30,33 @@ export async function DateRangeFilter({ picked, keep, fields, allowed, label = "
   allowed?: readonly RangePreset[];
   label?: string;
   button?: string;
+  /** In a report's toolbar (components/report/ReportBar): every child is a panel with its own Run report. */
+  bar?: boolean;
   children?: React.ReactNode;
 }) {
   const ctx = await getPeriodContext();
   const options = RANGE_PRESETS.filter((p) => !allowed || allowed.includes(p.key)).map((p) => ({ key: p.key, label: p.label, group: p.group }));
   return (
-    <PeriodForm kind="range" options={options} picked={picked} ctx={ctx} label={label} button={button} kept={<Kept keep={keep} fields={fields} />}>
+    <PeriodForm kind="range" options={options} picked={picked} ctx={ctx} label={label} button={button} bar={bar} kept={<Kept keep={keep} fields={fields} />}>
       {children}
     </PeriodForm>
   );
 }
 
 /** A report at one date: Today, End of last month, End of this quarter … or a date of your own. */
-export async function AsOfFilter({ picked, keep, fields, label = "As of", button = "Run report", children }: {
+export async function AsOfFilter({ picked, keep, fields, label = "As of", button = "Run report", bar, children }: {
   picked: { preset: AsOfPreset; asOf: string };
   keep?: Keep;
   fields?: string[];
   label?: string;
   button?: string;
+  bar?: boolean;
   children?: React.ReactNode;
 }) {
   const ctx = await getPeriodContext();
   return (
     <PeriodForm kind="as_of" options={AS_OF_PRESETS.map((p) => ({ key: p.key, label: p.label }))} picked={{ preset: picked.preset, asOf: picked.asOf }} ctx={ctx}
-      label={label} button={button} kept={<Kept keep={keep} fields={fields} />}>
+      label={label} button={button} bar={bar} kept={<Kept keep={keep} fields={fields} />}>
       {children}
     </PeriodForm>
   );

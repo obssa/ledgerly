@@ -30,6 +30,8 @@ import { BackToReport, DrillAmount } from "@/components/DrillAmount";
 import { safeBack } from "@/lib/drill";
 import { ageingDetailHref } from "@/lib/reportDrills";
 import { LedgerAgreement } from "@/components/LedgerAgreement";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 type Query = Record<string, string | string[] | undefined>;
 const KIND = {
@@ -112,33 +114,39 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   return (
     <>
       <PageTitle title={`${k.short} ageing ${detail ? "detail" : "summary"}`}
-        actions={<ExportLink report={k.report} params={keep} />} />
+        actions={<ExportLink nav={detail ? `${k.path}?view=detail` : k.path} report={k.report} params={keep} />} />
       {ageing === null ? (
         <Card><p className="text-sm text-muted">Not available in the demo.</p></Card>
       ) : (
         <>
           {detail && <BackToReport back={back} />}
-          <Segmented label="View" items={[
-            { key: "summary", href: href({ view: undefined, cols: undefined, group: undefined, contact_id: undefined, age: undefined, back: undefined }), label: "Summary", active: !detail },
-            { key: "detail", href: href({ view: "detail" }), label: "Detail", active: detail },
-            ...(chaseOffered ? [{ key: "chase", href: `${k.path}?view=chase`, label: "Who to chase first", active: false }] : []),
-          ]} />
-          <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...filterFields(k.report)]} label="Days late counted at">
-            <div><label className="field-label" htmlFor="interval">Days per ageing period</label>
-              <input className="field w-[110px]" id="interval" name="interval" type="number" min={1} max={365} defaultValue={periods.interval} /></div>
-            <div><label className="field-label" htmlFor="periods">Number of periods</label>
-              <input className="field w-[110px]" id="periods" name="periods" type="number" min={2} max={12} defaultValue={periods.periods} /></div>
-            {!detail && <CompareFilter slots={cmp.slots} diff={diff} asOf />}
-            <FilterFields report={k.report} filters={pf.filters} choices={pf.choices} />
-          </AsOfFilter>
+          <ReportBar>
+            <Segmented label="View" size="sm" className="!mb-0" items={[
+              { key: "summary", href: href({ view: undefined, cols: undefined, group: undefined, contact_id: undefined, age: undefined, back: undefined }), label: "Summary", active: !detail },
+              { key: "detail", href: href({ view: "detail" }), label: "Detail", active: detail },
+              ...(chaseOffered ? [{ key: "chase", href: `${k.path}?view=chase`, label: "Who to chase first", active: false }] : []),
+            ]} />
+            <AsOfFilter bar picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...filterFields(k.report)]} label="Days late counted at">
+              {!detail && <CompareFilter slots={cmp.slots} diff={diff} asOf />}
+              <FilterFields report={k.report} filters={pf.filters} choices={pf.choices} />
+              <BarPanel label="View" value={`${periods.periods} periods of ${periods.interval} days`} assist="report-view">
+                <div className={PANEL_ROW}>
+                  <div><label className="field-label" htmlFor="interval">Days per ageing period</label>
+                    <input className="field w-[110px]" id="interval" name="interval" type="number" min={1} max={365} defaultValue={periods.interval} /></div>
+                  <div><label className="field-label" htmlFor="periods">Number of periods</label>
+                    <input className="field w-[110px]" id="periods" name="periods" type="number" min={2} max={12} defaultValue={periods.periods} /></div>
+                </div>
+              </BarPanel>
+            </AsOfFilter>
+            {detail && (
+              <ColumnCustomizer defs={AGE_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })}
+                resetHref={href({ cols: undefined, group: undefined })} summary="Customize: columns and grouping">
+                <div><label className="field-label" htmlFor="group">Group by</label>
+                  <select className="field" id="group" name="group" defaultValue={group}>{AGE_GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+              </ColumnCustomizer>
+            )}
+          </ReportBar>
           <FilterChips chips={pf.chips} href={filterHref} clear={filterHref({})} />
-          {detail && (
-            <ColumnCustomizer defs={AGE_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })}
-              resetHref={href({ cols: undefined, group: undefined })} summary="Customize: columns and grouping">
-              <div><label className="field-label" htmlFor="group">Group by</label>
-                <select className="field" id="group" name="group" defaultValue={group}>{AGE_GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-            </ColumnCustomizer>
-          )}
           {(only.contactId || only.age) && (
             <ul className="mb-3 flex flex-wrap items-center gap-2 print:hidden" aria-label="Filters on this list">
               {only.contactId && <li className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13px]"><span>{k.partyWord}: {onlyName}</span>

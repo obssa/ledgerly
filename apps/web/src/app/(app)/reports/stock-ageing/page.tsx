@@ -10,9 +10,10 @@ import { STOCK_BANDS } from "@/lib/reports";
 import { DrillAmount } from "@/components/DrillAmount";
 import { binCardHref, oneWarehouse } from "@/lib/reportDrills";
 import { asOfQuery } from "@/lib/periodParams";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Stock ageing" };
 
@@ -32,13 +33,14 @@ export default async function StockAgeingPage({ searchParams }: PageProps<"/repo
 
   return (
     <>
-      <PageTitle title="Stock ageing" actions={<ExportLink report="stock-ageing" params={{ as_of: asOf, range: at.picked.preset, ...pf.query }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={filterFields("stock-ageing")}>
-        <FilterFields report="stock-ageing" filters={pf.filters} choices={pf.choices} />
-      </AsOfFilter>
+      <PageTitle title="Stock ageing" actions={<ExportLink nav="/reports/stock-ageing" report="stock-ageing" params={{ as_of: asOf, range: at.picked.preset, ...pf.query }} />} />
+      <ReportBar>
+        <AsOfFilter bar picked={at.picked} keep={q} fields={filterFields("stock-ageing")}>
+          <FilterFields report="stock-ageing" filters={pf.filters} choices={pf.choices} />
+        </AsOfFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/stock-ageing", asOfQuery(at.picked), f)} clear={withFilters("/reports/stock-ageing", asOfQuery(at.picked), {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/stock-ageing" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, or for that date.</p> : (
           <div className="min-w-0 flex-[4_1_560px]">
             <div className="mb-4 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]">

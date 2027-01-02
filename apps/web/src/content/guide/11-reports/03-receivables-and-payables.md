@@ -11,7 +11,8 @@ you owe and when it is due. Use them each week to decide whom to chase and whom 
 What each customer owes, spread by how late it is.
 
 1. Go to **Reports › AR ageing summary**.
-2. In **Days late counted at**, keep **Today** or choose another date, and click **Run report**.
+2. It counts the days late at **Today**. For another date, click **As of**, choose it in **Days late counted at** and
+   click **Run report**.
 
 ![The AR ageing summary, one row per customer, with what is current and what is overdue](shot:reports-ar-ageing)
 
@@ -70,7 +71,7 @@ balance.
 
 ### Change the ageing periods
 
-1. In **Days per ageing period**, enter the length of each period, from 1 to 365 days (30 by default).
+1. Click **View**. In **Days per ageing period**, enter the length of each period, from 1 to 365 days (30 by default).
 2. In **Number of periods**, enter how many, from 2 to 12 (4 by default).
 3. Click **Run report**.
 
@@ -92,7 +93,7 @@ Rows are grouped by ageing period, then **Not applied** lists each credit note a
 balance** and **Currency**. When an item carries the customer's own number, **Reference** shows it beside **No.**. Click a number to open the invoice, credit note or payment. When the rows are grouped by
 customer, click a customer's name to open their statement.
 
-To change what you see, open **Customize: columns and grouping**:
+To change what you see, click **Columns**:
 
 1. Tick the columns to show. Others available include **Memo**, **Ageing period**, **Exchange rate**,
    **Location**, **Created by** and **Posted by**.
@@ -160,7 +161,7 @@ supplier's number R-100 and what is still owed on it.
 Every invoice not yet fully paid, grouped by customer.
 
 1. Open **All reports** and click **Open invoices** (under Transactions).
-2. It opens on **All dates**. Narrow the **Report period** if you want. To see one customer's, or only invoices over
+2. It opens on **All dates**. Click **Period** to narrow it if you want. To see one customer's, or only invoices over
    an amount, click **Filter** and choose a **Name** or type an **Amount from** (see
    [Filter a report](guide:reports/running-reports#filter-a-report)).
 3. Click **Run report**.
@@ -182,7 +183,7 @@ ref.** Open **All reports** and click **Unpaid bills**. It works like open invoi
 Does Accounts receivable (and Accounts payable) agree with the open items behind it?
 
 1. Open **All reports** and click **Payables and receivables check** (under Ledger and trial balance).
-2. Choose the date and click **Run report**.
+2. Click **As of**, choose the date and click **Run report**.
 
 For each account the report shows the balance in the ledger, the open items (what is owed less credits not applied)
 and the difference. A revaluation of foreign balances dated on the report's date is shown on its own row,
@@ -225,8 +226,8 @@ How to clear each finding:
 | A name's balance differs from their open items | Open their statement and compare it with the lines listed; an entry made before open items were kept is usually the cause. Ask your accountant before correcting it |
 
 The report itself only shows; it changes nothing. It is also an item of the month-end checklist (see
-[Close the books](guide:accounting/close-the-books)). It has **Download CSV**, **Download Excel** and **Print or save
-as PDF**, like the other reports.
+[Close the books](guide:accounting/close-the-books)). It has **Export** and **Print**, like the other
+reports.
 
 ## The same balance everywhere
 
@@ -239,7 +240,7 @@ ledger today, in the same one line as the aged reports. See [Customers](guide:sa
 
 ## Customize, sort and group the lists
 
-Open invoices, unpaid bills and the other transaction lists have **Customize: columns, sort and grouping**:
+Open invoices, unpaid bills and the other transaction lists have a **Columns** button. Its panel sets:
 
 | Setting | Choices |
 | --- | --- |

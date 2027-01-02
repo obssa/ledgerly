@@ -5,6 +5,7 @@ import { sourceHref } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
+import { ReportBar } from "@/components/report/ReportBar";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { chooseColumns, rightAligned, withoutEmpty, withoutUnusedForeign } from "@/lib/columns";
@@ -73,11 +74,13 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
         title={data.from <= OPEN_FROM && data.to >= OPEN_TO ? <>Statement · All dates</>
           : <>Statement · {data.from <= OPEN_FROM ? "from the beginning" : <span className="num"><Dt v={data.from} /></span>} to {data.to >= OPEN_TO ? "now" : <span className="num"><Dt v={data.to} /></span>}</>}
         actions={<ExportLink report={payable ? "supplier-statement" : "customer-statement"} params={{ ...exportPeriod(period.picked), ...pf.query, contact_id: id }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={filterFields(report)}>
-        <FilterFields report={report} filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={filterFields(report)}>
+          <FilterFields report={report} filters={pf.filters} choices={pf.choices} />
+        </DateRangeFilter>
+        <ColumnCustomizer defs={defs} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters(`${base}/statement`, here, f)} clear={withFilters(`${base}/statement`, here, {})} />
-      <ColumnCustomizer defs={defs} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
       <Card className="max-w-[1100px]" label="Statement">
         <ReportHeader title={title} period={rangeLabel(period.picked, period.ctx)} filters={[`${payable ? "Supplier" : "Customer"}: ${who.name}`, who.tax_id ? `TIN ${who.tax_id}` : null, ...pf.labels]} />
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>

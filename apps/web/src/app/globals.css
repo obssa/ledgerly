@@ -95,6 +95,58 @@ fieldset {
 }
 
 @layer components {
+  /*
+   * A report's toolbar (components/report): one row of buttons, each opening its panel under the row. The panel hangs
+   * from the bar, whose width it never passes, so it stays on the screen whichever button opened it (DismissMenus
+   * puts a narrow one under its button). The report's form
+   * lays no box of its own inside a bar: its panels stand in the row beside Columns and Find a number.
+   */
+  .report-bar {
+    @apply relative mb-3 print:hidden;
+  }
+  .report-bar-row {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  form[data-period-form] {
+    @apply relative mb-4 flex flex-wrap items-end gap-2.5 print:hidden;
+  }
+  .report-bar-row > form[data-period-form] {
+    display: contents;
+  }
+  .bar-button {
+    @apply inline-flex min-h-10 cursor-pointer select-none list-none items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#d3dbd7] bg-surface px-3 text-[13.5px] text-ink hover:border-[#b9c9c3] hover:bg-canvas;
+  }
+  .bar-button::-webkit-details-marker {
+    display: none;
+  }
+  details[data-bar-panel][open] > .bar-button {
+    @apply border-brand bg-[#f0faf7];
+  }
+  .bar-label {
+    @apply font-semibold;
+  }
+  .bar-value {
+    @apply max-w-[16rem] truncate text-muted;
+  }
+  .bar-count {
+    @apply inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold leading-5 text-white;
+  }
+  .bar-panel {
+    @apply absolute left-0 top-full z-30 mt-1.5 max-h-[min(72dvh,620px)] w-max max-w-full overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-[0_16px_48px_rgba(12,36,32,0.18)];
+  }
+  .bar-panel-wide {
+    @apply right-0 w-auto;
+  }
+  .bar-panel-foot {
+    @apply mt-4 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3;
+  }
+  /* A menu of the title row (All reports, Export): it hangs from the row's right end, inside the row's width. */
+  [data-page-title] {
+    @apply relative;
+  }
+  .title-menu-panel {
+    @apply absolute right-0 top-full z-40 mt-1.5 max-h-[min(72dvh,640px)] max-w-full overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 text-left shadow-[0_16px_48px_rgba(12,36,32,0.18)];
+  }
   .btn {
     @apply inline-flex min-h-10 whitespace-nowrap items-center justify-center gap-1.5 rounded-[10px] border border-[#d3dbd7] bg-surface px-3.5 text-sm font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(14,26,23,0.05)] transition-colors hover:border-[#aab8b2] hover:bg-[#fbfcfb] disabled:cursor-not-allowed disabled:opacity-60;
   }

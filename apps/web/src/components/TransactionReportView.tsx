@@ -7,7 +7,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { isDateKey, isMomentKey, withoutEmpty, withoutUnusedForeign } from "@/lib/columns";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
-import { ExportLink, ReportsNav } from "@/app/(app)/reports/ReportsNav";
+import { ExportLink } from "@/app/(app)/reports/ReportsNav";
 import { FilterChips, FilterFields, filterNames } from "@/components/ReportFilters";
 import { ALL_FILTER_FIELDS, apiQuery, customizeKeep, filterChips, filterQuery, pickFilters, withFilters } from "@/lib/reportFilters";
 import { getFilterChoices, getReportPeriod, getTransactionReport } from "@/lib/data";
@@ -19,6 +19,8 @@ import {
   COLUMNS, FOREIGN, GROUPS, THEIR_NUMBERS, TX_REPORTS, column, customQuery, groupRows, isMoney, pickColumns, pickGroup, pickSort, sortRows, statusLabel,
   totals, typeLabel, type TxColumn, type TxLine, type TxReport, type TxRow,
 } from "@/lib/transactionColumns";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 type Query = Record<string, string | string[] | undefined>;
 const STATUSES = [["", "All but void"], ["open", "Open"], ["overdue", "Overdue"], ["paid", "Paid"], ["draft", "Draft or awaiting approval"], ["void", "Void"]] as const;
@@ -72,29 +74,31 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
 
   return (
     <>
-      <PageTitle title={def.title} actions={<ExportLink report={report} params={{ ...exportPeriod(period.picked), ...chosen }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ ...custom }} fields={["status", ...ALL_FILTER_FIELDS]}>
-        <FilterFields report={report} filters={filters} choices={choices} />
-        {def.statuses && (
-          <div><label className="field-label" htmlFor="status">Status</label>
-            <select className="field" id="status" name="status" defaultValue={status}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-        )}
-      </DateRangeFilter>
+      <PageTitle title={def.title} actions={<ExportLink nav={`/reports/${report}`} report={report} params={{ ...exportPeriod(period.picked), ...chosen }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={{ ...custom }} fields={["status", ...ALL_FILTER_FIELDS]}>
+          <FilterFields report={report} filters={filters} choices={choices} />
+          {def.statuses && (
+            <BarPanel label="View" value={STATUSES.find(([v]) => v === (status ?? ""))?.[1]} assist="report-view">
+              <label className="field-label" htmlFor="status">Status</label>
+              <select className="field" id="status" name="status" defaultValue={status}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            </BarPanel>
+          )}
+        </DateRangeFilter>
+        <ColumnCustomizer defs={COLUMNS} cols={cols} keep={{ ...periodQuery(period.picked), status: status || undefined, ...customizeKeep(report, filters) }}
+          moveHref={(next) => link({ cols: next.join(",") })} resetHref={withFilters(path, { ...periodQuery(period.picked), status: status || undefined }, filters)}
+          summary="Customize: columns, sort and grouping">
+          <div><label className="field-label" htmlFor="sort">Sort by</label>
+            <select className="field" id="sort" name="sort" defaultValue={sort.sort}>{COLUMNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
+          <div><label className="field-label" htmlFor="dir">Order</label>
+            <select className="field" id="dir" name="dir" defaultValue={sort.dir}><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+          <div><label className="field-label" htmlFor="group">Group by</label>
+            <select className="field" id="group" name="group" defaultValue={group}>{GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+        </ColumnCustomizer>
+      </ReportBar>
       <FilterChips chips={chips} href={(f) => withFilters(path, here, f)} clear={withFilters(path, here, {})} />
 
-      <ColumnCustomizer defs={COLUMNS} cols={cols} keep={{ ...periodQuery(period.picked), status: status || undefined, ...customizeKeep(report, filters) }}
-        moveHref={(next) => link({ cols: next.join(",") })} resetHref={withFilters(path, { ...periodQuery(period.picked), status: status || undefined }, filters)}
-        summary="Customize: columns, sort and grouping">
-        <div><label className="field-label" htmlFor="sort">Sort by</label>
-          <select className="field" id="sort" name="sort" defaultValue={sort.sort}>{COLUMNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
-        <div><label className="field-label" htmlFor="dir">Order</label>
-          <select className="field" id="dir" name="dir" defaultValue={sort.dir}><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
-        <div><label className="field-label" htmlFor="group">Group by</label>
-          <select className="field" id="group" name="group" defaultValue={group}>{GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-      </ColumnCustomizer>
-
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current={`/reports/${report}`} />
         <Card className="!p-2 min-w-0 flex-[4_1_560px]" label={def.title}>
           {!data ? <p className="p-3 text-[14px] text-muted">Not available in the demo or for your role, or a choice of the filter is not this company&rsquo;s.</p> : (
             <>

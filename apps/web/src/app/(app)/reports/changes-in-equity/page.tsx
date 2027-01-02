@@ -9,12 +9,13 @@ import { getChangesInEquity, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { DrillAmount } from "@/components/DrillAmount";
 import { equityHref } from "@/lib/reportDrills";
 import { periodQuery } from "@/lib/periodParams";
 import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
 import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Changes in equity" };
 
@@ -40,15 +41,16 @@ export default async function ChangesInEquityPage({ searchParams }: PageProps<"/
 
   return (
     <>
-      <PageTitle title="Changes in equity" actions={<ExportLink report="changes-in-equity" params={{ ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={[...COMPARE_FIELDS, ...filterFields("changes-in-equity")]}>
-        <CompareFilter slots={cmp.slots} diff={diff} />
-        <FilterFields report="changes-in-equity" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <PageTitle title="Changes in equity" actions={<ExportLink nav="/reports/changes-in-equity" report="changes-in-equity" params={{ ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={[...COMPARE_FIELDS, ...filterFields("changes-in-equity")]}>
+          <CompareFilter slots={cmp.slots} diff={diff} />
+          <FilterFields report="changes-in-equity" filters={pf.filters} choices={pf.choices} />
+        </DateRangeFilter>
+        <FindNumber />
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/changes-in-equity", kept, f)} clear={withFilters("/reports/changes-in-equity", kept, {})} />
-      <FindNumber />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/changes-in-equity" />
         {!soce ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label="Statement of changes in equity">
             <ReportHeader title="Statement of changes in equity" period={rangeLabel(period.picked, period.ctx)} filters={[`Profit for the period ${formatAmount(soce.net_profit)}`, lines ? "Equity at the end of each period" : null, comparedWith, ...pf.labels]} />

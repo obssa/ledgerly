@@ -4,8 +4,19 @@ summary: Find any report, choose its period, compare it with other periods, filt
 ---
 
 Every report in Evenbooks is read from your books the moment you open it, so it is always up to date. All reports work
-the same way: you choose a period (or a date), add comparisons and filters if you want them, and click **Run report**.
+the same way: one row of buttons above the report says what it shows, and each button opens a panel where you change it.
 This page explains those shared controls once; the following pages describe each report.
+
+| Button | What it opens |
+| --- | --- |
+| **Period** (or **As of**) | The dates the report covers. |
+| **Compare** | Up to three other periods beside it. |
+| **Filter** | Fewer lines: one customer, one account, an amount. The number on it is how many filters are in use. |
+| **View** | How it is laid out, such as **Rows**, **Account codes**, **Display columns by** or the accounting basis. |
+| **Columns** | Which columns a list shows, and their order. |
+
+Every panel ends with **Run report**, which applies what you chose in all of them. To close a panel without running the
+report, press <kbd>Esc</kbd> or click anywhere else. A report shows only the buttons it has a use for.
 
 ## Find a report
 
@@ -14,9 +25,8 @@ There are three ways to open a report:
 - **The sidebar**: go to **Reports**. The most used reports are tabs along the top: **Profit and loss**, **Balance
   sheet**, **Cash flow**, **Trial balance**, **General ledger**, **AR ageing summary**, **AP ageing summary**, **Cash
   forecast**, **Financial health**, **Changes**, **Budget vs actuals** and **Saved reports**.
-- **All reports**: on any report, click **All reports** (the bar above the report) and then **Show**. Every report is
-  listed, grouped by stage of the accounting cycle: Financial statements, Ledger and trial balance, Transactions,
-  Banking, Customers and suppliers, Inventory and assets, Foreign currency, Tax, Audit, Saved and Management. Under
+- **All reports**: on any report, click **All reports** at the top right. Every report is listed,
+  grouped by stage of the accounting cycle: Financial statements, Ledger and trial balance, Transactions, Banking, Customers and suppliers, Inventory and assets, Foreign currency, Tax, Audit, Saved and Management. Under
   **Banking** are **Reconciliation reports** (see [Reconcile](guide:banking/reconcile#find-a-reconciliation-report))
   and the **Bank register**.
 - **Search**: press <kbd>Ctrl</kbd> <kbd>K</kbd> and type part of the name, for example "ageing" or "trial".
@@ -25,9 +35,9 @@ There are three ways to open a report:
 
 ## Choose the period
 
-Most reports cover a period. Above the report:
+Most reports cover a period. The **Period** button says which, for example **This fiscal year to date**. To change it:
 
-1. In **Report period**, choose a preset. They are grouped: **Days**, **Weeks**, **Months**, **Quarters**, **Years**,
+1. Click **Period**, and in **Report period** choose a preset. They are grouped: **Days**, **Weeks**, **Months**, **Quarters**, **Years**,
    **Fiscal** (your fiscal year and quarters), **Rolling** (such as **Last 30 days** or **Last 12 months**) and
    **Since** (such as **Since 90 days ago**). **All dates** is everything.
 2. Or type dates in **From** and **To**: the preset changes to **Custom** by itself.
@@ -49,7 +59,7 @@ The profit and loss, balance sheet, cash flow, changes in equity, AR and AP agei
 analysis, profit by location, class or project, profit by tag, inventory valuation, trial balance and the custom report
 can be compared with up to three other periods.
 
-1. Click **Compare with** to open it.
+1. Click **Compare**. The button says what is compared now, or **None**.
 2. In **Compare with**, choose a quick choice: **Previous period**, **Same period last year** or **Same period two
    years ago**. For a report at a date: **A month earlier**, **A quarter earlier**, **A year earlier** or **Two years
    earlier**. You can also choose any preset, or **Custom dates** and type them in **From (custom)** and **To
@@ -62,16 +72,16 @@ can be compared with up to three other periods.
 The profit and loss opens already compared with the **Previous period**; choose **No comparison** to remove it. The
 other reports open without a comparison.
 
-![The profit and loss with Compare with open, comparing the period with the same period last year](shot:reports-compare)
+![The profit and loss with Compare open, comparing the period with the same period last year](shot:reports-compare)
 
 ## Filter a report
 
-Every report you might want to narrow has a **Filter** button in its period form: the financial statements, the ageing
+Every report you might want to narrow has a **Filter** button beside its period: the financial statements, the ageing
 reports and statements, the bank register, the sales and purchases analyses, the stock reports, profit by tag and by
 location, class or project, the custom report, budget vs actuals, the exchange gains, the audit log, **Changes**, the
 tax worksheets, and the ledger and list reports.
 
-1. Click **Filter**. The filters that report takes open under the period.
+1. Click **Filter**. The filters that report takes open under the button.
 2. Fill in the ones you want. In **Account**, **Name** and **Transaction type**, hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on
    a Mac) to choose several.
 3. Click **Run report**.
@@ -80,7 +90,7 @@ Each filter in use shows as a chip above the report, such as **No. INV-0012** or
 **Filter** shows how many are in use. Click the **×** on a chip to take that filter away, or **Clear all** to take them
 all away. The filters are in the page's address, so a bookmark or a link you send opens the report filtered the same
 way. They are printed under the report's title, written at the top of the CSV and the Excel file, and kept by
-**Customize** and **Save**.
+**Columns** and **Save this report**.
 
 ### What each report can be filtered by
 
@@ -172,12 +182,12 @@ On the profit and loss, balance sheet, trial balance, cash flow and changes in e
 ### Find a number
 
 A statement is never filtered down to one document. To see what one invoice, bill or journal did, type its number in
-**Find a number** above the statement and click **Open in the general ledger**: the general ledger opens on that
-number, for all dates.
+**Find a number**, at the right of the buttons above the statement, and click **Find**: the general ledger opens on
+that number, for all dates.
 
 ## Accrual or cash basis
 
-The profit and loss can be shown two ways. Below the period form, click:
+The profit and loss can be shown two ways. The **View** button says which. Click it, then:
 
 - **Accrual**: income when you invoice and expenses when you are billed.
 - **Cash basis**: income and expenses when the money moved: invoices and bills as they are paid, cash sales and
@@ -206,14 +216,14 @@ moved the profit to see the customers or suppliers behind the change and the lar
 
 ## Export, print and save
 
-Every report has these buttons at the top right (the bank register is printed from its page):
+Every report has **Export** and **Print** at the top right (the bank register is printed from its page):
 
 | Button | What you get |
 | --- | --- |
-| **Save** | Keeps the report with its period and options, to open again or have emailed. See [Custom and saved reports](guide:reports/custom-and-saved-reports). |
-| **Download CSV** | A CSV file for any spreadsheet program. Amharic names display correctly. |
-| **Download Excel** | An Excel workbook. Dates are real dates in your date format (as text if you use the Ethiopian calendar). |
-| **Print or save as PDF** | Your browser's print window. Choose your printer, or **Save as PDF**. |
+| **Export**, then **Save this report** | Keeps the report with its period and options, to open again or have emailed. See [Custom and saved reports](guide:reports/custom-and-saved-reports). |
+| **Export**, then **Download CSV** | A CSV file for any spreadsheet program. Amharic names display correctly. |
+| **Export**, then **Download Excel** | An Excel workbook. Dates are real dates in your date format (as text if you use the Ethiopian calendar). |
+| **Print** | Your browser's print window. Choose your printer, or **Save as PDF**. |
 
 The files and the printout open with the same header as the screen (your logo and company name, the report, the period
 and any filters) and end with the footer (the basis, the currency and when it was prepared). Every download and print

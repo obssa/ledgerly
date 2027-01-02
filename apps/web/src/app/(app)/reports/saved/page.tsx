@@ -46,9 +46,8 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
 
   return (
     <>
-      <PageTitle title="Saved and scheduled reports" />
+      <PageTitle title="Saved and scheduled reports" actions={<ReportsNav current="/reports/saved" />} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/saved" />
         {saved === null ? <p className="text-[14px] text-muted">Not available in the demo, or for your role.</p> : (
           <div className="min-w-0 flex-[4_1_560px]">
             <Card className="mb-4" label={editing ? `Change ${editing.name}` : initial.report ? "Save this report" : "Save a report"}>

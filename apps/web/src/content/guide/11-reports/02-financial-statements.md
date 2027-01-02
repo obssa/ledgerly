@@ -19,7 +19,8 @@ your auditor.
 Income less costs for a period: did the business make money?
 
 1. Go to **Reports › Profit and loss**.
-2. Choose the **Report period** (it opens on **This fiscal year to date**) and click **Run report**.
+2. It opens on **This fiscal year to date**. To change it, click **Period**, choose the **Report period** and click
+   **Run report**.
 
 ![The profit and loss for the fiscal year to date, with gross and net margin beside it](shot:reports-profit-and-loss)
 
@@ -27,30 +28,31 @@ The statement shows income, cost of sales, gross profit, expenses and net profit
 compared with the previous period of the same length, with a **% change** column. Beside it, **Gross margin** and
 **Net margin** show each as a percentage of income.
 
-To see the period alone, open **Compare with**, choose **No comparison** and click **Run report**.
+To see the period alone, click **Compare**, choose **No comparison** and click **Run report**. The other options are
+under **View** and **Filter**:
 
 | Option | What it does |
 | --- | --- |
 | **Display columns by** | **Total only** (one column), or a column per **Months**, **Quarters** or **Years**, or per **Customers and suppliers**, **Locations**, **Classes** or **Projects**. Up to 60 columns. |
 | **% of income** | Adds a column with each line as a share of income. |
-| **Compare with** | Up to three other periods, with change columns. Only with **Total only**. |
+| **Compare** | Up to three other periods, with change columns. Only with **Total only**. |
 | **Accrual** / **Cash basis** | When income and expenses count. Only with **Total only**. It opens on the basis set in **Settings › Accounting**, **Profit and loss defaults to**. |
 | **Transaction type** | Counts the income and expenses of one kind of transaction only, for example **Invoices**, **Expenses** or **Manual journals**. The report's heading says **Only:** and the type. The full list is in [Journal entries](guide:accounting/journal-entries#find-an-entry). |
 
 A closed year still shows the profit it made: the closing entries are left out.
 
 > [!TIP]
-> To see each branch side by side, choose **Display columns by › Locations**. To see one branch alone, choose it in
-> **Location** instead. The demo company has Addis Ababa head office and Hawassa branch.
+> To see each branch side by side, click **View** and choose **Display columns by › Locations**. To see one branch alone,
+> click **Filter** and choose it in **Location** instead. The demo company has Addis Ababa head office and Hawassa branch.
 
 ## Balance sheet
 
 What the business owns and owes at a date.
 
 1. Go to **Reports › Balance sheet**.
-2. Choose **As of** (it opens on **Today**).
-3. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with activity** or
-   **Accounts with a balance**.
+2. It opens on **Today**. For another date, click **As of** and choose it.
+3. Click **View**. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with
+   activity** or **Accounts with a balance**.
 4. Click **Run report**.
 
 The statement opens with your logo and company name, centred. Accounts are in the standard groups, each with its total:
@@ -86,8 +88,8 @@ Where cash came from and went in a period. Cash means your cash, bank and mobile
 yet banked.
 
 1. Go to **Reports › Cash flow**.
-2. Choose the **Report period** and click **Run report**.
-3. Choose the method:
+2. Click **Period**, choose the **Report period** and click **Run report**.
+3. Click **View** and choose the method:
    - **Indirect (from the profit)**: starts from the profit, adds back depreciation (a charge that used no cash) and
      shows the change in working capital, then investing (property, plant and equipment at cost) and financing
      (loans and capital).
@@ -102,7 +104,7 @@ moved. The class and location filter applies to the indirect method only.
 How equity moved over the period, by equity account.
 
 1. On any report, open **All reports** and click **Changes in equity** (under Financial statements).
-2. Choose the **Report period** and click **Run report**.
+2. Click **Period**, choose the **Report period** and click **Run report**.
 
 Each equity account shows **At the start**, **Movement** and **At the end**, with **Total equity** at the foot and
 the profit for the period printed under the title. Retained earnings include the profit, closed or not, so the total
@@ -114,7 +116,7 @@ period instead.
 All four statements and the notes behind them, on one page made for printing.
 
 1. On any report, open **All reports** and click **Statements and notes (to print)**.
-2. Choose the **Report period**, usually **Last fiscal year**, and click **Run report**.
+2. Click **Period**, choose the **Report period**, usually **Last fiscal year**, and click **Run report**.
 3. Click **Print or save as PDF**, and in your browser's print window choose your printer or **Save as PDF**.
 
 ![The statements and notes pack: a cover, the four statements and the notes](shot:reports-notes-pack)
@@ -149,12 +151,12 @@ Each statement has **Filter** in its period form, with **Kind of account**, **Ac
 - **One project**: choose it in **Project**; only the lines with the project are counted.
 
 Each filtered statement says above the figures that it is filtered and may not balance. To see what one document did,
-type its number in **Find a number** and click **Open in the general ledger**.
+type its number in **Find a number** and click **Find**.
 
 ## Export and save
 
-The profit and loss, balance sheet, cash flow and changes in equity each have **Save**, **Download CSV**, **Download
-Excel** and **Print or save as PDF**. The filters go with them: they are written under the title of the file and the
+The profit and loss, balance sheet, cash flow and changes in equity each have **Export** (**Save this report**,
+**Download CSV** and **Download Excel**) and **Print**. The filters go with them: they are written under the title of the file and the
 printout, and a saved statement opens with them. The statements and notes pack has **Print or save as PDF** only.
 
 ## Related

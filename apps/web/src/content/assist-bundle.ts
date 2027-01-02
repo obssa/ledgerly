@@ -10883,7 +10883,6 @@ export const ASSIST_SHOTS: Record<string, string> = {
  "tax-filing-calendar": "/tax",
  "tax-depreciation": "/fixed-assets/tax",
  "tax-einvoice-invoices": "/invoices",
- "reports-compare": "/reports?c1=previous_year",
  "reports-profit-and-loss": "/reports",
  "reports-balance-sheet": "/reports/balance-sheet",
  "reports-notes-pack": "/reports/notes-pack",

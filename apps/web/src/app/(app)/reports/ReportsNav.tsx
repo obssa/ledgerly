@@ -2,6 +2,8 @@ import Link from "@/components/Link";
 import { SAVEABLE } from "@/lib/saved-reports";
 import { PrintButton } from "./PrintButton";
 import { FoldLink } from "@/components/Fold";
+import { Icon } from "@/components/app-shell/Icon";
+import { MENU_ITEM } from "@/components/document/DocumentMenu";
 
 /** The reports, grouped by the accounting cycle; every entry is a page that exists. */
 const CYCLE: { stage: string; reports: [string, string][] }[] = [
@@ -30,24 +32,19 @@ const CYCLE: { stage: string; reports: [string, string][] }[] = [
     ["Project profitability", "/projects"], ["Review queue", "/journal/review"]] },
 ];
 
+const SUMMARY = "btn cursor-pointer list-none [&::-webkit-details-marker]:hidden";
+const CHEVRON = "size-3.5 rotate-90 text-muted group-open:-rotate-90";
+
 /**
- * Every report, grouped by the accounting cycle, as a row above the report that opens into the list: the report
- * keeps the whole width of the page (as a report list on a page of its own would). Closed, it says where
- * this report sits.
+ * Every report, grouped by the accounting cycle: **All reports**, a button in the report's title row that opens the
+ * list over the page, so the report itself starts right under the toolbar (1 Jan 2027). A <details>, so it opens
+ * without JavaScript; a click anywhere else or Escape closes it (DismissMenus). The report the page shows is marked.
  */
 export function ReportsNav({ current }: { current: string }) {
-  const group = CYCLE.find((g) => g.reports.some(([, href]) => href === current));
-  const here = group?.reports.find(([, href]) => href === current)?.[0];
   return (
-    <details className="group w-full basis-full rounded-[14px] border border-line bg-surface print:hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="font-semibold">All reports</span>
-          {group && here && <span className="text-muted"> · {group.stage} › {here}</span>}
-        </span>
-        <span className="shrink-0 text-[13px] font-semibold text-primary"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span></span>
-      </summary>
-      <nav aria-label="Reports by accounting cycle" className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 border-t border-line p-3">
+    <details data-menu="" className="group print:hidden">
+      <summary data-assist="all-reports" className={SUMMARY}>All reports<Icon name="chevron" className={CHEVRON} /></summary>
+      <nav aria-label="Reports by accounting cycle" className="title-menu-panel grid w-[min(64rem,100%)] grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-4 !p-3">
         {CYCLE.map((g) => (
           <div key={g.stage} className="mb-2">
             <div className="px-3 pb-1 pt-2 text-[13px] font-bold text-muted">{g.stage}</div>
@@ -62,8 +59,12 @@ export function ReportsNav({ current }: { current: string }) {
   );
 }
 
-/** A CSV or Excel download, or print and save as PDF, of the report as shown (each recorded in the audit log), and saving it to open again or be sent. */
-export function ExportLink({ report, params }: { report: string; params: Record<string, string | undefined> }) {
+/**
+ * The report's title row: All reports (`nav`, the page's own address in the list), one **Export** menu (saving the
+ * report to open again or be sent, a CSV or an Excel download of it as shown) and Print, which is also how it is saved
+ * as a PDF. Each download and print is recorded in the audit log.
+ */
+export function ExportLink({ report, params, nav }: { report: string; params: Record<string, string | undefined>; nav?: string }) {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
   const save = `/reports/saved?${new URLSearchParams({ report, ...Object.fromEntries(Object.entries(params).filter(([, v]) => v)) }).toString()}`;
   const csv = `/reports/export/${report}${query ? `?${query}` : ""}`;
@@ -71,13 +72,21 @@ export function ExportLink({ report, params }: { report: string; params: Record<
   // A report that folds in place (components/Fold.tsx) names `collapse`: its links follow what is folded now.
   const folds = "collapse" in params;
   return (
-    <span data-assist="report-export" className="flex flex-wrap gap-2 print:hidden">
-      {SAVEABLE[report] && (folds
-        ? <FoldLink where="self" className="btn" href={save}>Save</FoldLink>
-        : <Link className="btn" href={save}>Save</Link>)}
-      {folds ? <FoldLink where="self" plain className="btn" href={csv}>Download CSV</FoldLink> : <a className="btn" href={csv}>Download CSV</a>}
-      {folds ? <FoldLink where="self" plain className="btn" href={xlsx}>Download Excel</FoldLink> : <a className="btn" href={xlsx}>Download Excel</a>}
-      <PrintButton report={report} params={params} />
+    <span className="flex flex-wrap gap-2 print:hidden">
+      {nav && <ReportsNav current={nav} />}
+      <span data-assist="report-export" className="flex flex-wrap gap-2">
+        <details data-menu="" className="group">
+          <summary data-assist="export-menu" className={SUMMARY}>Export<Icon name="chevron" className={CHEVRON} /></summary>
+          <div className="title-menu-panel w-[min(17rem,100%)]">
+            {SAVEABLE[report] && (folds
+              ? <FoldLink where="self" className={MENU_ITEM} href={save}>Save this report</FoldLink>
+              : <Link className={MENU_ITEM} href={save}>Save this report</Link>)}
+            {folds ? <FoldLink where="self" plain className={MENU_ITEM} href={csv}>Download CSV</FoldLink> : <a className={MENU_ITEM} href={csv}>Download CSV</a>}
+            {folds ? <FoldLink where="self" plain className={MENU_ITEM} href={xlsx}>Download Excel</FoldLink> : <a className={MENU_ITEM} href={xlsx}>Download Excel</a>}
+          </div>
+        </details>
+        <PrintButton report={report} params={params} />
+      </span>
     </span>
   );
 }

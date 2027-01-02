@@ -14,7 +14,7 @@ export const customerStatements: Tour = {
     { target: "#statement_who", title: "Which customers", text: "With a balance, Overdue or All customers. It counts when no single customer is chosen." },
     { target: "form[aria-label=\"Statement period\"] button[type=\"submit\"]", title: "Show statements", text: "Press this after any change here to draw the statements again." },
     { target: "section[aria-label^=\"Statement for\"]", title: "Each statement", optional: true, text: "One statement for each customer, with the amount due and how long it has been owed. The link under it opens that customer's own statement." },
-    { target: "[data-assist=\"print-or-pdf\"]", title: "Print or save as PDF", optional: true, text: "Press this to print the statements shown, or to save them as a PDF. Each statement prints on its own page." },
+    { target: "[data-assist=\"print-or-pdf\"]", title: "Print", optional: true, text: "Press this to print the statements shown, or to save them as a PDF. Each statement prints on its own page." },
     { target: "#statement_note", title: "Message with the statements", optional: true, text: "To email the statements instead, type a message to go with them. You can leave it empty." },
     { target: "[data-assist=\"email-statements\"]", title: "Email statements", optional: true, text: "Press this yourself to send each customer their own statement. The button counts the customers with an email address. After sending, the page names those who have none." },
     { title: "That is customer statements", text: "At each month end, choose Last month, Balance forward and With a balance, and email them all at once. Press Help at any time to ask how." },

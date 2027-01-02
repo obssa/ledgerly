@@ -81,7 +81,7 @@ For example, with **Sales only** and **Abebe** in **Name or TIN**, the sales lis
 (taxable 1,000.00, VAT 150.00) and ends with **Total of the documents shown**: 1,000.00, 150.00 and 1,150.00. On the
 withholding worksheet, **Name or TIN** and **Number** (the certificate) narrow the payments with tax withheld.
 
-The filters are in the page's address. **Download CSV**, **Download Excel** and **Print or save as PDF** at the top
+The filters are in the page's address. **Export** and **Print** at the top
 give the worksheet as shown: the figures, the rates, and the documents the filter keeps, each list with its total.
 
 ## The returns filed

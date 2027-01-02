@@ -61,14 +61,14 @@ posted to **Inventory adjustments**, so the Inventory account still equals the s
 
 The bin card opens on this fiscal year to date. To see another period:
 
-1. In **Report period** at the top, choose a period, or type your own dates.
+1. Click **Period** above the card and choose one in **Report period**, or type your own dates.
 2. Click **Run report**.
 
 The brought-forward row moves with the start of the period, so the balances stay right.
 
 ## Add or remove columns
 
-1. Click **Customize: columns** above the card.
+1. Click **Columns** above the card.
 2. Tick the columns to show. Besides those above, you can add **Document** (the invoice, bill or cash sale number, as a
    link to it), **Value moved** (the value of each move) and **Created by** (who recorded it).
 3. Click **Apply**.

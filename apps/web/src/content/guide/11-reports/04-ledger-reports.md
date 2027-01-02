@@ -44,8 +44,8 @@ lines such as net profit on the cash flow statement.
 Every account with its debit or credit balance at a date. The debits and credits must be equal.
 
 1. Go to **Reports › Trial balance**. It opens on **As of a date**.
-2. In **As of**, keep **Today** or choose a date such as **End of last month**.
-3. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with activity**
+2. It opens on **Today**. For another date, such as **End of last month**, click **As of** and choose it.
+3. Click **View**. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with activity**
    (anything posted up to the date) or **Accounts with a balance**.
 4. Click **Run report**.
 
@@ -61,16 +61,16 @@ and everything under it, as one debit or credit. The grand total counts each acc
   **Expand all** fold or open every parent. The report prints and downloads as you see it.
 - Click any amount to see the transactions behind it: the general ledger opens on that account, from the start of the
   fiscal year to the date. A total, or a folded parent, opens the parent with its sub-accounts.
-- In **Account codes**, choose **Hide** to list the accounts by name alone.
-- Tick **Show foreign currency** to add each foreign-currency account's **Currency** and **Foreign balance**.
-- Use **Compare with** to set the debits and credits of up to three other dates side by side.
+- Under **View**, in **Account codes**, choose **Hide** to list the accounts by name alone.
+- Under **View**, tick **Show foreign currency** to add each foreign-currency account's **Currency** and **Foreign balance**.
+- Use **Compare** to set the debits and credits of up to three other dates side by side.
 
 ### For a period
 
 To see what moved between two dates, use the trial balance for a period.
 
 1. On **Reports › Trial balance**, click **For a period**.
-2. Choose the **Report period**: a preset such as **Last month** or **This quarter**, or **Custom** with your own
+2. Click **Period** and choose the **Report period**: a preset such as **Last month** or **This quarter**, or **Custom** with your own
    **From** and **To** dates.
 3. Click **Run report**.
 
@@ -88,7 +88,7 @@ balances of all accounts come to **0.00** when the books balance.
   opening balance, lists every line, and ends with the same debits, credits and closing balance.
 - **Rows**, **Account codes**, **Show foreign currency**, **Class**, **Location** and folding work as they do at a
   date. **Accounts with a balance** also lists an account that had anything posted in the period.
-- Use **Compare with** to set up to three other periods side by side, each with its own four columns.
+- Use **Compare** to set up to three other periods side by side, each with its own four columns.
 - The file you download has the opening and closing balances in two columns each (debit and credit), so every column
   adds up in a spreadsheet.
 - An invoice, bill or journal that was edited counts once, as it stands.
@@ -106,7 +106,7 @@ Click **As of a date** to go back to the balances at one date.
 Every line posted to each account in a period, with the running balance.
 
 1. Go to **Reports › General ledger**.
-2. Choose the **Report period**.
+2. Click **Period** and choose the **Report period**.
 3. To narrow it, click **Filter**. In **Account**, choose one account or several (hold <kbd>Ctrl</kbd>) and tick
    **With their sub-accounts** to add the accounts under them, each with its own lines. You can also choose a
    **Number**, a **Name**, a **Transaction type** (for example **Payments received** or **Manual journals**; the full
@@ -128,7 +128,7 @@ An invoice, bill, deposit or journal that was edited shows once, under its numbe
 edit adds no reversal line here or in any other report. The version before each edit is in the transaction's
 **History**. A line marked as a reversal is there only because someone clicked **Reverse** or **Void**.
 
-Open **Customize: columns** to add columns such as **Journal no.** (the entry's journal number: a manual journal's own,
+Click **Columns** to add columns such as **Journal no.** (the entry's journal number: a manual journal's own,
 the document's number, or JE- and a number), **Due date**, **Location**, **Class**, **Project**,
 **Created by**, **Posted by** or **Last modified by**, and to change their order.
 
@@ -148,7 +148,7 @@ for **Name: Abebe Trading** shows, in each account, what was posted for Abebe Tr
 Every journal entry of a period with all its lines: the books as a list of debits and credits.
 
 1. Open **All reports** and click **Journal report** (under Ledger and trial balance).
-2. Choose the **Report period**.
+2. Click **Period** and choose the **Report period**.
 3. To narrow it, click **Filter**. In **Transaction type**, choose one or several, for example **Manual journals**,
    **Invoices**, **Payments received**, **Depreciation** or **Year-end close** (the full list is in
    [Journal entries](guide:accounting/journal-entries#find-an-entry)), or use the other filters: **Number**,
@@ -168,7 +168,7 @@ entry may not balance.
 Every transaction of a period, in date order, one row each.
 
 1. Open **All reports** and click **Transaction list by date** (under Transactions).
-2. It opens on **This month**. Choose the **Report period**.
+2. It opens on **This month**. Click **Period** to choose another.
 3. To narrow it, click **Filter** and choose, for example, a **Transaction type**, a **Name** or an **Amount from**.
    A transaction is listed whole when any of its lines matches the account, name, location, class or project; its
    **Amount** is what **Amount from** and **to** compare.
@@ -178,7 +178,7 @@ The columns are **Date**, **Transaction type**, **No.**, **Name**, **Memo**, **A
 and **Supplier or customer ref.** when a transaction has their number. **No.** is the number you know the transaction
 by: a document's number, a payment's reference, a manual journal's own journal number, **DEP-** or **TRF-** and a
 number for a deposit or a transfer, and **JE-** and a number for an entry with none of its own.
-Click a number to open the document or entry. Open **Customize: columns, sort and grouping** to add columns (such as
+Click a number to open the document or entry. Click **Columns** to add columns (such as
 **TIN**, **Tax**, **Location** or **Last modified by**), sort, or group by **Transaction type** or **Month**. See
 [Customize, sort and group the lists](guide:reports/receivables-and-payables#customize-sort-and-group-the-lists).
 
@@ -187,8 +187,8 @@ Click a number to open the document or entry. Open **Customize: columns, sort an
 Every edit, void and credit of an invoice, bill, cash sale or expense: who made it, when, why, and exactly what changed.
 
 1. Go to **Reports › Changes**.
-2. It opens on **All dates**. Choose a **Report period** if you want.
-3. In **Changed by**, keep **Anyone** or choose a person.
+2. It opens on **All dates**. Click **Period** to choose another if you want.
+3. Click **Changed by**, and keep **Anyone** or choose a person.
 4. Click **Run report**.
 
 ![The Changes report, each edit with who made it, the reason and each field from old to new](shot:reports-changes)
@@ -213,14 +213,13 @@ accountants; others see "Shown to owners, admins and accountants."
 
 Click **Filter** and type words in **Words in the record**: the changes whose reason, old or new values or document
 number hold them. **INV-0012** shows every edit, void and credit of that invoice; **price** shows the changes whose
-reason or values mention a price. **Changes** also has **Download CSV**, **Download Excel** and **Print or save as
-PDF**.
+reason or values mention a price. **Changes** also has **Export** and **Print**.
 
 ## Export and save
 
-The trial balance, general ledger, journal report and transaction list each have **Download CSV**, **Download Excel**
-and **Print or save as PDF**. The trial balance, general ledger and transaction list can also be saved, with their
-filters (a saved general ledger is for an account or has a filter). The Changes report has the same three buttons; for
+The trial balance, general ledger, journal report and transaction list each have **Export**, with **Download CSV** and
+**Download Excel**, and **Print**. The trial balance, general ledger and transaction list can also be saved, with their
+filters (a saved general ledger is for an account or has a filter). The Changes report has the same two buttons; for
 every kind of record, not only documents, use the [audit log](guide:settings/audit-log).
 
 ## Related

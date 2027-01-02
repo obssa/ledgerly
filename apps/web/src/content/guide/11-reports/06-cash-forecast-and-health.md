@@ -56,7 +56,7 @@ Amounts already overdue are counted in the first week, and a note says how much:
 Seven measures of the business for a period, each with the figures it is worked out from.
 
 1. Go to **Reports › Financial health**.
-2. Choose the **Report period** and click **Run report**.
+2. Click **Period**, choose the **Report period** and click **Run report**.
 
 ![The financial health report with its seven ratio cards](shot:reports-financial-health)
 
@@ -83,9 +83,9 @@ Each income and expense account's actual figure beside its budget. Make a budget
 [Budgets](guide:accounting/budgets).
 
 1. Go to **Reports › Budget vs actuals**.
-2. In **Budget**, choose the budget (the demo company has a budget for its fiscal year).
+2. Click **Budget**, and in the **Budget** list choose the budget (the demo company has a budget for its fiscal year).
 3. In **From** and **To**, choose the budget periods to cover, for example the first to the fifth month.
-4. If the budget is split by location, class or project, choose one, or keep **All locations** (or **All classes**,
+4. Click **View**. If the budget is split by location, class or project, choose one, or keep **All locations** (or **All classes**,
    **All projects**).
 5. Tick **By month** for a column group per month; leave it clear for the total only.
 6. To see some accounts only, or one tag, click **Filter** and choose them in **Account** (tick **With their

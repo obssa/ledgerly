@@ -8,6 +8,8 @@ import { formatAmount } from "@/lib/format";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { CHANGE_KIND, RECONCILIATION_CHANGES, RECONCILIATIONS, isChangeKind, reconciliationChangesHref } from "@/lib/reconciliations";
 import { ExportLink, ReportsNav } from "../../../reports/ReportsNav";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Changes to reconciled transactions" };
 
@@ -36,20 +38,23 @@ export default async function ReconciliationChangesPage({ searchParams }: PagePr
     <>
       <PageTitle title="Changes to reconciled transactions"
         description="Transactions edited, voided or reversed after a completed reconciliation had ticked them, each confirmed by the person who changed it."
-        actions={list && <ExportLink report="reconciliation-changes" params={{ ...exportPeriod(period.picked), ...filters }} />} />
-      <ReportsNav current={RECONCILIATION_CHANGES} />
+        actions={list ? <ExportLink nav={RECONCILIATION_CHANGES} report="reconciliation-changes" params={{ ...exportPeriod(period.picked), ...filters }} /> : <ReportsNav current={RECONCILIATION_CHANGES} />} />
       {!list ? <p className="mt-4 text-[14px] text-muted">These changes are not available here.</p> : (
         <>
-          <div className="mt-4">
-            <DateRangeFilter picked={period.picked} keep={q} fields={["account_id", "kind"]} label="Changed" button="Show">
-              <div className="min-w-[200px]"><label className="field-label" htmlFor="account_id">Account</label>
-                <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}><option value="">All accounts</option>
-                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select></div>
-              <div><label className="field-label" htmlFor="kind">Effect</label>
-                <select className="field" id="kind" name="kind" defaultValue={filters.kind ?? ""}><option value="">All</option>
-                  {Object.entries(CHANGE_KIND).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></div>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} fields={["account_id", "kind"]} label="Changed" button="Show">
+              <BarPanel label="Filter" count={[filters.account_id, filters.kind].filter(Boolean).length} assist="report-view" run="Show">
+                <div className={PANEL_ROW}>
+                  <div className="min-w-[200px]"><label className="field-label" htmlFor="account_id">Account</label>
+                    <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}><option value="">All accounts</option>
+                      {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select></div>
+                  <div><label className="field-label" htmlFor="kind">Effect</label>
+                    <select className="field" id="kind" name="kind" defaultValue={filters.kind ?? ""}><option value="">All</option>
+                      {Object.entries(CHANGE_KIND).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></div>
+                </div>
+              </BarPanel>
             </DateRangeFilter>
-          </div>
+          </ReportBar>
           <Card className="!p-2" label="Changes">
             <ChangesTable changes={list.data} across empty={filtered || page > 1
               ? "No changes match."

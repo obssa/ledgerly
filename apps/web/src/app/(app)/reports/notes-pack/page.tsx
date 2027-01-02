@@ -6,6 +6,8 @@ import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { PrintPack } from "./PrintPack";
 import { ReportFooter } from "@/components/ReportHeader";
+import { ReportsNav } from "../ReportsNav";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Financial statements and notes" };
 
@@ -38,8 +40,8 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
 
   return (
     <>
-      <PageTitle title="Financial statements and notes" actions={<PrintPack />} />
-      <div className="print:hidden"><DateRangeFilter picked={period.picked} keep={q} /></div>
+      <PageTitle title="Financial statements and notes" actions={<><ReportsNav current="/reports/notes-pack" /><PrintPack /></>} />
+      <ReportBar><DateRangeFilter bar picked={period.picked} keep={q} /></ReportBar>
       <div className="flex max-w-[900px] flex-col gap-4">
         <Card label="Cover">
           <h2 className="text-[22px] font-extrabold">{notes.company}</h2>

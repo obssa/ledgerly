@@ -13,7 +13,7 @@ import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainAnalysis } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
 import { perUnit } from "@/lib/decimal";
-import { ExportLink, ReportsNav } from "./ReportsNav";
+import { ExportLink } from "./ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { apiQuery, filterFields, pickFilters, withFilters } from "@/lib/reportFilters";
 import Link from "@/components/Link";
@@ -22,6 +22,8 @@ import { DrillAmount } from "@/components/DrillAmount";
 import { analysisRow, analysisRowHref } from "@/lib/reportDrills";
 import { sourceHref } from "@/lib/journal";
 import { typeLabel } from "@/lib/transactionColumns";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 /**
  * Sales or purchases in a period by customer or supplier, item or month (credits taken off, base currency). Filter (step
@@ -60,17 +62,20 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
 
   return (
     <>
-      <PageTitle title={side === "sales" ? "Sales analysis" : "Purchases analysis"} actions={<ExportLink report={side} params={{ group, ...exportPeriod(period.picked), ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}), ...dims }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["group", "row", ...COMPARE_FIELDS, ...filterFields(side)]}>
-        <div><label className="field-label" htmlFor="group">By</label>
-          <select className="field" id="group" name="group" defaultValue={group}>{groups.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-        {group !== "month" && <CompareFilter slots={cmp.slots} diff={diff} />}
-        <FilterFields report={side} filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <PageTitle title={side === "sales" ? "Sales analysis" : "Purchases analysis"} actions={<ExportLink nav={`/reports/${side}`} report={side} params={{ group, ...exportPeriod(period.picked), ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}), ...dims }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["group", "row", ...COMPARE_FIELDS, ...filterFields(side)]}>
+          {group !== "month" && <CompareFilter slots={cmp.slots} diff={diff} />}
+          <FilterFields report={side} filters={pf.filters} choices={pf.choices} />
+          <BarPanel label="View" value={`By ${label.toLowerCase()}`} assist="report-view">
+            <label className="field-label" htmlFor="group">By</label>
+            <select className="field" id="group" name="group" defaultValue={group}>{groups.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          </BarPanel>
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters(`/reports/${side}`, { ...periodQuery(period.picked), group, ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}) }, f)}
         clear={withFilters(`/reports/${side}`, { ...periodQuery(period.picked), group, ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}) }, {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current={`/reports/${side}`} />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label={side === "sales" ? "Sales" : "Purchases"}>
             <div className="px-3 pt-3"><ReportHeader title={`${side === "sales" ? "Sales" : "Purchases"} by ${label.toLowerCase()}`} period={rangeLabel(period.picked, period.ctx)}

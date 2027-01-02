@@ -34,7 +34,7 @@ statement. At most 100 suppliers are shown at once; choose one supplier, or over
 A balance forward or transaction statement has the columns **Date**, **Transaction**, **No.**, **Due date**, **Bills**,
 **Payments** and **Balance**. An open item statement shows **Days overdue**, **Amount** and **Open balance** instead.
 
-Click **Print or save as PDF** to print every statement on the page, each on its own sheet.
+Click **Print** to print every statement on the page, each on its own sheet.
 
 ## One supplier's statement
 
@@ -50,10 +50,10 @@ The statement starts with **Balance brought forward**, lists every bill, credit 
 The default columns are **Date**, **Transaction type**, **No.**, **Supplier inv. no.** (when a bill has one), **Memo**,
 **Due date**, **Billed**, **Paid** and **We owe**, plus **Foreign amount** and **Currency** when there are
 foreign-currency bills.
-Open **Customize: columns** to add **Journal no.**, **Open balance**, **Exchange rate** or **Created by**, or to take
+Click **Columns** to add **Journal no.**, **Open balance**, **Exchange rate** or **Created by**, or to take
 columns away.
 
-From the top of the statement you can **Download CSV**, **Download Excel**, or **Print or save as PDF**.
+At the top of the statement, **Export** gives it as a CSV or an Excel file, and **Print** prints it or saves it as a PDF.
 
 > [!TIP]
 > The **Supplier inv. no.** column shows the supplier's own invoice numbers, the same ones printed on their statement.

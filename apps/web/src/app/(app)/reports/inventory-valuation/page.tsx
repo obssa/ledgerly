@@ -17,6 +17,7 @@ import { asOfQuery } from "@/lib/periodParams";
 import { ExportLink } from "../ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Inventory valuation" };
 
@@ -43,13 +44,15 @@ export default async function InventoryValuationPage({ searchParams }: PageProps
 
   return (
     <>
-      <PageTitle title="Inventory valuation" actions={<ExportLink report="inventory-valuation" params={{ as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
+      <PageTitle title="Inventory valuation" actions={<ExportLink nav="/reports/inventory-valuation" report="inventory-valuation" params={{ as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
       {v === null ? <Card><p className="text-sm text-muted">Not available in the demo.</p></Card> : (
         <>
-          <AsOfFilter picked={at.picked} keep={q} fields={[...COMPARE_FIELDS, ...filterFields("inventory-valuation")]}>
-            <CompareFilter slots={cmp.slots} diff={diff} asOf />
-            <FilterFields report="inventory-valuation" filters={pf.filters} choices={pf.choices} />
-          </AsOfFilter>
+          <ReportBar>
+            <AsOfFilter bar picked={at.picked} keep={q} fields={[...COMPARE_FIELDS, ...filterFields("inventory-valuation")]}>
+              <CompareFilter slots={cmp.slots} diff={diff} asOf />
+              <FilterFields report="inventory-valuation" filters={pf.filters} choices={pf.choices} />
+            </AsOfFilter>
+          </ReportBar>
           <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/inventory-valuation", { ...asOfQuery(at.picked), ...compareQuery(cmp.slots, diff) }, f)}
             clear={withFilters("/reports/inventory-valuation", { ...asOfQuery(at.picked), ...compareQuery(cmp.slots, diff) }, {})} />
           {v.difference !== null && v.difference !== "0.00" && (

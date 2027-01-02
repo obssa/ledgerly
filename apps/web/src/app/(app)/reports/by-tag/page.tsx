@@ -10,13 +10,14 @@ import { getTagReport } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { getReportPeriod } from "@/lib/data";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { DrillAmount } from "@/components/DrillAmount";
 import { ledgerHref } from "@/lib/drill";
 import { compareQuery } from "@/lib/compare";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Profit by tag" };
 
@@ -46,14 +47,15 @@ export default async function ProfitByTagPage({ searchParams }: PageProps<"/repo
   return (
     <>
       <PageTitle title="Profit by tag" actions={<span className="flex flex-wrap gap-2"><Link href="/tags" className="btn print:hidden">Manage tags</Link>
-        <ExportLink report="by-tag" params={{ ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} /></span>} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={[...COMPARE_FIELDS, ...filterFields("by-tag")]}>
-        <CompareFilter slots={cmp.slots} diff={diff} />
-        <FilterFields report="by-tag" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+        <ExportLink nav="/reports/by-tag" report="by-tag" params={{ ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} /></span>} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={[...COMPARE_FIELDS, ...filterFields("by-tag")]}>
+          <CompareFilter slots={cmp.slots} diff={diff} />
+          <FilterFields report="by-tag" filters={pf.filters} choices={pf.choices} />
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/by-tag", kept, f)} clear={withFilters("/reports/by-tag", kept, {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/by-tag" />
         <div className="min-w-0 flex-[4_1_560px]">
           {!r ? <p className="text-[14px] text-muted">Not available in the demo or for your role.</p> : r.data.length === 0 ? (
             <Card label="Profit by tag"><p className="text-sm text-muted">{pf.chips.length ? "No tag matches the filter." : "No tags yet. Add them under Tags, then put them on invoices, bills, expenses and journal entries."}</p></Card>

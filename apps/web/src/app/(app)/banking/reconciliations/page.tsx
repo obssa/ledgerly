@@ -9,6 +9,8 @@ import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { RECONCILIATIONS, RECONCILIATION_STATUS, isReconciliationStatus, reconcileHref, reconciliationHref, reconciliationsHref } from "@/lib/reconciliations";
 import { ExportLink, ReportsNav } from "../../reports/ReportsNav";
 import { ChangedMark } from "@/components/ReconciliationChanges";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Reconciliations" };
 
@@ -39,22 +41,25 @@ export default async function ReconciliationsPage({ searchParams }: PageProps<"/
       <PageTitle title="Reconciliations"
         description="Every bank, wallet and cash statement agreed with the books. Open one to see its report, print it or download it."
         actions={<>
-          {list && <ExportLink report="reconciliations" params={{ ...exportPeriod(period.picked), ...filters }} />}
+          {list ? <ExportLink nav={RECONCILIATIONS} report="reconciliations" params={{ ...exportPeriod(period.picked), ...filters }} /> : <ReportsNav current={RECONCILIATIONS} />}
           {list?.can.reconcile && accounts.length > 0 && <a href="#start" className="btn btn-primary print:hidden">Start a reconciliation</a>}
         </>} />
-      <ReportsNav current={RECONCILIATIONS} />
       {!list ? <p className="mt-4 text-[14px] text-muted">Reconciliations are not available here.</p> : (
         <>
-          <div className="mt-4">
-            <DateRangeFilter picked={period.picked} keep={q} fields={["account_id", "status"]} label="Statement ends" button="Show">
-              <div className="min-w-[200px]"><label className="field-label" htmlFor="account_id">Account</label>
-                <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}><option value="">All accounts</option>
-                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select></div>
-              <div><label className="field-label" htmlFor="status">Status</label>
-                <select className="field" id="status" name="status" defaultValue={filters.status ?? ""}><option value="">All</option>
-                  {Object.entries(RECONCILIATION_STATUS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></div>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} fields={["account_id", "status"]} label="Statement ends" button="Show">
+              <BarPanel label="Filter" count={[filters.account_id, filters.status].filter(Boolean).length} assist="report-view" run="Show">
+                <div className={PANEL_ROW}>
+                  <div className="min-w-[200px]"><label className="field-label" htmlFor="account_id">Account</label>
+                    <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}><option value="">All accounts</option>
+                      {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select></div>
+                  <div><label className="field-label" htmlFor="status">Status</label>
+                    <select className="field" id="status" name="status" defaultValue={filters.status ?? ""}><option value="">All</option>
+                      {Object.entries(RECONCILIATION_STATUS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></div>
+                </div>
+              </BarPanel>
             </DateRangeFilter>
-          </div>
+          </ReportBar>
           <Card className="!p-2" label="Reconciliations">
             <div className="overflow-x-auto">
               <table className="tbl">

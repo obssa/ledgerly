@@ -8,12 +8,14 @@ import { CompareTable } from "@/components/CompareTable";
 import { COMPARE_FIELDS, compareQuery, periodColumnLabel, pickDiff, pickRangeComparisons } from "@/lib/compare";
 import { cashFlowLines, directCashFlowLines } from "@/lib/compareLines";
 import { periodQuery, exportPeriod } from "@/lib/periodParams";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
 import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
 import { cashFlowHref } from "@/lib/reportDrills";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainCashFlow } from "@/lib/assist/narrative/statements";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Cash flow statement" };
 
@@ -50,20 +52,23 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
   return (
     <>
       <PageTitle title="Cash flow statement"
-        actions={<ExportLink report="cash-flow" params={{ ...exportPeriod(period.picked), ...shown, ...dims, ...(direct ? { method: "direct" } : {}) }} />} />
-      <DateRangeFilter picked={period.picked} keep={params} fields={[...COMPARE_FIELDS, ...filterFields("cash-flow")]}>
-        <CompareFilter slots={cmp.slots} diff={diff} />
-        <FilterFields report="cash-flow" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+        actions={<ExportLink nav="/reports/cash-flow" report="cash-flow" params={{ ...exportPeriod(period.picked), ...shown, ...dims, ...(direct ? { method: "direct" } : {}) }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={params} fields={[...COMPARE_FIELDS, ...filterFields("cash-flow")]}>
+          <CompareFilter slots={cmp.slots} diff={diff} />
+          <FilterFields report="cash-flow" filters={pf.filters} choices={pf.choices} />
+          <BarPanel label="View" value={direct ? "Direct method" : "Indirect method"} assist="report-view" run={null}>
+            <Segmented label="Method" size="sm" className="!mb-0" items={[
+              { key: "indirect", href: link("indirect"), label: "Indirect (from the profit)", active: !direct },
+              { key: "direct", href: link("direct"), label: "Direct (cash received and paid)", active: direct },
+            ]} />
+          </BarPanel>
+        </DateRangeFilter>
+        <FindNumber />
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/cash-flow", { ...periodQuery(period.picked), ...shown, ...(direct ? { method: "direct" } : {}) }, f)}
         clear={withFilters("/reports/cash-flow", { ...periodQuery(period.picked), ...shown, ...(direct ? { method: "direct" } : {}) }, {})} />
-      <FindNumber />
-      <Segmented label="Method" size="sm" items={[
-        { key: "indirect", href: link("indirect"), label: "Indirect (from the profit)", active: !direct },
-        { key: "direct", href: link("direct"), label: "Direct (cash received and paid)", active: direct },
-      ]} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/cash-flow" />
         {!first || !all ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label={direct ? "Cash flow statement, direct method" : "Cash flow statement"}>
             {/* The header across the whole card, the logo and names centred; the check under it. */}

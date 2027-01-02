@@ -1,11 +1,13 @@
 import Link from "@/components/Link";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "@/lib/columns";
+import { BarPanel } from "@/components/report/BarPanel";
 
 /**
- * Customize, Columns, for any report with a column catalogue (lib/columns.ts): tick the fields to show,
- * move each left or right, plus the report's own choices (sort, group, periods) as children. A plain GET form and
- * links, so it works without JavaScript; everything else on the page (period, filters) rides along as hidden fields.
+ * Columns, a button of the report's toolbar (components/report/ReportBar), for any report with a column catalogue
+ * (lib/columns.ts): tick the fields to show, move each left or right, plus the report's own choices (sort, group,
+ * periods) as children. A plain GET form of its own and links, so it works without JavaScript; everything else on the
+ * page (period, filters) rides along as hidden fields. `summary` heads the panel with what it holds.
  */
 export function ColumnCustomizer<K extends string>({ defs, cols, keep, moveHref, resetHref, summary = "Customize: columns", children }: {
   defs: readonly ColumnDef<K>[];
@@ -28,9 +30,9 @@ export function ColumnCustomizer<K extends string>({ defs, cols, keep, moveHref,
   const hidden = Object.entries(keep).filter(([k, v]) => v && !["cols", "col", "customize"].includes(k)) as [string, string][];
 
   return (
-    <details data-assist="customize-columns" className="mb-4 rounded-[14px] border border-line bg-surface p-4 print:hidden">
-      <summary className="cursor-pointer text-sm font-bold">{summary}</summary>
-      <form className="mt-3">
+    <BarPanel label="Columns" value={String(cols.length)} assist="customize-columns" wide run={null}>
+      <h2 className="mb-3 text-sm font-bold">{summary}</h2>
+      <form>
         {hidden.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <input type="hidden" name="cols" value={cols.join(",")} />
         <input type="hidden" name="customize" value="1" />
@@ -53,7 +55,7 @@ export function ColumnCustomizer<K extends string>({ defs, cols, keep, moveHref,
           <Link href={resetHref} className="btn">Back to the standard columns</Link>
         </div>
       </form>
-      <div className="mt-4">
+      <div className="mt-4" data-stay-open="">
         <div className="mb-1 text-[13px] font-semibold text-muted">Column order</div>
         <ol className="flex flex-wrap gap-2">
           {cols.map((c, i) => (
@@ -65,6 +67,6 @@ export function ColumnCustomizer<K extends string>({ defs, cols, keep, moveHref,
           ))}
         </ol>
       </div>
-    </details>
+    </BarPanel>
   );
 }
