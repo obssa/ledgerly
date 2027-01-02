@@ -682,9 +682,20 @@ try {
     if (cents((await amounts.first().inputValue()) || "0.00") !== 100000) await amounts.first().fill("1000.00");
     await credits.getByRole("button", { name: "Apply credit" }).click();
     // Applied in full, the credit leaves the list, and its form and "Applied." with it: either says it is done.
-    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+    let waitedOut = false;
+    for (let until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
       if (!(await amounts.count()) || await page.getByText("Applied.", { exact: true }).locator("visible=true").count()) break;
       const refused = await refusals();
+      // The API's limit of requests a minute, reached by the pace of this run (a page that meets it waits a minute
+      // and loads again: landed()). The same here, once: wait it out and apply again.
+      if (/Too Many Attempts/.test(refused) && !waitedOut) {
+        waitedOut = true;
+        note("B2: applying the credit met the limit of requests a minute; waited a minute and applied again");
+        await page.waitForTimeout(61_000);
+        await credits.getByRole("button", { name: "Apply credit" }).click();
+        until = Date.now() + WAIT;
+        continue;
+      }
       check(!refused, `applying the credit was refused: ${refused}`);
       check(Date.now() < until, "applying the credit led nowhere");
     }
@@ -1541,7 +1552,8 @@ try {
     await page.waitForTimeout(400);
     const hint = await textOf($("#withholding-hint").first());
     check(hint.includes(`${billNo} already has tax withheld on it`), `under Tax withheld the payment says "${hint}", not that ${billNo} already has its tax withheld`);
-    check(!/suggested/.test(hint), `the payment still suggests withholding on a bill that carries its own: "${hint}"`);
+    // "suggested 360.00" is a suggestion; "nothing more is suggested for it" is the note itself.
+    check(!/suggested\s+[\d−-]/.test(hint), `the payment still suggests withholding on a bill that carries its own: "${hint}"`);
     check((await $("#withholding").inputValue()).trim() === "", `Tax withheld on the payment is filled with "${await $("#withholding").inputValue()}"`);
     // Nothing is recorded here: what was typed is dropped, so the next payment form opens empty.
     await page.reload();
