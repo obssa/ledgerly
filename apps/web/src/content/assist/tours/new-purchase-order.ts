@@ -19,7 +19,7 @@ export const newPurchaseOrder: Tour = {
     { target: "section[aria-label=\"Item details\"]", title: "Item details", optional: true, text: "For products you buy: choose the product, then type the Qty and the Rate. For a stock product, Goods arrive in appears among the fields above, to choose the warehouse." },
     { target: "#notes", title: "Notes for the supplier", text: "Anything the supplier should read on the order. It is printed on it." },
     { target: "section[aria-label=\"Totals\"]", title: "Totals", text: "The subtotal, the tax and the total of the order. Check them before you save." },
-    { target: "button[name=\"intent\"][value=\"accept\"]", title: "Save and issue", text: "Press this yourself to mark the order as sent to the supplier. Save draft, beside it, keeps the order to work on later. A purchase order puts nothing in your books either way." },
+    { target: "button[data-entry-main]", title: "Save and close", text: "Press this yourself to save the order and issue it to the supplier, as the bar says. Save and new does the same and opens an empty order. Save draft keeps the order to work on later. A purchase order puts nothing in your books either way." },
     { title: "That is a purchase order", text: "From its page you can email it to the supplier or print it. When the goods or the supplier's invoice arrive, open the order and press Receive goods or Make the bill. Press Help at any time to ask how." },
   ],
 };

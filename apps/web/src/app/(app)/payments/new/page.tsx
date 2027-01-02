@@ -4,6 +4,7 @@ import { getReceiveOptions, getTransactionDraft } from "@/lib/data";
 import { field } from "@/lib/transactionDrafts";
 import { PaymentForm } from "./PaymentForm";
 import { CreditsAvailable } from "@/components/CreditsAvailable";
+import { SavedNote } from "@/components/entry/SavedNote";
 
 export const metadata = { title: "Receive a payment" };
 
@@ -13,7 +14,8 @@ export const metadata = { title: "Receive a payment" };
  * opens in that currency when the customer may be paid in it.
  */
 export default async function ReceivePaymentPage({ searchParams }: PageProps<"/payments/new">) {
-  const { customer, draft: draftId, currency } = await searchParams;
+  const q = await searchParams;
+  const { customer, draft: draftId, currency } = q;
   const asked = typeof currency === "string" ? currency : null;
   const found = typeof draftId === "string" ? await getTransactionDraft(draftId) : null;
   const saved = found?.kind === "receive_payment" ? found : null;
@@ -25,6 +27,8 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
   return (
     <EntryPage>
       <PageTitle title={draft ? <>Receive a payment <Pill>Draft</Pill></> : "Receive a payment"} />
+      {/* After Save and new: the payment just recorded, with a link to it. */}
+      <SavedNote kind="payment" query={q} />
       <Card className="mb-4" label="Customer">
         <form className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[240px] max-w-[36rem] flex-1">

@@ -46,7 +46,8 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 6. Type any **Bank fee** the bank charged you.
 7. Set the **Date**, the **Payment method** and **Paid from**: the account the money left.
 8. Type the transfer number in **Reference (transfer number)**. For a cheque, type the **Cheque number**.
-9. Check the summary under the bills, then click **Record payment**.
+9. Check the summary under the bills, then click **Save and close**. The payment is recorded and opens. **Save and
+   new** records it and opens the form again for the next payment.
 
 ![Paying Ethio Telecom's open bills, with the amounts filled in](shot:purchases-pay-bills)
 
@@ -66,7 +67,7 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 
 Above the **Payment** section, the summary shows **Paid**, **Tax withheld** (when there is), **Allocated** and **Not
 allocated**. The amount paid plus the tax withheld is what comes off the bills. While it differs from what you
-allocated, a note says why, the reason shows beside **Record payment**, and the button stays off.
+allocated, a note says why, the reason shows beside the save buttons, and **Save and new** and **Save and close** stay off.
 
 - **More allocated than paid** (red): "ETB 500.00 more is allocated than was paid and withheld. Lower an allocation or
   raise the amount."
@@ -146,7 +147,7 @@ birr, for example "= ETB 4,500.00".
 **USD 2,000.00 × 132.50 = ETB 265,000.00**. When the bank took another ETB amount, type it from the bank slip and the
 rate is worked out from it. Whichever you typed last stays.
 
-Above **Record payment**, one line says the payment in both currencies, for example "Pays USD 500.00 of BILL-0031 ·
+Above the save buttons, one line says the payment in both currencies, for example "Pays USD 500.00 of BILL-0031 ·
 ETB 75,000.00 leaves CBE Birr at 150.00". Read it before you save.
 
 A birr figure typed in a dollar field is caught. Type 150,000 against a bill that owes USD 1,000.00 and the row says
@@ -172,7 +173,7 @@ reason under each. To use that money, move it to an ETB account first:
    stays as it is.
 2. Type the **Amount sent** and the **Amount received** in ETB, as on the bank's advice, and click **Transfer**. See
    [Transfers between currencies](guide:banking/transfers-and-cash-counts#transfers-between-currencies).
-3. Go back to the payment's tab. The balances are up to date: choose the ETB account and click **Record payment**.
+3. Go back to the payment's tab. The balances are up to date: choose the ETB account and click **Save and close**.
 
 The exchange and the payment are two entries, so the books show the bank's rate and any exchange gain or loss apart from
 what the supplier was paid. Expenses, batch payments and scheduled payments work the same way.
@@ -275,12 +276,12 @@ as open and the credit as not applied.
 
 ## Save a draft
 
-If the payment is not ready yet, click **Save draft** instead of **Record payment**. Nothing is in the books until it is
+If the payment is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
 posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
 
 Drafts are on the **Drafts** tab of **Purchases › Payments made**. A draft opens for the same supplier. Each draft has three buttons:
 
-- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Record payment** to
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Save and close** to
   post it. Once posted, the draft is gone.
 - **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
   to fix it.
@@ -338,7 +339,7 @@ A recorded payment with a wrong date, account, method, reference, amount, withho
    starts set for what the payment already left over, and leaving more over asks you to tick it again.
 4. Change the amount, the tax withheld and its receipt number, the bank fee, the date, the method, the account, the
    cheque number or the reference.
-5. Click **Save changes**.
+5. Click **Save and close**.
 
 The payment and its entry keep their numbers and show the new figures. An edit is not a reversal: the payments list,
 the bank register, the supplier's statement and the reports show the payment once, as it stands. Each bill owes what

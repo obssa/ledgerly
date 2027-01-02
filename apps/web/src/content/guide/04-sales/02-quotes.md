@@ -47,7 +47,9 @@ Go to **Sales › Quotes**. Each quote shows its **Date**, **No.**, **Customer**
 6. If the customer gave you their own order or request number, type it in **Customer's PO number**. It is printed on
    the quote and goes with it to the sales order and the invoice.
 7. Add a **Message on quote** if you want, for example how long prices hold.
-8. Click **Save draft** to keep it as a draft, or **Save and mark as sent** if you are giving it to the customer now.
+8. Click **Save draft** to keep it as a draft. If you are giving it to the customer now, click **Save and close**, which
+   saves the quote and marks it as sent (the bar says "Saving marks it as sent."), or **Save and new** to do the same
+   and start the next quote.
 
 ![A new quote with the customer, dates and one line filled in](shot:sales-quote-new)
 

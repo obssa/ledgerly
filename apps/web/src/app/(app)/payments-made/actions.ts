@@ -11,6 +11,7 @@ import { batchBody } from "@/lib/batchPayments";
 import { getSession } from "@/lib/session";
 import { draftStep } from "@/lib/draftStep";
 import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 
 /* Server Functions behind the pay-bills screens. The API checks who may pay (payments.pay) and reverse (payments.reverse). */
 
@@ -74,7 +75,11 @@ export async function editPaymentMade(_: FormState | undefined, form: FormData):
   redirect(`/payments-made/${encodeURIComponent(id)}`);
 }
 
-/** Records a payment of bills; or keeps it as a draft to finish later (E2), or posts a reopened draft as the form now stands. */
+/**
+ * Records a payment of bills; or keeps it as a draft to finish later (E2), or posts a reopened draft as the form now
+ * stands. Recorded, the payment's page opens (Save and close), or the form again for the next payment (Save and new).
+ * A payment with a warning to read (cash above the legal limit) opens on its own page whichever button saved it.
+ */
 export async function payBills(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   let to: string;
@@ -86,11 +91,19 @@ export async function payBills(_: FormState | undefined, form: FormData): Promis
     const body = { ...paymentBody(form, "bill"), ...paymentAcknowledge(form) };
     const step = await draftStep("pay_bills", form, body, ctx);
     if (step && "saved" in step) to = savedDraftHref("pay_bills");
-    else if (step) to = postedHref(step.posted);
     else {
-      const paid = await ledgerly.payBills(body, ctx);
-      // A fixed flag, never text in the URL: the payment page shows the warning.
-      to = `/payments-made/${encodeURIComponent(paid.id)}${paid.warnings.some((w) => w.type === "cash_limit") ? "?cash=over" : ""}`;
+      let id: string;
+      let page: string;
+      if (step) {
+        id = step.posted.document.id ?? "";
+        page = postedHref(step.posted);
+      } else {
+        const paid = await ledgerly.payBills(body, ctx);
+        id = paid.id;
+        // A fixed flag, never text in the URL: the payment page shows the warning.
+        page = `/payments-made/${encodeURIComponent(paid.id)}${paid.warnings.some((w) => w.type === "cash_limit") ? "?cash=over" : ""}`;
+      }
+      to = wantsNew(form) && !page.includes("?cash=over") ? nextFormHref("payment_made", { id }) : page;
     }
   } catch (error) {
     return refusal(error);

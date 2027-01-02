@@ -8,6 +8,7 @@ import { useStateDraft } from "@/components/FormDrafts";
 import { useActionState, useMemo, useState } from "react";
 import { Card } from "@/components/ui";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 import Link from "@/components/Link";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
@@ -277,17 +278,11 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </dl>
       </Card>
       <EntryBar info={<p><span className="text-muted">Credit</span> <strong className="num text-[18px]">{formatMoney(totals.total, invoice.currency)}</strong></p>}>
-        {posted ? (
-          <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>{pending ? "Saving…" : "Save changes"}</button>
-        ) : (
-          <>
-            {/* As on an invoice or a bill: kept as a draft, or saved and posted in one step (sent for approval by a role that cannot post). */}
-            <button type="submit" name="intent" value="draft" className="btn" disabled={pending || anyNegative}>Save draft</button>
-            <button type="submit" name="intent" value={canApprove === false ? "submit" : "approve"} data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>
-              {pending ? "Saving…" : canApprove === false ? "Save and send for approval" : "Save and post"}
-            </button>
-          </>
-        )}
+        {/* As on an invoice or a bill: kept as a draft, or saved and posted in one step (sent for approval by a role that
+            cannot post). No Save and new: a credit is for the one document it corrects. A posted credit note being
+            edited is saved or left as it is. */}
+        <SaveButtons intent={posted ? "correct" : canApprove === false ? "submit" : "approve"} pending={pending} disabled={anyNegative} draft={posted ? false : "checked"} andNew={false}
+          says={!posted && canApprove === false ? "Saving sends it for approval." : undefined} />
       </EntryBar>
     </ActionForm>
   );

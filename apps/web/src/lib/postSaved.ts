@@ -6,8 +6,8 @@ import { keepRefusal } from "./session";
 type Failed = { status?: unknown } | null | undefined;
 
 /**
- * The second half of "Save and post", the same for every document: the draft is saved, now it is posted. What comes
- * back is the flag for the address of the page that opens, never text:
+ * The second half of a save that posts (Save and close, Save and new), the same for every document: the draft is
+ * saved, now it is posted. What comes back is the flag for the address of the page that opens, never text:
  *
  *   ""            posted;
  *   "posted=0"    refused (a closed period, a rule of the books, a role that may not post): the draft stays, and why is

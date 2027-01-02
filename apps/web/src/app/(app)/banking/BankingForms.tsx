@@ -1,6 +1,7 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -241,12 +242,10 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
         </div>
       )}
       {(() => {
-        const buttons = editing ? <button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button> : <>
-          {/* E2: kept to finish later; it moves no money until it is posted. */}
-          <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
-          <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
-        </>;
-        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="col-span-full flex flex-wrap gap-2">{buttons}</div>;
+        // E2: a new transfer may be kept as a draft to finish later; it moves no money until it is posted. Saving posts
+        // it. A posted transfer being edited is saved or left as it is.
+        const buttons = <SaveButtons intent="post" pending={pending} draft={editing ? false : "free"} andNew={!editing} saving={editing ? "Saving…" : "Posting…"} />;
+        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="col-span-full flex flex-wrap items-center gap-2">{buttons}</div>;
       })()}
     </ActionForm>
   );

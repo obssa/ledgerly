@@ -10,6 +10,7 @@ import { paymentBody } from "@/lib/payments";
 import { getSession } from "@/lib/session";
 import { draftStep } from "@/lib/draftStep";
 import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 
 /* Server Functions behind the payment screens. The API checks who may receive (payments.receive) and reverse (payments.reverse). */
 
@@ -29,7 +30,10 @@ function refusal(error: unknown): FormState {
   return formStateFromError(error);
 }
 
-/** Records a payment; or keeps it as a draft to finish later (E2), or posts a reopened draft as the form now stands. */
+/**
+ * Records a payment; or keeps it as a draft to finish later (E2), or posts a reopened draft as the form now stands.
+ * Recorded, the payment's page opens (Save and close), or the form again for the next payment (Save and new).
+ */
 export async function receivePayment(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   let to: string;
@@ -41,8 +45,10 @@ export async function receivePayment(_: FormState | undefined, form: FormData): 
     const body = { ...paymentBody(form), ...paymentAcknowledge(form) };
     const step = await draftStep("receive_payment", form, body, ctx);
     if (step && "saved" in step) to = savedDraftHref("receive_payment");
-    else if (step) to = postedHref(step.posted);
-    else to = `/payments/${encodeURIComponent((await ledgerly.receivePayment(body, ctx)).id)}`;
+    else {
+      const id = step ? step.posted.document.id ?? "" : (await ledgerly.receivePayment(body, ctx)).id;
+      to = wantsNew(form) ? nextFormHref("payment", { id }) : step ? postedHref(step.posted) : `/payments/${encodeURIComponent(id)}`;
+    }
   } catch (error) {
     return refusal(error);
   }

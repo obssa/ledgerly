@@ -383,7 +383,7 @@ to be an accountant, owner or admin.
 1. Open the entry and click **Edit** in the bar at the top.
 2. Change what was wrong. The lines open as they were posted, in the journal's own currency.
 3. In **What changed and why**, give the reason, such as "the landlord billed 450, not 400". It is required.
-4. Click **Save changes**.
+4. Click **Save and close**.
 
 The journal keeps its number (unless you changed it) and shows the new figures. An edit is not a reversal: the journal
 list, the general ledger, the statements and every other report show the journal once, as it stands. Nothing is
@@ -415,7 +415,7 @@ that says what the change touches and what happens if you go ahead. Click **Canc
 | Is matched to a bank statement line | **This transaction is matched to a bank statement** | The line stays matched if the bank side is unchanged. Otherwise it goes back to be reviewed. |
 | Is dated in closed books | **This period is closed**, with the date | Only an owner or admin can go ahead; everyone else sees **Ask an owner or admin**. The books are opened for the edit and closed again, and both steps are recorded. |
 
-If something changed since you opened the journal, the same box opens when you click **Save changes**, and **Cancel**
+If something changed since you opened the journal, the same box opens when you click **Save and close**, and **Cancel**
 keeps what you typed. When the edit waits for approval, you confirm before the request is made, and the person who
 approves it confirms again on **Approve and post**.
 

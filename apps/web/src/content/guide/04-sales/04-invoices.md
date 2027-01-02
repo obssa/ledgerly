@@ -47,8 +47,9 @@ through.
    customer exempt from VAT, new lines start on **VAT exempt**; see [VAT and your registration](guide:sales/invoices#vat-and-your-registration).
 5. Add a **Message on invoice** if you want one printed, for example your thanks or a delivery note.
 6. Check the **Totals** card: **Subtotal**, **Tax** and **Total**.
-7. Click **Save draft** to keep it as a draft, or **Save and approve** to post it now. If your role cannot approve
-   invoices, the button is **Save and send for approval** instead: the invoice is saved and waits for an approver.
+7. Click **Save draft** to keep it as a draft, or **Save and close** to post it now and open it. **Save and new** posts
+   it and opens an empty invoice, with a line at the top that says which invoice was saved. If your role cannot post
+   invoices, the bar says "Saving sends it for approval.": the invoice is saved and waits for an approver.
 
 ![A new invoice with the customer, dates and a line of roasted coffee filled in](shot:sales-invoice-new)
 
@@ -56,7 +57,7 @@ through.
 > Open **What this posts to the books** at the bottom of the form to see the entry before you save it: Accounts
 > receivable, income by account and tax payable.
 
-If **Save and approve** cannot post the invoice (the period is closed, for example), the draft is still saved, and a
+If the invoice cannot be posted when you save it (the period is closed, for example), the draft is still saved, and a
 message at the top of its page says why. An invoice above your approval limit is saved and sent for approval in the
 same step, and its page says so: someone else approves and posts it.
 
@@ -150,8 +151,8 @@ it can then change it and send it for approval again.
 
 Your company may also set an approval limit under **Approval**, **Invoices above** in
 [Accounting settings](guide:settings/accounting-settings). An invoice above that amount cannot be posted by the
-person who created it. **Post**, and **Save and approve** on the form, send it for approval instead and say so, and
-someone else approves it.
+person who created it. **Post**, and **Save and close** or **Save and new** on the form, send it for approval instead
+and say so, and someone else approves it.
 
 When the invoice would take the customer over their credit limit, a yellow message says so. It is a warning only: the
 invoice still posts.
@@ -247,7 +248,7 @@ with its button.
 
 - **A draft**: click **Edit draft**, change anything and save.
 - **A posted invoice with nothing paid**: click **Edit**. A card **Editing a posted invoice** asks for a **Reason for
-  the change**. Change what is wrong and click **Save changes**. The invoice and its entry keep their numbers and show
+  the change**. Change what is wrong and click **Save and close**. The invoice and its entry keep their numbers and show
   the new figures. An edit is not a reversal: the ledger, the customer's statement and the reports show the invoice
   once, as it stands. **Activity** keeps the version before with your name, the time and the reason.
 - **Part of it was wrong, or it is paid**: click **Issue a credit note**. See

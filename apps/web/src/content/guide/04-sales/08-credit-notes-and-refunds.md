@@ -36,8 +36,9 @@ the money.
    **Qty** or **Unit price**; remove the others with **×**.
 6. If the goods came back, tick **The goods came back into stock**. Leave it off for a price correction on goods the
    customer keeps.
-7. Check the **Credit** total, then click **Save and post**. The credit note is saved and posted in one step, and
-   opens on its own page. If your role cannot post, the button reads **Save and send for approval**.
+7. Check the **Credit** total, then click **Save and close**. The credit note is saved and posted in one step, and
+   opens on its own page. If your role cannot post, the bar says "Saving sends it for approval.", and it waits for
+   someone who can.
 
 To keep it unposted for now, click **Save draft** instead, and post it later with **Post** at the top of its page. If
 it cannot be posted (the period is closed, for example), it is kept as a draft and its page says why.
@@ -116,7 +117,7 @@ note, click **More**, then **Fix a mistake**: the pop-up shows whether it can be
 3. Click **Edit**, at the top of the page.
 4. In **What changed and why**, say what you are correcting, for example "Three bags came back, not two". Required.
 5. Change the **Date**, the **Reason (printed on the credit note)** or the **Lines credited**.
-6. Click **Save changes**. The credit note opens again with **Changes saved**.
+6. Click **Save and close**. The credit note opens again with **Changes saved**.
 7. Apply the credit again if it should settle an invoice: see
    [Apply it to another invoice](guide:sales/credit-notes-and-refunds#apply-it-to-another-invoice).
 
@@ -144,23 +145,23 @@ When the customer wants their money back rather than a credit:
 
 1. Open the credit note and click **More**, then **Pay the credit back**. For an overpayment, open the payment and
    find the panel **Pay the credit back**.
-2. Check the **Amount**: at most what is left. More shows in red, and **Record refund** stays off.
+2. Check the **Amount**: at most what is left. More shows in red, and **Save and close** stays off.
 3. Choose the account it is **Paid from**, the **Payment method** and the **Date**.
 4. Add a **Cheque number (cheques only)** or a **Reference**.
-5. Click **Record refund**. The refund opens.
+5. Click **Save and close**. The refund is recorded and opens.
 
 If you pay a foreign-currency credit from an ETB account, enter what the account actually paid; the difference from the
 credit's rate is an exchange gain or loss.
 
 ### Save a refund as a draft
 
-If the refund is not ready yet, click **Save draft** instead of **Record refund**. Nothing is in the books until it is
+If the refund is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
 posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
 
 Drafts are on the **Drafts** tab of **Sales › Refunds**, customer and supplier refunds together. **Open** brings back
 the credit note, supplier credit or payment with the refund form filled in. Each draft has three buttons:
 
-- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Record refund** to
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Save and close** to
   post it. Once posted, the draft is gone.
 - **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
   to fix it.
@@ -196,7 +197,7 @@ A recorded refund with a wrong date, account, method, reference or amount is edi
 2. In **Reason for the change**, say why. Required.
 3. Change the **Amount** (at most what the credit or the payment has left, counting this refund), the account, the
    **Payment method**, the **Date**, the **Cheque number** or the **Reference**.
-4. Click **Save changes**.
+4. Click **Save and close**.
 
 The refund and its entry keep their numbers and show the new figures, and the lists and reports show the refund once,
 as it stands. The credit note, supplier credit or payment it gives back has that much less left. The **History** keeps

@@ -10,6 +10,7 @@ import { afterSave } from "@/lib/afterSave";
 import { postSaved } from "@/lib/postSaved";
 import { aboveApprovalLimit, SENT_NOTICE } from "@/lib/refusedPosting";
 import { numberShown, withQuery } from "@/lib/numbering";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 import { invoiceBody } from "@/lib/invoice";
 import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
 import { getSession } from "@/lib/session";
@@ -50,13 +51,15 @@ function refusal(error: unknown): FormState {
 /**
  * Saves the draft (a new one, or the draft being edited: the form then carries its id and the version it was read at, so
  * a save over someone else's is refused); with intent=approve also posts it, with intent=submit (a role that cannot
- * approve) sends it for approval. Either way the invoice page opens. A posting that is refused leaves the draft, and
- * the page says why; one above its maker's approval limit goes for approval in the same step.
+ * approve) sends it for approval. Then the invoice page opens (Save and close), or an empty invoice that says what was
+ * saved (Save and new). A posting that is refused leaves the draft, and the page says why; one above its maker's
+ * approval limit goes for approval in the same step.
  */
 export async function createInvoice(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const draft = text(form, "id");
   let id: string;
+  let number: string | null = null;
   let was = "";   // the number the form showed, when it was saved under another
   try {
     const body = invoiceBody(form);
@@ -67,10 +70,13 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     if (draft) {
-      id = (await ledgerly.updateInvoice(draft, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(form.get("intent") === "correct" ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id;
+      const kept = await ledgerly.updateInvoice(draft, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(form.get("intent") === "correct" ? { reason, ...acknowledgeOf(form) } : {}) }, ctx);
+      id = kept.id;
+      number = kept.number;
     } else {
       const made = await ledgerly.createInvoice(body, ctx);
       id = made.id;
+      number = made.number;
       was = numberShown(form, made.number);
     }
   } catch (error) {
@@ -83,22 +89,20 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
   const page = withQuery(`/invoices/${encodeURIComponent(id)}`, was);
   const pending = await afterSave("invoice", id, form, ctx, page);
   // The draft is saved. A fixed flag, never text in the URL: the invoice page says what became of the posting.
-  const flag = form.get("intent") === "approve" ? await postSaved(id, () => ledgerly.approveInvoice(id, ctx), () => ledgerly.submitInvoice(id, ctx)) : "";
-  if (form.get("intent") === "submit") {
-    try {
-      await ledgerly.submitInvoice(id, ctx);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-      // The draft is saved all the same; its page offers Send for approval again.
-    }
-  }
-  if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, flag) } };
+  let flag = form.get("intent") === "approve" ? await postSaved(id, () => ledgerly.approveInvoice(id, ctx), () => ledgerly.submitInvoice(id, ctx)) : "";
+  // A role that cannot post sends it to someone who can. Refused, the draft is saved all the same: its page says why
+  // and offers Send for approval again.
+  let asked = false;
+  if (form.get("intent") === "submit") asked = (flag = await postSaved(id, () => ledgerly.submitInvoice(id, ctx))) === "";
+  // Save and new: an empty invoice, which says what became of this one. Files chosen on the form go up first.
+  const to = wantsNew(form) ? nextFormHref("invoice", { id, number }, asked ? "posted=sent" : flag) : withQuery(page, flag);
+  if (pending?.next) return { next: { ...pending.next, href: to, page: withQuery(page, flag) } };
   if (pending) return pending;
-  redirect(withQuery(page, flag));
+  redirect(to);
 }
 
 /**
- * A credit note for a posted invoice: saved, then posted as an invoice is (Save and post), sent for approval by a role
+ * A credit note for a posted invoice: saved, then posted as an invoice is (Save and close), sent for approval by a role
  * that cannot post, or kept as a draft (Save draft). It opens on its own page, which says what became of the posting.
  */
 export async function createCreditNote(_: FormState | undefined, form: FormData): Promise<FormState> {

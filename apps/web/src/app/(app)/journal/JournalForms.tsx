@@ -1,6 +1,7 @@
 "use client";
 import { apply, AssistNotice, useAssistFill, useStateDraft } from "@/components/FormDrafts";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 import { known } from "@/lib/formDraft";
 import { useDates } from "@/components/DatePrefs";
 import type { Fill } from "@/lib/assist/handoff";
@@ -454,7 +455,6 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   // Accounts receivable and payable are offered here: a line on one names its customer or supplier.
   const accounts = journalAccounts(options.accounts, base, currency, true);
-  const then = useRef<HTMLInputElement>(null);
   // Checks before saving (components/assist/ThingsToCheck.tsx): asked for only once the person has changed something,
   // with the lines that name an account and an amount.
   const [changed, setChanged] = useState(false);
@@ -478,7 +478,6 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
         <input type="hidden" name="draft_id" value={draft.id} />
         <input type="hidden" name="draft_version" value={draft.lock_version} />
       </>}
-      <input ref={then} type="hidden" name="then" value="" />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div>
           <label className="field-label" htmlFor="date">Journal date</label>
@@ -533,16 +532,9 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
           : "A posted journal can be edited later; every version is kept. A draft posts nothing until you post it."}
       </p>
       <EntryBar cancel={editing ? `/journal/${encodeURIComponent(entry.id)}` : undefined}>
-          {editing ? (
-            <button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
-          ) : (
-            <>
-              {/* E2: kept to finish later; nothing is in the books until it is posted. */}
-              <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
-              <button type="submit" name="intent" value="post" className="btn" disabled={pending} onClick={() => { if (then.current) then.current.value = "new"; }}>Save and new</button>
-              <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending} onClick={() => { if (then.current) then.current.value = ""; }}>{pending ? "Saving…" : "Save and close"}</button>
-            </>
-          )}
+        {/* E2: a new journal may be kept as a draft to finish later; nothing is in the books until it is posted. A posted
+            one being edited is saved or left as it is. */}
+        <SaveButtons intent="post" pending={pending} draft={editing ? false : "free"} andNew={!editing} />
       </EntryBar>
     </ActionForm>
   );

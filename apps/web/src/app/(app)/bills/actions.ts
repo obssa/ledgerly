@@ -8,6 +8,7 @@ import { afterSave } from "@/lib/afterSave";
 import { postSaved } from "@/lib/postSaved";
 import { aboveApprovalLimit, SENT_NOTICE } from "@/lib/refusedPosting";
 import { numberShown, withQuery } from "@/lib/numbering";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
@@ -61,13 +62,15 @@ export async function checkBillNumber(contactId: string, reference: string, bill
  * Saves a new bill, the draft being edited (with the version it was read at), or corrects a posted bill with a
  * reason (intent=correct: the API reverses and reposts it and keeps the old version). With intent=approve the saved
  * bill is then posted: refused, the draft stays and its page says why; above its maker's approval limit, it goes for
- * approval in the same step.
+ * approval in the same step. Then the bill's page opens (Save and close), or an empty bill that says what was saved
+ * (Save and new).
  */
 export async function createBill(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const existing = text(form, "id");
   const correcting = form.get("intent") === "correct";
   let id: string;
+  let number: string | null = null;
   let was = "";   // our own number as the form showed it, when the bill was saved under another
   try {
     const body = invoiceBody(form);
@@ -77,10 +80,13 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     if (existing) {
-      id = (await ledgerly.updateBill(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(correcting ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id;
+      const kept = await ledgerly.updateBill(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(correcting ? { reason, ...acknowledgeOf(form) } : {}) }, ctx);
+      id = kept.id;
+      number = kept.number;
     } else {
       const made = await ledgerly.createBill(body, ctx);
       id = made.id;
+      number = made.number;
       was = numberShown(form, made.number);
     }
   } catch (error) {
@@ -93,18 +99,16 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
   const page = withQuery(`/bills/${encodeURIComponent(id)}`, was);
   const pending = await afterSave("bill", id, form, ctx, page);
   // The draft is saved. A fixed flag, never text in the URL: the bill page says what became of the posting.
-  const flag = form.get("intent") === "approve" ? await postSaved(id, () => ledgerly.approveBill(id, ctx), () => ledgerly.submitBill(id, ctx)) : "";
-  if (form.get("intent") === "submit") {
-    try {
-      await ledgerly.submitBill(id, ctx);   // a role that cannot approve sends it to someone who can
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-      // The draft is saved all the same; its page offers Send for approval again.
-    }
-  }
-  if (pending?.next) return { next: { ...pending.next, href: withQuery(pending.next.href, flag) } };
+  let flag = form.get("intent") === "approve" ? await postSaved(id, () => ledgerly.approveBill(id, ctx), () => ledgerly.submitBill(id, ctx)) : "";
+  // A role that cannot post sends it to someone who can. Refused, the draft is saved all the same: its page says why
+  // and offers Send for approval again.
+  let asked = false;
+  if (form.get("intent") === "submit") asked = (flag = await postSaved(id, () => ledgerly.submitBill(id, ctx))) === "";
+  // Save and new: an empty bill, which says what became of this one. Files chosen on the form go up first.
+  const to = wantsNew(form) ? nextFormHref("bill", { id, number }, asked ? "posted=sent" : flag) : withQuery(page, flag);
+  if (pending?.next) return { next: { ...pending.next, href: to, page: withQuery(page, flag) } };
   if (pending) return pending;
-  redirect(withQuery(page, flag));
+  redirect(to);
 }
 
 export async function billAction(_: FormState | undefined, form: FormData): Promise<FormState> {
@@ -141,7 +145,7 @@ export async function billAction(_: FormState | undefined, form: FormData): Prom
 
 /**
  * A supplier credit for a posted bill, or the draft being changed (credit_id, with the version it was read at): saved,
- * then posted as a bill is (Save and post), sent for approval by a role that cannot post, or kept as a draft (Save
+ * then posted as a bill is (Save and close), sent for approval by a role that cannot post, or kept as a draft (Save
  * draft). It opens on its own page, which says what became of the posting.
  */
 export async function createSupplierCredit(_: FormState | undefined, form: FormData): Promise<FormState> {

@@ -54,6 +54,7 @@ import { groupAmount } from "@/lib/amountFormat";
 import { AccountBalanceHint, LineBalance } from "@/components/AccountBalanceHint";
 import { AccountOptions, PurchaseLineOptions } from "@/components/AccountOptions";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
@@ -552,8 +553,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           patch(flag === "added" ? { progress: 1 } : { progress: null, problem: flagText(flag) });
         }
         files.current = [];
-        // The document opens either way; a file that was not kept is said there, over its Files.
-        if (shown.current) router.push(withAttachmentFlag(next.href, firstRefusal(flags)));
+        // The document opens either way; a file that was not kept is said there, over its Files. After Save and new
+        // the empty form opens instead, unless a file was not kept: then the document does, to say so.
+        const refused = firstRefusal(flags);
+        if (shown.current) router.push(withAttachmentFlag(refused ? next.page ?? next.href : next.href, refused));
       })();
     }
     return () => { shown.current = false; };
@@ -718,6 +721,15 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // What the bar at the bottom shows: the balance due after a deposit, otherwise the total.
   const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
   const footerLabel = owing ? "Balance due" : "Total";
+  // What Save and new and Save and close do on this form, sent as `intent` (components/entry/SaveButtons.tsx), and
+  // said beside the buttons when it is more than posting: only someone who may post an invoice or a bill posts it,
+  // anyone else sends it to someone who can (the same flow as on its page).
+  const saves: { intent: string; says?: string } = correcting ? { intent: "correct" }
+    : onTheSpot ? { intent: "post" }
+      : requisition ? { intent: "submit", says: "Saving submits it for approval." }
+        : quote ? (kind === "quote" ? { intent: "send", says: "Saving marks it as sent." } : purchase ? { intent: "accept", says: "Saving issues it to the supplier." } : { intent: "accept", says: "Saving confirms it." })
+          : (kind === "invoice" || kind === "bill") && options.canApprove === false ? { intent: "submit", says: "Saving sends it for approval." }
+            : { intent: "approve" };
   const footerAmount = owing ? totals.total - parse(plain(deposit)) : totals.total;
   const balanceDue = isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total;
   /** What a purchase's category line puts on its account, for the things to check; nothing on a sale or in a foreign currency. */
@@ -1565,41 +1577,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {options.demo ? (
             <p className="text-sm text-muted">Saving is not available in the demo.</p>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {correcting ? (
-                <button type="submit" name="intent" value="correct" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked || (onTheSpot && moneyAccounts.length === 0)}>{pending ? "Saving…" : "Save changes"}</button>
-              ) : onTheSpot ? (
-                <>
-                  {/* E1: kept unposted to finish later, or saved and posted at once (the money has already moved). */}
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked || moneyAccounts.length === 0}>Save draft</button>
-                  <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked || moneyAccounts.length === 0}>
-                    {pending ? "Saving…" : "Save and post"}
-                  </button>
-                </>
-              ) : revision ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {revision && !correcting ? (
                 <button type="submit" name="intent" value="draft" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Save the revision"}</button>
-              ) : requisition ? (
-                <>
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked}>Save draft</button>
-                  <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Submit for approval"}</button>
-                </>
-              ) : quote ? (
-                <>
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked}>Save draft</button>
-                  <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>
-                    {pending ? "Saving…" : kind === "quote" ? "Save and mark as sent" : purchase ? "Save and issue" : "Save and confirm"}
-                  </button>
-                </>
               ) : (
-                <>
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked}>Save draft</button>
-                  {/* Only for those who may post it; anyone else sends it to someone who can (the same flow as on its page). */}
-                  {(kind === "invoice" || kind === "bill") && options.canApprove === false ? (
-                    <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Save and send for approval"}</button>
-                  ) : (
-                    <button type="submit" name="intent" value="approve" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Save and approve"}</button>
-                  )}
-                </>
+                // Save draft, Save and new, Save and close, as on every entry form; a posted one being edited has
+                // Save and close alone. An expense or a cash sale needs the account the money moved through, a draft too.
+                <SaveButtons intent={saves.intent} says={saves.says} pending={pending} disabled={signBlocked || (onTheSpot && moneyAccounts.length === 0)}
+                  draft={correcting ? false : "checked"} andNew={!correcting} />
               )}
             </div>
           )}

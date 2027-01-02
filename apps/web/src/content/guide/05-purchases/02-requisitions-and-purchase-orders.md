@@ -25,7 +25,8 @@ Anyone who works in the company can make a requisition, whatever their role (vie
    asset or a prepayment account) and type the amount you expect. Under **Item details**, choose a product or service,
    the **Qty** and the **Rate** you expect. Pick the **Tax** on each line, and a class, project or location if your
    company tracks them.
-8. Click **Save draft** to finish it later, or **Submit for approval**.
+8. Click **Save draft** to finish it later, or **Save and close** to submit it for approval (the bar says "Saving
+   submits it for approval.").
 
 A draft is yours alone: nobody else sees it, and you can open it and click **Edit draft** as often as you like. When it
 is ready, click **Submit for approval** in the bar at the top of its page. Once submitted it stays as you asked for it.
@@ -95,7 +96,8 @@ whether amounts include tax, and the **Needed by** date as its expected date.
    **Item details**, choose a product, the **Qty** and the **Rate**, for goods you keep in stock.
 7. Pick the **Tax** on each line, for example VAT 15%.
 8. Add **Notes for the supplier**.
-9. Click **Save draft** to keep working on it, or **Save and issue** to number it and mark it as sent to the supplier.
+9. Click **Save draft** to keep working on it, or **Save and close** to number it and issue it to the supplier (the
+   bar says "Saving issues it to the supplier.").
 
 An order is numbered when it is issued. It can become as many bills as it takes: the supplier may deliver and invoice
 in several parts.

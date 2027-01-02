@@ -7,6 +7,7 @@ import { confirmStateFromError, formStateFromError, text, type FormState } from 
 import { invoiceBody } from "@/lib/invoice";
 import { postSaved } from "@/lib/postSaved";
 import { numberShown, withQuery } from "@/lib/numbering";
+import { nextFormHref, wantsNew } from "@/lib/savedNote";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
 
@@ -42,7 +43,7 @@ function refusal(error: unknown): FormState {
  * Saves the cash sale, then posts it (the money is already in), or keeps it as a draft (Save draft, E1). The two are
  * separate steps, as for an invoice: a posting a rule of the books refuses (a closed period, for example) leaves
  * the draft, and its page says why. The draft being changed (id, with the version it was read at) is saved, and posted
- * too with Save and post.
+ * too. Then its page opens (Save and close), or an empty cash sale that says what was saved (Save and new).
  * A posted cash sale is edited in place with a reason (intent=correct, 155): it keeps its number and shows the new
  * figures, and the API keeps the version before in its history.
  */
@@ -52,6 +53,7 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
   const correcting = Boolean(existing) && form.get("intent") === "correct";
   const posting = !correcting && form.get("intent") !== "draft";
   let id: string;
+  let number: string | null = null;
   let was = "";   // the number the form showed, when it was saved under another
   try {
     const reason = text(form, "reason");
@@ -62,16 +64,21 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
     const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent: "draft" };
     const version = Number(text(form, "lock_version"));
     if (existing) {
-      id = (await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
+      const kept = await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx);
+      id = kept.id;
+      number = kept.number;
     } else {
       const made = await ledgerly.createSalesReceipt(body, ctx);
       id = made.id;
+      number = made.number;
       was = numberShown(form, made.number);
     }
   } catch (error) {
     return refusal(error);
   }
   const flag = posting ? await postSaved(id, () => ledgerly.postSalesReceipt(id, ctx)) : "";
+  // Save and new: an empty cash sale, which says what became of this one.
+  if (!correcting && wantsNew(form)) redirect(nextFormHref("sales_receipt", { id, number }, flag));
   redirect(withQuery(`/sales-receipts/${encodeURIComponent(id)}`, correcting ? "corrected=1" : "", was, flag));
 }
 

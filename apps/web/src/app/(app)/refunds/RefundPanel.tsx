@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { useActionState, useState, type ReactNode } from "react";
 import { Card } from "@/components/ui";
 import { DialogFooter, useInDialog } from "@/components/document/ActionDialog";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 import { formatAmount } from "@/lib/format";
 import { editRefund, recordRefund } from "./actions";
 import { EditingPosted } from "../payments/EditingPayment";
@@ -123,9 +124,10 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             <input className="field" id="refund_reference" name="reference" maxLength={100} defaultValue={kept("reference")} />
           </div>
           <DialogFooter cancelDisabled={pending}>
-            {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted refund being edited is saved or left as it is. */}
-            {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending || Boolean(tooMuch)}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+            {/* E2: kept as a draft to finish later; nothing is in the books until it is recorded. Saving records it, and
+                the refund opens. No Save and new: a refund is of the one credit or payment it was opened from. A posted
+                refund being edited is saved or left as it is. */}
+            <SaveButtons intent="post" pending={pending} blocked={Boolean(tooMuch)} draft={editing ? false : "free"} andNew={false} saving={editing ? "Saving…" : "Recording…"} />
           </DialogFooter>
         </ActionForm>
       )}

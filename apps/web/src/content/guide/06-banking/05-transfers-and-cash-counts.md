@@ -20,7 +20,8 @@ This page also covers counting a cash box, so the books hold exactly what is in 
 4. Type the **Amount sent**, in the currency of the **From** account.
 5. Type any **Fee** the bank or wallet charged, in the same currency.
 6. Set the **Date** and add a **Memo**, for example "Float for the Hawassa shop".
-7. Click **Transfer**. Evenbooks opens the new transfer's page and says "Transferred and posted."
+7. Click **Save and close**. Evenbooks posts the transfer, opens its page and says "Transferred and posted." **Save
+   and new** posts it and opens an empty transfer for the next one.
 
 Every transfer gets its own number, such as TRF-12, which the bank registers, the journal and the reports show.
 
@@ -38,12 +39,12 @@ Every transfer gets its own number, such as TRF-12, which the bank registers, th
 
 ### Save a draft
 
-If the transfer is not ready yet, click **Save draft** instead of **Transfer**. Nothing is in the books until it is
+If the transfer is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
 posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
 
 Drafts are listed under the form on the **Transfer** tab, under **Transfer drafts**; the tab shows how many there are. Each draft has three buttons:
 
-- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Transfer** to
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Save and close** to
   post it. Once posted, the draft is gone.
 - **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
   to fix it.
@@ -97,7 +98,7 @@ When a transfer has the wrong date, account, amount, rate, fee or memo, edit it.
 1. Open the transfer and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. Change what is wrong.
 3. Type the **Reason for the change**.
-4. Click **Save changes**.
+4. Click **Save and close**.
 
 The transfer shows the new figures, and the registers and reports show it once, as it stands. The version before
 stays in its **Activity**, with who changed it, when and why.

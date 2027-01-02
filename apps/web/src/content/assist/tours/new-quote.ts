@@ -19,7 +19,7 @@ export const newQuote: Tour = {
     { target: "[data-assist=\"add-line\"]", title: "+ Add line", text: "Press this for each further line you need." },
     { target: "#notes", title: "Message on quote", text: "Anything the customer should read on the quote, for example how long the prices hold." },
     { target: "section[aria-label=\"Totals\"]", title: "Totals", text: "The subtotal, the tax and the total, kept up to date as you type. Check them before you save." },
-    { target: "button[name=\"intent\"][value=\"send\"]", title: "Save and mark as sent", text: "Press this yourself if you are giving the quote to the customer now. Save draft, beside it, keeps the quote as a draft to finish later. A quote puts nothing in your books either way." },
+    { target: "button[data-entry-main]", title: "Save and close", text: "Press this yourself if you are giving the quote to the customer now: it saves the quote and marks it as sent, as the bar says. Save and new does the same and opens an empty quote. Save draft keeps the quote as a draft to finish later. A quote puts nothing in your books either way." },
     { title: "That is a quote", text: "From its page you can send it by email or print it. When the customer agrees, turn it into a sales order or an invoice there, with the same lines and prices. Press Help at any time to ask how." },
   ],
 };

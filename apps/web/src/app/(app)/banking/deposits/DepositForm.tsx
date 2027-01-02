@@ -2,6 +2,7 @@
 
 import { Fragment, useActionState, useMemo, useState } from "react";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { SaveButtons } from "@/components/entry/SaveButtons";
 import { ActionForm } from "@/components/ActionForm";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
@@ -634,10 +635,9 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
 
       {tried && problem && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem}</p>}
       <EntryBar cancel={deposit ? `/banking/deposits/${encodeURIComponent(deposit.id)}` : "/banking/deposits"}>
-        {/* E2: a new deposit kept to finish later; nothing is in the books until it is posted. */}
-        {!deposit && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-        {!deposit && !draft && <button type="submit" name="then" value="new" className="btn" disabled={pending}>Save and new</button>}
-        <button type="submit" name="then" value="close" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : deposit ? "Save changes" : "Save and close"}</button>
+        {/* E2: a new deposit may be kept as a draft to finish later; nothing is in the books until it is posted. A
+            reopened draft is posted and opens; a posted deposit being edited is saved or left as it is. */}
+        <SaveButtons intent="post" pending={pending} draft={deposit ? false : "free"} andNew={!deposit && !draft} />
       </EntryBar>
 
       {addingBank && (
