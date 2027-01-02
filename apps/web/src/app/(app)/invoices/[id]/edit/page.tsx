@@ -5,6 +5,7 @@ import { getAttachments, getInvoice, getInvoiceOptions } from "@/lib/data";
 import { InvoiceForm } from "../../new/InvoiceForm";
 import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 import { parseAcknowledged } from "@/lib/editWarnings";
+import { creditWithheldOf } from "@/lib/documentWithholding";
 import { CreditNoteForm } from "../credit-note/CreditNoteForm";
 
 export const metadata = { title: "Edit invoice" };
@@ -45,6 +46,8 @@ export default async function EditInvoicePage({ params, searchParams }: PageProp
         <CreditNoteForm acknowledged={acknowledged} invoice={invoice} taxRates={options.taxRates} projects={options.projects ?? []}
           tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
           classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} numbers={options.numbers}
+          // 180: an invoice's credit note gives back its part of the tax withheld; a cash sale's keeps what it was saved with.
+          withheld={original && original.type === "invoice" ? creditWithheldOf(original, { withholding: invoice.withholding, total: invoice.total, posted: true }) : null}
           editing={{ id: invoice.id, billId: invoice.original?.id ?? invoice.id, lockVersion: invoice.lock_version, reference: null, issueDate: invoice.issue_date,
             notes: invoice.notes, restock: Boolean(invoice.restock), earliest: original?.issue_date ?? invoice.issue_date,
             posted: { number: invoice.number, customer: { id: invoice.contact.id, name: invoice.contact.name },

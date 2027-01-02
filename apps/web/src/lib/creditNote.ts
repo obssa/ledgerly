@@ -1,5 +1,5 @@
 import type { Application } from "./applications";
-import { invoiceBody } from "./invoice";
+import { invoiceBody, reverseWithholdingOf } from "./invoice";
 
 /*
  * Editing a posted credit note (the API's EditPostedInvoice): what its page offers, and what the edit form sends.
@@ -40,7 +40,8 @@ const field = (form: FormData, name: string): string => {
 /**
  * The body of PUT /invoices/{id} for a posted credit note: its date, its printed reason, its lines, the class and
  * location when tracked, why it changed, and the version it was read at. The customer and currency go as the credit
- * note has them (the API keeps its own whatever is sent); whether the goods came back is not part of an edit.
+ * note has them (the API keeps its own whatever is sent); whether the goods came back is not part of an edit. Whether
+ * it gives back its part of the tax withheld on the invoice goes when the form asked (180).
  */
 export function creditNoteEditBody(form: FormData): Record<string, unknown> {
   const body = invoiceBody(form);
@@ -48,6 +49,8 @@ export function creditNoteEditBody(form: FormData): Record<string, unknown> {
   const out: Record<string, unknown> = {
     contact_id: body.contact_id, currency: body.currency, issue_date: body.issue_date, lines: body.lines,
     reason: field(form, "reason"),
+    // 180: whether it gives back its part of the invoice's tax withheld, when the form asked.
+    ...reverseWithholdingOf(form),
   };
   // Its number as the form has it: the same one keeps it, another is taken with the edit (the old one stays in its history).
   for (const name of ["notes", "class_id", "location_id", "number"]) if (body[name] !== undefined) out[name] = body[name];

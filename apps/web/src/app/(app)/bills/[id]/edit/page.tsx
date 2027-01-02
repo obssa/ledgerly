@@ -5,6 +5,7 @@ import { getAttachments, getBill, getBillOptions } from "@/lib/data";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
 import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
+import { creditWithheldOf } from "@/lib/documentWithholding";
 import { CreditNoteForm } from "../../../invoices/[id]/credit-note/CreditNoteForm";
 
 export const metadata = { title: "Edit bill" };
@@ -35,6 +36,7 @@ export default async function EditBillPage({ params, searchParams }: PageProps<"
         <CreditNoteForm invoice={bill} taxRates={options.taxRates}
           tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
           classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} numbers={options.numbers} canApprove={options.canApprove}
+          withheld={creditWithheldOf(original, { withholding: bill.withholding, total: bill.total, posted: false })}
           editing={{ id: bill.id, billId: original.id, lockVersion: bill.lock_version, number: bill.number, reference: bill.reference, issueDate: bill.issue_date, notes: bill.notes,
             restock: Boolean(bill.restock), earliest: original.issue_date }} />
       </>

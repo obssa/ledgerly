@@ -77,6 +77,8 @@ final class SaveBillRequest extends FormRequest
             // The purchase order line a bill line bills (068): kept through edits; the database checks it is its order's.
             'lines.*.source_line_id' => ['nullable', 'uuid'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // where stock lines arrive
+            // 180: the tax withheld from the supplier, line by line, and its certificate (a purchase order keeps none: DocumentWithholding).
+            ...\App\Domain\Tax\DocumentWithholding::rules(),
         ];
     }
 

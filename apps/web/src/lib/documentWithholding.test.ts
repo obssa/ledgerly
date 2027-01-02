@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentBasis, isGoods, linesOfSaved, percentOf, savedWithheld, suggestedLine, withheldAmount, withheldAt, withheldProblem, withheldRows, withholdingsJson, workLine, workWithholding,
+import { creditWithheldOf, creditWithholding, documentBasis, isGoods, linesOfSaved, percentOf, savedWithheld, suggestedLine, withheldAmount, withheldAt, withheldProblem, withheldRows, withholdingsJson, workLine, workWithholding,
   type WithheldLine } from "./documentWithholding";
 import { suggestedWithholding, withholdingHint, withholdingOn } from "./payments";
 import { parse } from "./decimal";
@@ -166,5 +166,75 @@ describe("tax withheld on an expense or a cash sale (172)", () => {
     expect(suggestedWithholding(ET, { goods: "0.00", services: "111.00" }, "134.523333")).toBe("3.33");
     // USD 70 is ETB 9,416.63: within the threshold.
     expect(suggestedWithholding(ET, { goods: "0.00", services: "70.00" }, "134.523333")).toBe("");
+  });
+});
+
+describe("tax withheld on a bill, an invoice and their credits (180)", () => {
+  const WHT3 = "Withholding tax 3% (goods and services)";
+  // A bill of 2,000.00 plus VAT 300.00 with 3% withheld: 60.00 on 2,000.00, so 2,240.00 is owed.
+  const bill = { total: "2300.00", amount_due: "2240.00", withholding: "60.00",
+    withholdings: [{ line_no: 1, tax_rate_id: "w3", name: WHT3, rate: "0.030000", base: "2000.00", amount: "60.00" }] };
+
+  it("is less than the total in each one's own words, and none from an exempt supplier on a bill", () => {
+    const total = parse("2300.00");
+    expect(withheldProblem("bill", parse("60.00"), total)).toBeNull();
+    expect(withheldProblem("bill", parse("2300.00"), total)).toBe("The tax withheld is less than the total: the rest is what is owed to the supplier.");
+    expect(withheldProblem("invoice", parse("2300.00"), total)).toBe("The tax withheld is less than the total: the rest is what the customer owes you.");
+    expect(withheldProblem("bill", parse("60.00"), total, true)).toBe("This supplier holds a withholding exemption certificate: no tax is withheld.");
+    expect(withheldProblem("invoice", parse("60.00"), total, true)).toBeNull();
+    // After the Total: what is owed or due, not what moved.
+    expect(savedWithheld("bill", bill)?.rest).toEqual({ label: "Owed to the supplier", amount: parse("2240.00") });
+    expect(savedWithheld("invoice", bill)?.rest).toEqual({ label: "Due from the customer", amount: parse("2240.00") });
+    expect(withheldRows("credit_note", [{ name: WHT3, base: parse("1000.00"), amount: parse("30.00") }], parse("1150.00"))?.rest).toEqual({ label: "Credit to the customer", amount: parse("1120.00") });
+    expect(withheldRows("vendor_credit", [{ name: WHT3, base: null, amount: parse("30.00") }], parse("1150.00"))?.rest.label).toBe("Credit from the supplier");
+  });
+
+  it("gives a credit its part of the tax withheld, as the API works it out (inProportion)", () => {
+    // Half of the bill credited: half of the tax, on half of what it was on.
+    expect(creditWithholding(bill, parse("1150.00"))).toEqual([{ name: WHT3, base: parse("1000.00"), amount: parse("30.00") }]);
+    // The whole of it: all of the tax.
+    expect(creditWithholding(bill, parse("2300.00"))).toEqual([{ name: WHT3, base: parse("2000.00"), amount: parse("60.00") }]);
+    // A third, to the cent, half a cent up: 766.67 of 2,300.00 is 20.00 on 666.67.
+    expect(creditWithholding(bill, parse("766.67"))).toEqual([{ name: WHT3, base: parse("666.67"), amount: parse("20.00") }]);
+    // Nothing withheld, nothing credited: no rows.
+    expect(creditWithholding({ total: "2300.00", withholding: "0.00" }, parse("1150.00"))).toEqual([]);
+    expect(creditWithholding(bill, 0n)).toEqual([]);
+    // One saved before lines were kept: its part of the whole amount, with no tax named.
+    expect(creditWithholding({ total: "2300.00", withholding: "60.00" }, parse("1150.00"))).toEqual([{ name: "Tax withheld", base: null, amount: parse("30.00") }]);
+  });
+
+  it("never gives back more than is left, and the last credit takes what is left when the others gave their part", () => {
+    // Two thirds credited already (40.00 given back): the last third takes the 20.00 left.
+    expect(creditWithholding(bill, parse("766.66"), { withholding: "40.00", total: "1533.34", without: "0.00" }))
+      .toEqual([{ name: WHT3, base: parse("666.66"), amount: parse("20.00") }]);
+    // A cent of rounding left over goes to the last one: 19.99 given back twice leaves 20.02.
+    expect(creditWithholding(bill, parse("766.66"), { withholding: "39.98", total: "1533.34", without: "0.00" })[0].amount).toBe(parse("20.02"));
+    // Everything already given back: nothing more.
+    expect(creditWithholding(bill, parse("100.00"), { withholding: "60.00", total: "2200.00", without: "0.00" })).toEqual([]);
+    // Less left than its part: what is left.
+    expect(creditWithholding(bill, parse("1150.00"), { withholding: "45.00", total: "100.00", without: "0.00" })[0].amount).toBe(parse("15.00"));
+    // After a credit that left the tax in place (its certificate stands), the last one gives back its own part only.
+    expect(creditWithholding(bill, parse("1150.00"), { withholding: "0.00", total: "1150.00", without: "1150.00" }))
+      .toEqual([{ name: WHT3, base: parse("1000.00"), amount: parse("30.00") }]);
+  });
+
+  it("tells the credit form what it needs: what is left to give back, and whether the tick starts on", () => {
+    // A new credit of a bill still owed: ticked.
+    expect(creditWithheldOf(bill)).toEqual({ original: { total: "2300.00", withholding: "60.00", withholdings: bill.withholdings },
+      so: { withholding: "0.00", total: "0.00", without: "0.00" }, reverse: true });
+    // Paid in full: the certificate usually stands, so it starts off.
+    expect(creditWithheldOf({ ...bill, amount_due: "0.00" })?.reverse).toBe(false);
+    // Nothing withheld, or all of it given back already: nothing to ask.
+    expect(creditWithheldOf({ total: "2300.00", amount_due: "2300.00", withholding: "0.00" })).toBeNull();
+    expect(creditWithheldOf({ ...bill, withholding_credited: { withholding: "60.00", total: "2300.00", without: "0.00" } })).toBeNull();
+    // A posted credit being edited is left out of what the others gave back, and starts as it was saved.
+    const credited = { ...bill, amount_due: "1120.00", withholding_credited: { withholding: "30.00", total: "1150.00", without: "0.00" } };
+    expect(creditWithheldOf(credited, { withholding: "30.00", total: "1150.00", posted: true }))
+      .toMatchObject({ so: { withholding: "0.00", total: "0.00", without: "0.00" }, reverse: true });
+    expect(creditWithheldOf({ ...bill, withholding_credited: { withholding: "0.00", total: "1150.00", without: "1150.00" } }, { withholding: "0.00", total: "1150.00", posted: true }))
+      .toMatchObject({ so: { withholding: "0.00", total: "0.00", without: "0.00" }, reverse: false });
+    // A draft credit is not among the posted ones: they stay as they are.
+    expect(creditWithheldOf(credited, { withholding: "15.00", total: "575.00", posted: false }))
+      .toMatchObject({ so: { withholding: "30.00", total: "1150.00", without: "0.00" }, reverse: true });
   });
 });

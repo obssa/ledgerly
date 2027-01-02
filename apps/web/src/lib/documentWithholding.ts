@@ -16,14 +16,19 @@ import type { WithholdingBasis } from "@/lib/payments";
  * withholding tax (one of the company's, or none named), what it is worked out on (the lines before VAT, until another
  * amount is typed) and the amount (the rate's part of that, until the certificate's own amount is typed). The lines add
  * up to what the document withheld; each shows under the Subtotal.
+ *
+ * 180: a bill and an invoice carry it the same way, on the document's date: the payable or the receivable, and what is
+ * due, are the total less the tax withheld. A credit note or a supplier credit gives back its part of what the document
+ * it corrects withheld, worked out by the API (creditWithholding() shows it before it is saved).
  */
 
-export type SpotKind = "expense" | "sales_receipt";
+export type WithheldKind = "expense" | "sales_receipt" | "bill" | "invoice" | "credit_note" | "vendor_credit";
 
 /** The words of each: whose tax it is, the row after the total, the certificate, and the posting's withholding line. */
-export const WITHHELD: Record<SpotKind, { label: string; rest: string; certificate: string; certificateHint: string; posting: string }> = {
+export const WITHHELD: Record<WithheldKind, { label: string; says: string; rest: string; certificate: string; certificateHint: string; posting: string }> = {
   expense: {
     label: "Tax withheld from the supplier",
+    says: "It is owed to the tax authority, and the supplier is paid the rest.",
     rest: "Paid to the supplier",
     certificate: "Withholding receipt number",
     certificateHint: "The receipt given to the supplier",
@@ -31,10 +36,43 @@ export const WITHHELD: Record<SpotKind, { label: string; rest: string; certifica
   },
   sales_receipt: {
     label: "Tax withheld by the customer",
+    says: "It is claimed back against profit tax, and the rest is what came in.",
     rest: "Received",
     certificate: "Their certificate number",
     certificateHint: "Keep the certificate: it backs the credit against profit tax",
     posting: "Dr Withholding tax receivable",
+  },
+  bill: {
+    label: "Tax withheld from the supplier",
+    says: "It is owed to the tax authority from the bill's date, and the supplier is owed the rest.",
+    rest: "Owed to the supplier",
+    certificate: "Withholding receipt number",
+    certificateHint: "The receipt given to the supplier",
+    posting: "Cr Withholding tax payable",
+  },
+  invoice: {
+    label: "Tax the customer withholds",
+    says: "It is claimed back against profit tax from the invoice's date, and the customer owes the rest.",
+    rest: "Due from the customer",
+    certificate: "Their certificate number",
+    certificateHint: "Keep the certificate: it backs the credit against profit tax",
+    posting: "Dr Withholding tax receivable",
+  },
+  credit_note: {
+    label: "Tax withheld given back",
+    says: "The credit gives back its part of the tax withheld on the invoice.",
+    rest: "Credit to the customer",
+    certificate: "",
+    certificateHint: "",
+    posting: "Cr Withholding tax receivable",
+  },
+  vendor_credit: {
+    label: "Tax withheld given back",
+    says: "The credit gives back its part of the tax withheld on the bill.",
+    rest: "Credit from the supplier",
+    certificate: "",
+    certificateHint: "",
+    posting: "Dr Withholding tax payable",
   },
 };
 
@@ -141,13 +179,12 @@ export function workLine(line: WithheldLine, taxes: WithholdingTax[], documentBa
  * What is wrong with the whole of the tax withheld, in the API's words, or null: less than the total (the rest is what
  * moved through the money account), and none from a supplier with a withholding exemption certificate.
  */
-export function withheldProblem(kind: SpotKind, amount: Scaled, total: Scaled, exempt = false): string | null {
+export function withheldProblem(kind: WithheldKind, amount: Scaled, total: Scaled, exempt = false): string | null {
   if (amount <= 0n) return null;
-  if (kind === "expense" && exempt) return "This supplier holds a withholding exemption certificate: no tax is withheld.";
+  if ((kind === "expense" || kind === "bill") && exempt) return "This supplier holds a withholding exemption certificate: no tax is withheld.";
   if (amount >= total) {
-    return kind === "expense"
-      ? "The tax withheld is less than the total: the rest is what the supplier is paid."
-      : "The tax withheld is less than the total: the rest is what the customer paid you.";
+    const rest = kind === "expense" ? "the supplier is paid." : kind === "bill" ? "is owed to the supplier." : kind === "invoice" ? "the customer owes you." : "the customer paid you.";
+    return `The tax withheld is less than the total: the rest is what ${rest}`;
   }
   return null;
 }
@@ -164,7 +201,7 @@ export interface WorkedWithholding {
   wrong: boolean;
 }
 
-export function workWithholding(kind: SpotKind, lines: WithheldLine[], taxes: WithholdingTax[], documentBase: Scaled, total: Scaled, exempt = false): WorkedWithholding {
+export function workWithholding(kind: WithheldKind, lines: WithheldLine[], taxes: WithholdingTax[], documentBase: Scaled, total: Scaled, exempt = false): WorkedWithholding {
   const worked = lines.map((l) => workLine(l, taxes, documentBase));
   const kept = worked.filter((l) => !l.blank);
   const amount = kept.reduce((sum, l) => (l.problem === null ? sum + l.amount : sum), 0n);
@@ -193,18 +230,103 @@ export interface WithheldFigures {
 }
 
 /** The rows of the lines given, against the document's total. Null when nothing is withheld. */
-export function withheldRows(kind: SpotKind, lines: { key?: string | number; name: string; base: Scaled | null; amount: Scaled }[], total: Scaled): WithheldFigures | null {
+export function withheldRows(kind: WithheldKind, lines: { key?: string | number; name: string; base: Scaled | null; amount: Scaled }[], total: Scaled): WithheldFigures | null {
   const rows = lines.filter((l) => l.amount > 0n).map((l, i) => ({ key: String(l.key ?? i + 1), name: l.name, base: l.base, amount: l.amount }));
   const amount = rows.reduce((sum, r) => sum + r.amount, 0n);
   return amount > 0n ? { rows, amount, rest: { label: WITHHELD[kind].rest, amount: total - amount } } : null;
 }
 
 /** A saved document's rows: its lines, or for an amount saved before lines were kept, one row, "Tax withheld". */
-export function savedWithheld(kind: SpotKind, doc: { total: string; withholding?: string | null; withholdings?: SavedWithholding[] | null }): WithheldFigures | null {
+export function savedWithheld(kind: WithheldKind, doc: { total: string; withholding?: string | null; withholdings?: SavedWithholding[] | null }): WithheldFigures | null {
   const whole = parse(doc.withholding ?? "0");
   if (whole <= 0n) return null;
   const lines = (doc.withholdings ?? []).map((l, i) => ({ key: l.line_no ?? i + 1, name: l.name || PLAIN, base: l.base === null ? null : parse(l.base), amount: parse(l.amount) }));
   return withheldRows(kind, lines.length > 0 ? lines : [{ name: PLAIN, base: null, amount: whole }], parse(doc.total));
+}
+
+/**
+ * 180: what a credit of `total` gives back of the tax withheld on the document it corrects: that document's lines in
+ * proportion to the part of its total credited, each rounded to the cent (half a cent up). Never more than is left after
+ * its other credits (`so`), and all that is left when this credit takes the last of the total and every credit before
+ * it gave its part back (`without` is nothing). The API works out the same (DocumentWithholding::inProportion) when
+ * the credit is saved; this shows it on the form first.
+ */
+export function creditWithholding(
+  original: { total: string; withholding?: string | null; withholdings?: SavedWithholding[] | null },
+  total: Scaled,
+  so: { withholding: string; total: string; without?: string | null } | null = null,
+): { name: string; base: Scaled | null; amount: Scaled }[] {
+  const kept = parse(original.withholding ?? "0");
+  const whole = parse(original.total);
+  if (kept <= 0n || whole <= 0n || total <= 0n) return [];
+  const given = parse(so?.withholding ?? "0");
+  const credited = parse(so?.total ?? "0");
+  const left = kept - given;
+  if (left <= 0n) return [];
+  const part = (of: Scaled) => (of * total * 2n + whole) / (whole * 2n);
+  const source = (original.withholdings ?? []).length > 0
+    ? (original.withholdings ?? []).map((l) => ({ name: l.name || PLAIN, base: l.base === null ? null : part(parse(l.base)), amount: part(parse(l.amount)) }))
+    : [{ name: PLAIN, base: null as Scaled | null, amount: part(kept) }];
+  let rows = source.filter((r) => r.amount > 0n);
+  const sum = rows.reduce((t, r) => t + r.amount, 0n);
+  const last = credited + total >= whole && parse(so?.without ?? "0") === 0n;
+  const target = last || sum > left ? left : sum;
+  let diff = target - sum;
+  if (rows.length === 0 && target > 0n) {
+    rows = [{ name: PLAIN, base: null, amount: target }];
+    diff = 0n;
+  }
+  while (diff !== 0n && rows.length > 0) {
+    const last = rows[rows.length - 1];
+    const changed = last.amount + diff;
+    if (changed > 0n) {
+      rows[rows.length - 1] = { ...last, amount: changed };
+      diff = 0n;
+    } else {
+      rows = rows.slice(0, -1);
+      diff = changed;
+    }
+  }
+  if (rows.length === 0 || rows.reduce((t, r) => t + r.amount, 0n) >= total) return [];
+  return rows.map((r) => ({ ...r, base: r.base !== null && r.amount < r.base ? r.base : null }));
+}
+
+/** What the credit form is given about the tax withheld on the document it corrects (180). */
+export interface CreditWithheld {
+  original: { total: string; withholding?: string | null; withholdings?: SavedWithholding[] | null };
+  /** What the document's other posted credits already gave back of it, credited of its total, and credited giving none of it back. */
+  so: { withholding: string; total: string; without?: string | null } | null;
+  /** Whether "Give back the tax withheld" starts ticked. */
+  reverse: boolean;
+}
+
+/**
+ * What the credit form needs (180), or null when the document withheld nothing or its credits already gave it all back.
+ * A new credit starts ticked while the document still has something due (the API's reversedByDefault): once it is paid
+ * in full the certificate usually stands. `own` is the credit being changed: it starts as it was saved, and a posted one
+ * is left out of what the other credits gave back.
+ */
+export function creditWithheldOf(
+  original: { total: string; amount_due?: string | null; withholding?: string | null; withholdings?: SavedWithholding[] | null; withholding_credited?: { withholding: string; total: string; without?: string | null } | null },
+  own: { withholding?: string | null; total: string; posted: boolean } | null = null,
+): CreditWithheld | null {
+  const kept = parse(original.withholding ?? "0");
+  if (kept <= 0n) return null;
+  const least = (v: Scaled) => (v < 0n ? 0n : v);
+  let given = parse(original.withholding_credited?.withholding ?? "0");
+  let credited = parse(original.withholding_credited?.total ?? "0");
+  let without = parse(original.withholding_credited?.without ?? "0");
+  if (own?.posted) {
+    given = least(given - parse(own.withholding ?? "0"));
+    credited = least(credited - parse(own.total));
+    if (parse(own.withholding ?? "0") <= 0n) without = least(without - parse(own.total));
+  }
+  if (kept - given <= 0n) return null;
+  return {
+    original: { total: original.total, withholding: original.withholding, withholdings: original.withholdings },
+    so: { withholding: toString(given), total: toString(credited), without: toString(without) },
+    reverse: own ? parse(own.withholding ?? "0") > 0n : parse(original.amount_due ?? "0") > 0n,
+  };
 }
 
 /**

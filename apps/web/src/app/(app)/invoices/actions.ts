@@ -11,7 +11,7 @@ import { postSaved } from "@/lib/postSaved";
 import { aboveApprovalLimit, SENT_NOTICE } from "@/lib/refusedPosting";
 import { numberShown, withQuery } from "@/lib/numbering";
 import { nextFormHref, wantsNew } from "@/lib/savedNote";
-import { invoiceBody } from "@/lib/invoice";
+import { invoiceBody, reverseWithholdingOf } from "@/lib/invoice";
 import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
@@ -112,7 +112,7 @@ export async function createCreditNote(_: FormState | undefined, form: FormData)
   let id: string;
   let was = "";
   try {
-    const credit = { issue_date: body.issue_date, notes: body.notes, lines: body.lines, restock: form.get("restock") === "1", ...(body.number ? { number: body.number } : {}) };
+    const credit = { issue_date: body.issue_date, notes: body.notes, lines: body.lines, restock: form.get("restock") === "1", ...(body.number ? { number: body.number } : {}), ...reverseWithholdingOf(form) };
     // 082: a cash sale is credited through its own route.
     const made = await (form.get("from") === "sales_receipt" ? ledgerly.createCashSaleCreditNote(invoiceId, credit, ctx) : ledgerly.createCreditNote(invoiceId, credit, ctx));
     id = made.id;

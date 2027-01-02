@@ -12839,8 +12839,9 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
--- T218: withholding on an expense or a cash sale (172). Only those two documents carry it or its certificate; it is never
--- below zero and always less than the total; the certificate number is within its limit. One transaction, rolled back.
+-- T218: withholding on an expense or a cash sale (172). A quote and an order carry none, nor its certificate (180 lets a
+-- bill, an invoice and their credits carry it: T246); it is never below zero and always less than the total; the
+-- certificate number is within its limit. One transaction, rolled back.
 -- Company A as f1, supplier c8, customer c1.
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
@@ -12854,16 +12855,16 @@ DECLARE
   ex   constant uuid := '00000000-0000-0000-0000-000000218d01';
   sr   constant uuid := '00000000-0000-0000-0000-000000218d02';
 BEGIN
-  -- a: an invoice, a bill or a quote keeps no withholding and no certificate.
+  -- a: a sales order, a purchase order or a quote keeps no withholding and no certificate.
   BEGIN
     INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding)
-      VALUES (a, 'invoice', c1, '2027-07-03', 'ETB', 1150, 30);
-    RAISE EXCEPTION 'FAIL T218a: an invoice kept withholding of its own';
+      VALUES (a, 'sales_order', c1, '2027-07-03', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T218a: a sales order kept withholding of its own';
   EXCEPTION WHEN check_violation THEN NULL; END;
   BEGIN
     INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding_certificate)
-      VALUES (a, 'bill', c8, '2027-07-03', 'ETB', 1150, 'WHT-218');
-    RAISE EXCEPTION 'FAIL T218a: a bill kept a withholding certificate (it is taken when the bill is paid)';
+      VALUES (a, 'purchase_order', c8, '2027-07-03', 'ETB', 1150, 'WHT-218');
+    RAISE EXCEPTION 'FAIL T218a: a purchase order kept a withholding certificate';
   EXCEPTION WHEN check_violation THEN NULL; END;
   BEGIN
     INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding)
@@ -12912,7 +12913,7 @@ BEGIN
     UPDATE documents SET total = 25 WHERE id = ex;
     RAISE EXCEPTION 'FAIL T218e: an expense''s total went below the tax withheld';
   EXCEPTION WHEN check_violation THEN NULL; END;
-  RAISE NOTICE 'PASS T218 only an expense or a cash sale keeps withholding, never below zero and always less than its total';
+  RAISE NOTICE 'PASS T218 a quote and an order keep no withholding; an expense and a cash sale keep it, never below zero and always less than its total';
 END $$;
 ROLLBACK;
 
@@ -13626,7 +13627,7 @@ ROLLBACK;
 
 -- T238: a withholding line is its own company's (179): row-level security hides it from another company, which changes
 -- and removes none, and refuses a line written onto another company's document.
--- T239: a line belongs to a document of its own company and stays on it; only an expense or a cash sale has any.
+-- T239: a line belongs to a document of its own company and stays on it; a quote has none (nor an order: T246).
 -- T240: the tax a line names is a withholding tax of its company or of its company's country: never VAT, another
 -- company's tax, or another country's.
 -- T241: a line's own figures: an amount above zero and less than its base, a rate with a tax and none without, a name,
@@ -13665,7 +13666,7 @@ DECLARE
   oth  constant uuid := '00000000-0000-0000-0000-000000238a05';   -- company B's
   ex   constant uuid := '00000000-0000-0000-0000-000000238d01';   -- an expense, a draft
   sr   constant uuid := '00000000-0000-0000-0000-000000238d02';   -- a cash sale, a draft
-  inv  constant uuid := '00000000-0000-0000-0000-000000238d03';   -- an invoice
+  inv  constant uuid := '00000000-0000-0000-0000-000000238d03';   -- a quote
   px   constant uuid := '00000000-0000-0000-0000-000000238d04';   -- an expense, posted
   old  constant uuid := '00000000-0000-0000-0000-000000238d05';   -- an expense saved before lines were kept
   e1   constant uuid := '00000000-0000-0000-0000-000000238e01';
@@ -13678,14 +13679,14 @@ BEGIN
   INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method) VALUES
     (ex, a, 'expense', c8, '2027-07-04', 'ETB', 2300, bank, 'cash'),
     (sr, a, 'sales_receipt', c1, '2027-07-04', 'ETB', 2300, bank, 'cash');
-  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total) VALUES (inv, a, 'invoice', c1, '2027-07-04', 'ETB', 2300);
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (inv, a, 'quote', c1, '2027-07-04', 'ETB');
   INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
     VALUES (old, a, 'expense', c8, '2027-07-04', 'ETB', 1150, bank, 'cash', 30);
 
-  -- T239a: an invoice has none.
+  -- T239a: a quote has none (180: a bill, an invoice and their credits have them, T246).
   BEGIN
     INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES (a, inv, 1, own, 'Withholding 3%', 0.03, 2000, 60);
-    RAISE EXCEPTION 'FAIL T239a: an invoice took a withholding line';
+    RAISE EXCEPTION 'FAIL T239a: a quote took a withholding line';
   EXCEPTION WHEN check_violation THEN NULL; END;
   -- T239b: nor does a line stand for another company than its document's.
   BEGIN
@@ -13721,7 +13722,7 @@ BEGIN
     UPDATE document_withholdings SET document_id = ex WHERE id = w3;
     RAISE EXCEPTION 'FAIL T239c: a withholding line moved to another document';
   EXCEPTION WHEN check_violation THEN NULL; END;
-  RAISE NOTICE 'PASS T239 a withholding line belongs to an expense or a cash sale of its own company and stays on it';
+  RAISE NOTICE 'PASS T239 a withholding line belongs to a document of its own company and stays on it; a quote has none';
   RAISE NOTICE 'PASS T240 a withholding line names a withholding tax of its company or its country, or none';
 
   -- T241: the figures of a line.
@@ -13914,6 +13915,223 @@ DO $$ BEGIN
       (SELECT count(*) FROM document_withholdings), (SELECT sum(amount) FROM document_withholdings);
   END IF;
   RAISE NOTICE 'PASS T238 a withholding line is its own company''s: another company sees, changes, removes and writes none';
+END $$;
+ROLLBACK;
+
+-- T246: a bill, an invoice, a credit note and a supplier credit carry withholding and withholding lines (180), as an
+-- expense and a cash sale do; a quote, a sales order and a purchase order keep none.
+-- T247: no tax is withheld on a bill from a supplier holding an exemption certificate: not stored, not raised, not by
+-- moving the bill to that supplier. A supplier credit of that supplier is not refused: it gives back what was withheld.
+-- T248: what is due on a bill, an invoice or a credit is never more than its total less the tax withheld; a draft
+-- expense is not held by that.
+-- T249: the paid states count from the total less the tax withheld: all of it due is 'posted', a part 'part_paid', none
+-- 'paid', and back again; a bill with nothing withheld moves as it always has.
+-- T250: a posted bill's withholding and its lines change only with an edit that saves its version and posts another
+-- entry, and it is still 'posted' afterwards.
+-- One transaction, rolled back. Company A as its owner f1, supplier c8, exempt supplier c7 (T46), customer c1.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from) VALUES
+  ('00000000-0000-0000-0000-000000246a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T246WHT', 'Withholding 3%', 'withholding', 0.03, '2020-01-01');
+SET LOCAL ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c7   constant uuid := '00000000-0000-0000-0000-0000000000c7';   -- a supplier holding an exemption certificate (T46)
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';   -- stands in for the withholding account
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  ap   constant uuid := '00000000-0000-0000-0000-000000000a22';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  own  constant uuid := '00000000-0000-0000-0000-000000246a01';   -- company A's withholding tax
+  bl   constant uuid := '00000000-0000-0000-0000-000000246d01';   -- a bill of 1,150.00 with 30.00 withheld
+  iv   constant uuid := '00000000-0000-0000-0000-000000246d02';   -- an invoice of 1,150.00 with 30.00 withheld
+  cn   constant uuid := '00000000-0000-0000-0000-000000246d03';   -- a credit note of the invoice
+  vc   constant uuid := '00000000-0000-0000-0000-000000246d04';   -- a supplier credit of the bill
+  po   constant uuid := '00000000-0000-0000-0000-000000246d05';   -- a purchase order
+  nb   constant uuid := '00000000-0000-0000-0000-000000246d06';   -- a bill with nothing withheld
+  b7   constant uuid := '00000000-0000-0000-0000-000000246d07';   -- a bill from the exempt supplier
+  b8   constant uuid := '00000000-0000-0000-0000-000000246d08';   -- a draft bill from an ordinary supplier
+  eb   constant uuid := '00000000-0000-0000-0000-000000246e01';
+  ei   constant uuid := '00000000-0000-0000-0000-000000246e02';
+  en   constant uuid := '00000000-0000-0000-0000-000000246e03';
+  e7   constant uuid := '00000000-0000-0000-0000-000000246e04';
+  e2   constant uuid := '00000000-0000-0000-0000-000000246e05';   -- the bill after its edit
+  wb   constant uuid := '00000000-0000-0000-0000-000000246f01';   -- the bill's withholding line
+BEGIN
+  -- T246a: a quote, a sales order and a purchase order keep no withholding, no certificate and no line.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding) VALUES (a, 'quote', c1, '2027-07-05', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T246a: a quote kept withholding';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding) VALUES (a, 'sales_order', c1, '2027-07-05', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T246a: a sales order kept withholding';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding_certificate) VALUES (a, 'purchase_order', c8, '2027-07-05', 'ETB', 500, 'WHT-246');
+    RAISE EXCEPTION 'FAIL T246a: a purchase order kept a withholding certificate';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total) VALUES (po, a, 'purchase_order', c8, '2027-07-05', 'ETB', 500);
+  BEGIN
+    INSERT INTO document_withholdings (company_id, document_id, line_no, name, amount) VALUES (a, po, 1, 'Tax withheld', 15);
+    RAISE EXCEPTION 'FAIL T246a: a purchase order took a withholding line';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- T246b: a bill and an invoice keep it with its certificate and their lines, and go into the books with it.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (eb, a, 92461, '2027-07-05', 'ETB', 'bill'), (ei, a, 92462, '2027-07-05', 'ETB', 'invoice'),
+    (en, a, 92463, '2027-07-05', 'ETB', 'bill'), (e7, a, 92464, '2027-07-05', 'ETB', 'bill'), (e2, a, 92465, '2027-07-05', 'ETB', 'bill');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, eb, 1, sal, 1150, 0), (a, eb, 2, ap, 0, 1120), (a, eb, 3, bank, 0, 30),
+    (a, ei, 1, ar, 1120, 0), (a, ei, 2, bank, 30, 0), (a, ei, 3, sal, 0, 1150),
+    (a, en, 1, sal, 100, 0), (a, en, 2, ap, 0, 100),
+    (a, e7, 1, sal, 1150, 0), (a, e7, 2, ap, 0, 1150),
+    (a, e2, 1, sal, 1150, 0), (a, e2, 2, ap, 0, 1105), (a, e2, 3, bank, 0, 45);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, withholding, withholding_certificate) VALUES
+    (bl, a, 'bill', 'BILL-T246', c8, '2027-07-05', 'ETB', 1150, 1120, 30, 'WHT-246'),
+    (iv, a, 'invoice', 'INV-T246', c1, '2027-07-05', 'ETB', 1150, 1120, 30, 'C-246');
+  INSERT INTO document_withholdings (id, company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES
+    (wb, a, bl, 1, own, 'Withholding 3%', 0.03, 1000, 30), (gen_random_uuid(), a, iv, 1, own, 'Withholding 3%', 0.03, 1000, 30);
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;   -- the lines add up (179), on these too
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up DEFERRED;
+  UPDATE documents SET status = 'posted', journal_entry_id = eb WHERE id = bl;
+  UPDATE documents SET status = 'posted', journal_entry_id = ei WHERE id = iv;
+
+  -- T246c: a credit note and a supplier credit keep what they give back, with their lines.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, amount_due, withholding, original_document_id) VALUES
+    (cn, a, 'credit_note', c1, '2027-07-06', 'ETB', 575, 560, 15, iv),
+    (vc, a, 'vendor_credit', c8, '2027-07-06', 'ETB', 575, 560, 15, bl);
+  INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES
+    (a, cn, 1, own, 'Withholding 3%', 0.03, 500, 15), (a, vc, 1, own, 'Withholding 3%', 0.03, 500, 15);
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up DEFERRED;
+  IF (SELECT count(*) FROM document_withholdings WHERE document_id IN (bl, iv, cn, vc)) <> 4
+     OR (SELECT sum(withholding) FROM documents WHERE id IN (bl, iv, cn, vc)) <> 90
+     OR (SELECT withholding_certificate FROM documents WHERE id = bl) <> 'WHT-246' THEN
+    RAISE EXCEPTION 'FAIL T246c: a bill, an invoice or a credit lost its withholding';
+  END IF;
+  RAISE NOTICE 'PASS T246 a bill, an invoice and their credits carry withholding and its lines; a quote and an order keep none';
+
+  -- T247a: stored with withholding from the exempt supplier.
+  IF NOT (SELECT withholding_exempt FROM contacts WHERE id = c7) THEN
+    RAISE EXCEPTION 'FAIL T247: the fixture supplier c7 is not exempt';
+  END IF;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, amount_due, withholding) VALUES (a, 'bill', c7, '2027-07-05', 'ETB', 1150, 1120, 30);
+    RAISE EXCEPTION 'FAIL T247a: tax was withheld on a bill from an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: stored without (1,120.00 due, so only the exemption stands in the way), then raised.
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES (b7, a, 'bill', 'BILL-T247', c7, '2027-07-05', 'ETB', 1150, 1120);
+  BEGIN
+    UPDATE documents SET withholding = 30 WHERE id = b7;
+    RAISE EXCEPTION 'FAIL T247b: withholding was raised on a bill from an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: an ordinary supplier's bill keeps it, but is not moved to the exempt supplier with it.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, amount_due, withholding) VALUES (b8, a, 'bill', c8, '2027-07-05', 'ETB', 1150, 1120, 30);
+  BEGIN
+    UPDATE documents SET contact_id = c7 WHERE id = b8;
+    RAISE EXCEPTION 'FAIL T247c: a bill with tax withheld was moved to an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- d: the exempt supplier's bill goes into the books, and a supplier credit of it is not refused for the certificate.
+  UPDATE documents SET amount_due = 1150 WHERE id = b7;
+  UPDATE documents SET status = 'posted', journal_entry_id = e7 WHERE id = b7;
+  INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, amount_due, withholding, original_document_id)
+    VALUES (a, 'vendor_credit', c7, '2027-07-06', 'ETB', 575, 560, 15, b7);
+  RAISE NOTICE 'PASS T247 no tax is withheld on a bill from an exempt supplier; a supplier credit still gives back what was withheld';
+
+  -- T248a: stored with more due than the total less the tax withheld.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, amount_due, withholding) VALUES (a, 'bill', c8, '2027-07-05', 'ETB', 1150, 1150, 30);
+    RAISE EXCEPTION 'FAIL T248a: a bill was due in full with tax withheld on it';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, amount_due, withholding) VALUES (a, 'invoice', c1, '2027-07-05', 'ETB', 1150, 1120.01, 30);
+    RAISE EXCEPTION 'FAIL T248a: an invoice was due a cent more than its total less the tax withheld';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: raised afterwards: the tax withheld on a draft, what is due on a bill in the books, and the credit left on a credit note.
+  BEGIN
+    UPDATE documents SET withholding = 45 WHERE id = b8;
+    RAISE EXCEPTION 'FAIL T248b: more tax was withheld on a draft bill and what is due stayed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET amount_due = 1150 WHERE id = bl;
+    RAISE EXCEPTION 'FAIL T248b: a bill in the books became due in full with tax withheld on it';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET amount_due = 575 WHERE id = cn;
+    RAISE EXCEPTION 'FAIL T248b: a credit note kept its whole total as credit with tax withheld on it';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: a draft expense keeps its total with tax withheld on it (nothing is due once it is posted: 021).
+  INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method, withholding)
+    VALUES (a, 'expense', c8, '2027-07-05', 'ETB', 1150, 1150, bank, 'cash', 30);
+  RAISE NOTICE 'PASS T248 what is due on a bill, an invoice or a credit is never more than its total less the tax withheld';
+
+  -- T249a: in the books with all of the 1,120.00 still due, the bill and the invoice are 'posted', not part paid.
+  IF (SELECT status FROM documents WHERE id = bl) <> 'posted' OR (SELECT status FROM documents WHERE id = iv) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T249a: a document with tax withheld and nothing paid is %, %', (SELECT status FROM documents WHERE id = bl), (SELECT status FROM documents WHERE id = iv);
+  END IF;
+  -- b: a part paid, the rest paid, and back again.
+  UPDATE documents SET amount_due = 620 WHERE id = bl;
+  IF (SELECT status FROM documents WHERE id = bl) <> 'part_paid' THEN
+    RAISE EXCEPTION 'FAIL T249b: a bill with 620.00 of 1,120.00 due is %', (SELECT status FROM documents WHERE id = bl);
+  END IF;
+  UPDATE documents SET amount_due = 0 WHERE id = bl;
+  IF (SELECT status FROM documents WHERE id = bl) <> 'paid' THEN
+    RAISE EXCEPTION 'FAIL T249b: a bill with nothing due is %', (SELECT status FROM documents WHERE id = bl);
+  END IF;
+  UPDATE documents SET amount_due = 620 WHERE id = bl;
+  UPDATE documents SET amount_due = 1120 WHERE id = bl;
+  IF (SELECT status FROM documents WHERE id = bl) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T249b: a bill with all of its 1,120.00 due again is %', (SELECT status FROM documents WHERE id = bl);
+  END IF;
+  -- c: a bill with nothing withheld moves as it always has.
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES (nb, a, 'bill', 'BILL-T249', c8, '2027-07-05', 'ETB', 100, 100);
+  UPDATE documents SET status = 'posted', journal_entry_id = en WHERE id = nb;
+  UPDATE documents SET amount_due = 40 WHERE id = nb;
+  IF (SELECT status FROM documents WHERE id = nb) <> 'part_paid' THEN
+    RAISE EXCEPTION 'FAIL T249c: a bill with nothing withheld and 40.00 of 100.00 due is %', (SELECT status FROM documents WHERE id = nb);
+  END IF;
+  UPDATE documents SET amount_due = 0 WHERE id = nb;
+  IF (SELECT status FROM documents WHERE id = nb) <> 'paid' THEN
+    RAISE EXCEPTION 'FAIL T249c: a bill with nothing withheld and nothing due is %', (SELECT status FROM documents WHERE id = nb);
+  END IF;
+  UPDATE documents SET amount_due = 100 WHERE id = nb;
+  IF (SELECT status FROM documents WHERE id = nb) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T249c: a bill with nothing withheld and its whole total due is %', (SELECT status FROM documents WHERE id = nb);
+  END IF;
+  RAISE NOTICE 'PASS T249 the paid states count from the total less the tax withheld, and as before when nothing is withheld';
+
+  -- T250a: frozen: neither the amount nor a line changes in place.
+  BEGIN
+    UPDATE documents SET withholding = 45, amount_due = 1105 WHERE id = bl;
+    RAISE EXCEPTION 'FAIL T250a: a posted bill''s withholding changed with no version saved and no new entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE document_withholdings SET amount = 25 WHERE id = wb;
+    RAISE EXCEPTION 'FAIL T250a: a posted bill''s withholding line changed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- b: the edit takes it: the current version saved, the lines written again, another entry in its place.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T250', app_user_id() FROM documents d WHERE d.id = bl;
+  DELETE FROM document_withholdings WHERE document_id = bl;
+  INSERT INTO document_withholdings (company_id, document_id, line_no, tax_rate_id, name, rate, base, amount) VALUES
+    (a, bl, 1, own, 'Withholding 3%', 0.03, 1000, 30), (a, bl, 2, NULL, 'Tax withheld', NULL, NULL, 15);
+  UPDATE documents SET withholding = 45, amount_due = 1105, journal_entry_id = e2 WHERE id = bl;
+  SET CONSTRAINTS document_withholdings_add_up, documents_withholding_adds_up IMMEDIATE;
+  IF (SELECT status FROM documents WHERE id = bl) <> 'posted' OR (SELECT amount_due FROM documents WHERE id = bl) <> 1105
+     OR (SELECT count(*) FROM document_withholdings WHERE document_id = bl) <> 2 THEN
+    RAISE EXCEPTION 'FAIL T250b: the edit did not leave the bill posted with 1,105.00 due and two withholding lines';
+  END IF;
+  -- c: and frozen again, the corrected entry in its place.
+  BEGIN
+    DELETE FROM document_withholdings WHERE document_id = bl;
+    RAISE EXCEPTION 'FAIL T250c: the lines of an edited bill were removed with no version saved for its new entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T250 a posted bill''s withholding changes only with an edit that saves its version';
 END $$;
 ROLLBACK;
 

@@ -36,6 +36,8 @@ export interface TotalsFigures {
    * 172: an expense's or cash sale's tax withheld, taken off what was paid or received (lib/documentWithholding.ts).
    * 179: a row for each withholding line under the Subtotal (the tax, and what it is worked out on). The total stays
    * as it is; after it, the rest is what moved through the money account.
+   * 180: on a bill or an invoice the rest is what is owed or due. With a balance of its own (an invoice's, after a
+   * deposit) the tax withheld is taken off before the deposit, and the balance given is already after both.
    */
   withheld?: WithheldFigures | null;
 }
@@ -97,6 +99,7 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
       {f.inBase && f.inBase.total !== null && (
         <div className={small}><dt>{totalLabel} in {f.inBase.currency}</dt><dd className="num">{formatMoney(f.inBase.total, f.inBase.currency)}</dd></div>
       )}
+      {f.withheld && f.balance && <div className={row} data-withheld-less=""><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>}
       {depositControl ?? (f.deposit !== undefined && f.deposit > 0n && (
         <div className={row}><dt>Deposit</dt><dd className="num">−{formatAmount(f.deposit, f.currency)}</dd></div>
       ))}
@@ -104,8 +107,8 @@ export function DocumentTotals({ figures: f, discountControl, discountNote, depo
       {f.balance && f.inBase && f.inBase.balance !== undefined && f.inBase.balance !== null && (
         <div className={small}><dt>{f.balance.label} in {f.inBase.currency}</dt><dd className="num">{formatMoney(f.inBase.balance, f.inBase.currency)}</dd></div>
       )}
-      {f.withheld && <div className={small}><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>}
-      {f.withheld && <div className={`${row} font-semibold`} data-withheld-rest=""><dt>{f.withheld.rest.label}</dt><dd className="num">{formatMoney(f.withheld.rest.amount, f.currency)}</dd></div>}
+      {f.withheld && !f.balance && <div className={small} data-withheld-less=""><dt>Less tax withheld</dt><dd className="num">−{formatAmount(f.withheld.amount, f.currency)}</dd></div>}
+      {f.withheld && !f.balance && <div className={`${row} font-semibold`} data-withheld-rest=""><dt>{f.withheld.rest.label}</dt><dd className="num">{formatMoney(f.withheld.rest.amount, f.currency)}</dd></div>}
       {rows}
     </dl>
     {children}

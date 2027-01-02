@@ -62,7 +62,7 @@ final class SupplierCreditController extends Controller
 
         $credit = $save->handle([...$data, 'prices_include_tax' => (bool) $bill->prices_include_tax, 'tax_mode' => $bill->tax_mode], null, $request->user()->getKey(), $bill);
 
-        return response()->json($credit->load('lines'), 201);
+        return response()->json($credit->load(['lines', 'withholdings']), 201);
     }
 
     /** A draft supplier credit changed before it is posted: its date, the supplier's number, the reason, the lines, whether the goods went back. */
@@ -78,7 +78,7 @@ final class SupplierCreditController extends Controller
 
         $credit = $save->handle([...$data, 'prices_include_tax' => (bool) $bill->prices_include_tax, 'tax_mode' => $bill->tax_mode], $credit, $request->user()->getKey());
 
-        return response()->json($credit->load('lines'));
+        return response()->json($credit->load(['lines', 'withholdings']));
     }
 
     private const MESSAGES = ['notes.required' => 'Say why: goods returned, a price corrected.',
@@ -109,6 +109,7 @@ final class SupplierCreditController extends Controller
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')],   // the company's own (row-level security)
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch going back, chosen by hand (the first to expire otherwise)
             'restock' => ['sometimes', 'boolean'],   // the goods went back to the supplier (059)
+            'reverse_withholding' => ['sometimes', 'boolean'],   // 180: it gives back its part of the tax withheld on the bill
             'lines.*.tax_rate_id' => ['nullable', 'uuid', \App\Http\Requests\SaveInvoiceRequest::rateOfCompany()->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date

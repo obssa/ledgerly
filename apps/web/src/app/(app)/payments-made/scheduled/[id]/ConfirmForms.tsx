@@ -6,7 +6,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { WithholdingAdvice } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import { inBase, paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { alreadyWithheld, inBase, paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
 import { LineText } from "@/components/LineText";
@@ -21,11 +21,13 @@ import { LineText } from "@/components/LineText";
  */
 export function ConfirmForm({ id, planned, currency, baseCurrency, method, today, bills, advice, throughBase = false }: {
   id: string; planned: string; currency: string; baseCurrency: string; method: string; today: string; throughBase?: boolean;
-  bills: { amount: string; subtotal: string; goods_subtotal?: string; purchase_subtotal?: string; total: string }[]; advice: WithholdingAdvice | null;
+  bills: { amount: string; subtotal: string; goods_subtotal?: string; purchase_subtotal?: string; total: string; number?: string | null; reference?: string | null; withholding?: string | null }[]; advice: WithholdingAdvice | null;
 }) {
   const [state, action, pending] = useActionState(confirmScheduledPayment, undefined);
   // Goods and services of what is paid, before VAT, each against its own threshold (lib/payments.ts).
   const basis = withholdingBasis(bills.map((b) => b.amount), bills);
+  // 180: a bill that carries its own tax withheld is left out of it, and the field says so.
+  const carried = alreadyWithheld(bills.map((b) => b.amount), bills);
   const foreign = currency !== baseCurrency;
   // The rate the suggestion is worked out at: the payment's own, as it was on the last drawing (it is found after the
   // form opens, and changes with the date). "" in another currency while there is none yet: nothing is suggested.
@@ -66,6 +68,7 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
               disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
             <p id="withholding-hint" className="mt-1.5 text-[13px] text-muted">
               {advice?.applies ? (known ? withholdingHint(advice, basis, foreign ? at : null) : `${advice.note} The suggestion needs the rate: the thresholds are in ${baseCurrency}.`) : advice?.note}
+              {carried && <> {carried}</>}
             </p>
             {inBaseNote && <p className="num mt-1 text-[12px] text-muted" data-in-base="">{inBaseNote}</p>}
           </div>

@@ -773,8 +773,9 @@ final class TaxReturns
     /**
      * The withholding register: payments to suppliers with tax withheld and expenses with tax withheld from the
      * supplier ('out', the return), or payments from customers who withheld tax and cash sales they withheld from ('in',
-     * a credit against profit tax, kept with their certificates). One list by date; a row's type says which (payment,
-     * expense, sales_receipt), in the company's currency.
+     * a credit against profit tax, kept with their certificates). 180: and the bills ('out') or invoices ('in') that carry
+     * their withholding, with the credits that give it back, below zero. One list by date; a row's type says which
+     * (payment, expense, sales_receipt, bill, invoice, vendor_credit, credit_note), in the company's currency.
      *
      * @return array{payments: list<array<string, mixed>>, gross: string, base: string, tax: string, entries: list<string>}
      */
@@ -795,8 +796,10 @@ final class TaxReturns
                 : (string) $r->gross;
         }
         // 172: the expenses (out) or cash sales (in) with tax withheld, from the document, in the company's currency.
+        // 180: and the bills (out) or invoices (in) that carry it, with their credits, which give it back (below zero).
         $documents = DB::table('documents as d')->leftJoin('contacts as c', 'c.id', '=', 'd.contact_id')
-            ->where(['d.company_id' => $companyId, 'd.type' => $direction === 'in' ? 'sales_receipt' : 'expense'])->whereIn('d.status', self::POSTED)
+            ->where('d.company_id', $companyId)->whereIn('d.type', $direction === 'in' ? ['sales_receipt', 'invoice', 'credit_note'] : ['expense', 'bill', 'vendor_credit'])
+            ->whereIn('d.status', self::POSTED)
             ->where('d.withholding', '>', 0)->whereBetween('d.issue_date', [$from, $to])->orderBy('d.issue_date')->orderBy('d.number')
             ->select('d.id', 'd.type', 'd.number', 'd.issue_date', 'd.reference', 'd.withholding_certificate', 'c.name as contact', 'c.tax_id', 'd.journal_entry_id', 'd.fx_rate')
             ->selectRaw('round(d.total * d.fx_rate, 2)::numeric(20,2)::text AS gross')
@@ -807,6 +810,11 @@ final class TaxReturns
             $d->base = isset($documentBases[$d->id])
                 ? (string) BigDecimal::of($documentBases[$d->id]['base'])->multipliedBy((string) $d->fx_rate)->toScale(2, Rounding::halfUp())
                 : (string) $d->gross;
+            if (in_array($d->type, ['credit_note', 'vendor_credit'], true)) {
+                foreach (['gross', 'base', 'withheld'] as $col) {
+                    $d->{$col} = (string) BigDecimal::of((string) $d->{$col})->negated()->toScale(2);
+                }
+            }
         }
         $all = $rows->concat($documents);
         $sum = fn (string $col) => $all->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), BigDecimal::zero())->toScale(2)->__toString();

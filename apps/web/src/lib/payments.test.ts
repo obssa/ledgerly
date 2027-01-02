@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocateOldestFirst, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis, withholdingHint, withholdingRate } from "./payments";
+import { allocateOldestFirst, alreadyWithheld, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis, withholdingHint, withholdingRate } from "./payments";
 import { exchangeNote, exchangeOnPayment, movedAt, rateSum, shortRate } from "./payments";
 import { allocationBlock, allocationCheck, allocationNote, amountFollowing, applyDefault, applyProblem, keepLabel, keepsLeft, keptLeftOver, paymentAcknowledge } from "./payments";
 import { baseStands, fromBase, howPaid, inBase, movedByRows, otherCurrencyGuess, paymentInFull, type PaymentSaid } from "./payments";
@@ -54,6 +54,23 @@ describe("withholding on a payment made", () => {
     expect(withholdingBasis(["10000"], [{ subtotal: "22000.00", goods_subtotal: "17000.00", total: "25300.00" }])).toEqual({ goods: "6719.36", services: "1976.29" });
     // A service of 15,000.00 + VAT and a loan repaid, 30,000.00, on one bill: only the service is bought (purchase_subtotal).
     expect(withholdingBasis(["47250"], [{ subtotal: "45000.00", purchase_subtotal: "15000.00", total: "47250.00" }])).toEqual({ goods: "0.00", services: "15000.00" });
+  });
+
+  it("leaves out a bill that carries its own tax withheld, and says which", () => {
+    // BILL-7 withheld 600.00 on its own date: paying the 22,400.00 left suggests nothing more; the other bill still counts.
+    const bills = [
+      { number: "BILL-7", reference: null, subtotal: "20000.00", total: "23000.00", withholding: "600.00" },
+      { number: "BILL-8", reference: "SUP-44", subtotal: "1000.00", total: "1150.00", withholding: "0.00" },
+    ];
+    expect(withholdingBasis(["22400", "1150"], bills)).toEqual({ goods: "0.00", services: "1000.00" });
+    expect(withholdingBasis(["22400", ""], bills)).toEqual({ goods: "0.00", services: "0.00" });
+    expect(alreadyWithheld(["22400", "1150"], bills)).toBe("BILL-7 already has tax withheld on it, so nothing more is suggested for it.");
+    // Only while it is being paid, by the supplier's own number when there is one, and several in one sentence.
+    expect(alreadyWithheld(["", "1150"], bills)).toBe("");
+    expect(alreadyWithheld(["1", "1"], [{ number: "BILL-7", withholding: "600.00" }, { number: "BILL-9", reference: "SUP-45", withholding: "30.00" }]))
+      .toBe("BILL-7 and SUP-45 already have tax withheld on them, so nothing more is suggested for them.");
+    expect(alreadyWithheld(["1", "1", "1", "1", "1"], ["A", "B", "C", "D", "E"].map((number) => ({ number, withholding: "1.00" }))))
+      .toBe("A, B, C and 2 more already have tax withheld on them, so nothing more is suggested for them.");
   });
 
   const ET = { rate: "0.030000", goods_above: "20000.00", services_above: "10000.00" };

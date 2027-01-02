@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use Tests\CompanyFixtures;
+use Tests\RefreshLedgerDatabase;
+use Tests\TestCase;
+
+/**
+ * 180: withholding as lines of a bill, an invoice and their credits, on the document's date.
+ *
+ * A bill of 2,000.00 and VAT 300.00 with 60.00 withheld from the supplier: Dr cost 2,000.00 and VAT receivable 300.00,
+ * Cr withholding payable 60.00 and accounts payable 2,240.00, which is what is due on it. An invoice of the same with
+ * 60.00 the customer will withhold: Dr accounts receivable 2,240.00 and withholding receivable 60.00, Cr sales 2,000.00
+ * and VAT payable 300.00. The total of each stays 2,300.00. A credit gives back its part of what was withheld.
+ */
+final class WithholdingOnDocumentsTest extends TestCase
+{
+    use CompanyFixtures;
+    use RefreshLedgerDatabase;
+
+    /** @var array<string, string> */
+    private array $c;
+
+    private array $h;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['einvoicing.force_sandbox' => false, 'einvoicing.countries' => [], 'queue.default' => 'sync']);
+        $this->c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $this->h = ['X-Company-Id' => $this->c['company']];
+        $this->owner()->table('companies')->where('id', $this->c['company'])->update(['vat_registered' => true, 'vat_number' => '0012345678']);
+    }
+
+    /** @return array<string, mixed> */
+    private function bill(array $over = []): array
+    {
+        return ['contact_id' => $this->c['supplier'], 'reference' => 'SUP-0451', 'issue_date' => '2026-12-02', 'due_date' => '2026-12-31', 'currency' => 'ETB',
+            'withholdings' => [['tax_rate_id' => $this->taxRate('WHT3'), 'base' => '2000.00', 'amount' => '60.00']], 'withholding_certificate' => 'WHT-BILL-1',
+            'lines' => [['description' => 'Office rent, December', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $this->c['rent'],
+                'tax_rate_id' => $this->taxRate('VAT15')]], ...$over];
+    }
+
+    /** @return array<string, mixed> */
+    private function invoice(array $over = []): array
+    {
+        return ['contact_id' => $this->c['contact'], 'issue_date' => '2026-12-03', 'due_date' => '2026-12-31', 'currency' => 'ETB',
+            'withholdings' => [['tax_rate_id' => $this->taxRate('WHT3'), 'base' => '2000.00', 'amount' => '60.00']], 'withholding_certificate' => 'CUST-WHT-7',
+            'lines' => [['description' => 'Roasted coffee', 'quantity' => '4', 'unit_price' => '500', 'account_id' => $this->c['sales'],
+                'tax_rate_id' => $this->taxRate('VAT15')]], ...$over];
+    }
+
+    /** Saved and put in the books; its id. */
+    private function posted(string $uri, array $payload): string
+    {
+        $id = (string) $this->postJson("/api/v1/{$uri}", $payload, $this->h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/{$uri}/{$id}/approve", [], $this->h)->assertOk();
+
+        return $id;
+    }
+
+    public function test_a_bill_posts_the_tax_withheld_to_withholding_payable_and_owes_the_supplier_the_rest(): void
+    {
+        $wht = $this->taxRate('WHT3');
+        $draft = $this->postJson('/api/v1/bills', $this->bill(), $this->h)->assertCreated()
+            ->assertJsonPath('total', '2300.00')->assertJsonPath('withholding', '60.00')->assertJsonPath('withholding_certificate', 'WHT-BILL-1')
+            ->assertJsonCount(1, 'withholdings')->assertJsonPath('withholdings.0.tax_rate_id', $wht)
+            ->assertJsonPath('withholdings.0.base', '2000.00')->assertJsonPath('withholdings.0.amount', '60.00')->json();
+        // A draft already says what will be due: the total less the tax withheld.
+        $this->assertSame('2240.00', (string) $this->row($draft['id'])->amount_due);
+        $after = json_decode((string) $this->owner()->table('audit_log')->where(['subject_id' => $draft['id'], 'action' => 'created'])->value('after'), true);
+        $this->assertSame(['60.00', 'WHT-BILL-1'], [$after['withholding'], $after['withholding_certificate']]);
+
+        $this->postJson("/api/v1/bills/{$draft['id']}/approve", [], $this->h)->assertOk();
+        $row = $this->row($draft['id']);
+        // All of what is due is still due: posted, not part paid.
+        $this->assertSame(['posted', '2300.00', '60.00', '2240.00'], [$row->status, (string) $row->total, (string) $row->withholding, (string) $row->amount_due]);
+        $net = $this->net((string) $row->journal_entry_id);
+        $this->assertSame(['2000.00', '300.00', '-60.00', '-2240.00'],
+            [$net($this->c['rent']), $net($this->account('1350')), $net($this->account('2310')), $net($this->system('accounts_payable'))]);
+        $this->assertSame($this->c['supplier'], $this->owner()->table('journal_lines')
+            ->where(['journal_entry_id' => $row->journal_entry_id, 'account_id' => $this->account('2310')])->value('contact_id'));
+        $this->getJson("/api/v1/bills/{$draft['id']}", $this->h)->assertOk()->assertJsonCount(1, 'withholdings')->assertJsonPath('withholding', '60.00');
+
+        // A bill with nothing withheld is due in full, as before.
+        $plain = $this->posted('bills', $this->bill(['reference' => 'SUP-0452', 'withholdings' => []]));
+        $this->assertSame(['posted', '0.00', '2300.00'], [$this->row($plain)->status, (string) $this->row($plain)->withholding, (string) $this->row($plain)->amount_due]);
+    }
+
+    public function test_an_invoice_posts_what_the_customer_will_withhold_and_is_paid_in_full_by_the_rest(): void
+    {
+        $draft = $this->postJson('/api/v1/invoices', $this->invoice(), $this->h)->assertCreated()
+            ->assertJsonPath('total', '2300.00')->assertJsonPath('withholding', '60.00')->assertJsonPath('withholding_certificate', 'CUST-WHT-7')
+            ->assertJsonCount(1, 'withholdings')->json();
+        $this->postJson("/api/v1/invoices/{$draft['id']}/approve", [], $this->h)->assertOk();
+        $row = $this->row($draft['id']);
+        $this->assertSame(['posted', '2300.00', '2240.00'], [$row->status, (string) $row->total, (string) $row->amount_due]);
+        $net = $this->net((string) $row->journal_entry_id);
+        $this->assertSame(['2240.00', '60.00', '-2000.00', '-300.00'],
+            [$net($this->account('1200')), $net($this->account('1250')), $net($this->c['sales']), $net($this->account('2300'))]);
+
+        // The customer pays the rest: the invoice is paid in full, and the tax withheld stays to claim.
+        $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-12-05',
+            'method' => 'cash', 'currency' => 'ETB', 'amount' => '2240', 'allocations' => [['invoice_id' => $draft['id'], 'amount' => '2240']]], $this->h)->assertCreated();
+        $paid = $this->row($draft['id']);
+        $this->assertSame(['paid', '0.00'], [$paid->status, (string) $paid->amount_due]);
+        $this->assertSame('60.00', $this->balance($this->account('1250')));
+    }
+
+    public function test_a_credit_note_gives_back_its_part_of_the_tax_withheld_and_leaves_it_when_told_to(): void
+    {
+        $invoice = $this->posted('invoices', $this->invoice());
+        $half = ['issue_date' => '2026-12-04', 'notes' => 'Two bags returned',
+            'lines' => [['description' => 'Roasted coffee', 'quantity' => '2', 'unit_price' => '500', 'account_id' => $this->c['sales'], 'tax_rate_id' => $this->taxRate('VAT15')]]];
+
+        // Half of it credited while it is still owed: half of the 60.00 goes back with it, worked out from the invoice's line.
+        $credit = (string) $this->postJson("/api/v1/invoices/{$invoice}/credit-notes", $half, $this->h)->assertCreated()
+            ->assertJsonPath('total', '1150.00')->assertJsonPath('withholding', '30.00')->assertJsonCount(1, 'withholdings')
+            ->assertJsonPath('withholdings.0.tax_rate_id', $this->taxRate('WHT3'))
+            ->assertJsonPath('withholdings.0.base', '1000.00')->assertJsonPath('withholdings.0.amount', '30.00')->json('id');
+        $this->assertSame('1120.00', (string) $this->row($credit)->amount_due);
+        $this->postJson("/api/v1/invoices/{$credit}/approve", [], $this->h)->assertOk();
+        $net = $this->net((string) $this->row($credit)->journal_entry_id);
+        $this->assertSame(['-1120.00', '-30.00', '1000.00', '150.00'],
+            [$net($this->account('1200')), $net($this->account('1250')), $net($this->c['sales']), $net($this->account('2300'))]);
+        // Its 1,120.00 settled as much of the invoice; half of the tax withheld is still to claim.
+        $this->assertSame(['paid', '0.00'], [$this->row($credit)->status, (string) $this->row($credit)->amount_due]);
+        $this->assertSame(['part_paid', '1120.00'], [$this->row($invoice)->status, (string) $this->row($invoice)->amount_due]);
+        $this->assertSame('30.00', $this->balance($this->account('1250')));
+        $this->getJson("/api/v1/invoices/{$invoice}", $this->h)->assertOk()->assertJsonPath('withholding_credited.withholding', '30.00')->assertJsonPath('withholding_credited.total', '1150.00')
+            ->assertJsonPath('withholding_credited.without', '0.00');
+
+        // The rest credited with the tax left where it is (the customer's certificate stands): nothing more goes back.
+        $rest = (string) $this->postJson("/api/v1/invoices/{$invoice}/credit-notes", [...$half, 'notes' => 'The other two bags', 'reverse_withholding' => false], $this->h)
+            ->assertCreated()->assertJsonPath('withholding', '0.00')->assertJsonCount(0, 'withholdings')->json('id');
+        $this->postJson("/api/v1/invoices/{$rest}/approve", [], $this->h)->assertOk();
+        // 1,120.00 of its 1,150.00 settled the invoice; the 30.00 left is the customer's credit.
+        $this->assertSame(['paid', '0.00'], [$this->row($invoice)->status, (string) $this->row($invoice)->amount_due]);
+        $this->assertSame('30.00', (string) $this->row($rest)->amount_due);
+        $this->assertSame('30.00', $this->balance($this->account('1250')));
+    }
+
+    public function test_a_supplier_credit_of_the_whole_bill_gives_back_all_that_was_withheld(): void
+    {
+        $bill = $this->posted('bills', $this->bill());
+        $credit = (string) $this->postJson("/api/v1/bills/{$bill}/credits", ['issue_date' => '2026-12-06', 'reference' => 'RC-0451', 'notes' => 'Billed twice',
+            'lines' => [['description' => 'Office rent, December', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $this->c['rent'], 'tax_rate_id' => $this->taxRate('VAT15')]]],
+            $this->h)->assertCreated()->assertJsonPath('total', '2300.00')->assertJsonPath('withholding', '60.00')->assertJsonCount(1, 'withholdings')->json('id');
+        $this->postJson("/api/v1/bills/{$credit}/approve", [], $this->h)->assertOk();
+        $net = $this->net((string) $this->row($credit)->journal_entry_id);
+        $this->assertSame(['2240.00', '60.00', '-2000.00', '-300.00'],
+            [$net($this->system('accounts_payable')), $net($this->account('2310')), $net($this->c['rent']), $net($this->account('1350'))]);
+        // Nothing is due on the bill and nothing is owed to the authority for it.
+        $this->assertSame(['paid', '0.00'], [$this->row($bill)->status, (string) $this->row($bill)->amount_due]);
+        $this->assertSame(['0.00', '0.00'], [$this->balance($this->account('2310')), (string) $this->row($credit)->amount_due]);
+    }
+
+    public function test_a_later_credit_gives_back_only_its_own_part_after_one_that_left_the_tax_in_place(): void
+    {
+        $bill = $this->posted('bills', $this->bill());
+        $half = fn (string $reference, bool $reverse) => ['issue_date' => '2026-12-06', 'reference' => $reference, 'notes' => 'Half of the rent credited', 'reverse_withholding' => $reverse,
+            'lines' => [['description' => 'Office rent, December', 'quantity' => '1', 'unit_price' => '1000', 'account_id' => $this->c['rent'], 'tax_rate_id' => $this->taxRate('VAT15')]]];
+
+        // The first half with the tax left where it is: the receipt given for it stands.
+        $first = (string) $this->postJson("/api/v1/bills/{$bill}/credits", $half('RC-0460', false), $this->h)->assertCreated()->assertJsonPath('withholding', '0.00')->json('id');
+        $this->postJson("/api/v1/bills/{$first}/approve", [], $this->h)->assertOk();
+        $this->getJson("/api/v1/bills/{$bill}", $this->h)->assertOk()->assertJsonPath('withholding_credited.withholding', '0.00')
+            ->assertJsonPath('withholding_credited.total', '1150.00')->assertJsonPath('withholding_credited.without', '1150.00');
+
+        // The other half takes back its own 30.00, not the 60.00 still on the bill, though it credits the last of the total.
+        $this->postJson("/api/v1/bills/{$bill}/credits", $half('RC-0461', true), $this->h)->assertCreated()
+            ->assertJsonPath('withholding', '30.00')->assertJsonCount(1, 'withholdings')->assertJsonPath('withholdings.0.amount', '30.00');
+    }
+
+    public function test_the_tax_withheld_on_a_bill_is_less_than_its_total_and_never_from_an_exempt_supplier(): void
+    {
+        $this->postJson('/api/v1/bills', $this->bill(['withholdings' => [['amount' => '2300']]]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('withholding');
+        $this->postJson('/api/v1/invoices', $this->invoice(['withholdings' => [['amount' => '2300']]]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('withholding');
+        $this->postJson('/api/v1/bills', $this->bill(['withholdings' => [['base' => '50', 'amount' => '60']]]), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('withholdings.0.amount');
+
+        $exempt = $this->postJson('/api/v1/suppliers', ['name' => 'Exempt cooperative', 'withholding_exempt' => true, 'withholding_exempt_reason' => 'WHT-EX-2027-114'], $this->h)
+            ->assertCreated()->json('id');
+        $refused = $this->postJson('/api/v1/bills', $this->bill(['contact_id' => $exempt]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('withholding');
+        $this->assertStringContainsString('exemption certificate', $refused->json('errors.withholding.0'));
+        $this->postJson('/api/v1/bills', $this->bill(['contact_id' => $exempt, 'withholdings' => []]), $this->h)->assertCreated()->assertJsonPath('withholding', '0.00');
+        $this->assertSame(0, $this->owner()->table('documents')->where(['company_id' => $this->c['company'], 'contact_id' => $exempt])->where('withholding', '>', 0)->count());
+    }
+
+    public function test_an_edit_of_a_posted_bill_takes_the_withholding_with_it(): void
+    {
+        $bill = $this->posted('bills', $this->bill());
+        $version = fn () => $this->getJson("/api/v1/bills/{$bill}", $this->h)->assertOk()->json('lock_version');
+
+        // Two taxes were withheld: the corrected entry takes what they add up to, and what is due follows.
+        $this->putJson("/api/v1/bills/{$bill}", [...$this->bill(['withholdings' => [['tax_rate_id' => $this->taxRate('WHT3'), 'base' => '2000', 'amount' => '60'], ['amount' => '40']]]),
+            'reason' => 'Two taxes were withheld', 'lock_version' => $version()], $this->h)->assertOk()
+            ->assertJsonPath('withholding', '100.00')->assertJsonCount(2, 'withholdings');
+        $row = $this->row($bill);
+        $this->assertSame(['posted', '2200.00'], [$row->status, (string) $row->amount_due]);
+        $net = $this->net((string) $row->journal_entry_id);
+        $this->assertSame(['-100.00', '-2200.00'], [$net($this->account('2310')), $net($this->system('accounts_payable'))]);
+        $snapshot = json_decode((string) $this->owner()->table('document_versions')->where('document_id', $bill)->orderByDesc('version')->value('snapshot'), true);
+        $this->assertSame(['60.00'], array_map(fn (array $l) => $l['amount'], $snapshot['withholdings']));
+
+        // Nothing was withheld after all: the whole total is due, and no certificate is kept with it.
+        $this->putJson("/api/v1/bills/{$bill}", [...$this->bill(['withholdings' => []]), 'reason' => 'Nothing was withheld', 'lock_version' => $version()], $this->h)->assertOk()
+            ->assertJsonPath('withholding', '0.00')->assertJsonPath('withholding_certificate', null)->assertJsonCount(0, 'withholdings');
+        $this->assertSame(['posted', '2300.00'], [$this->row($bill)->status, (string) $this->row($bill)->amount_due]);
+        $this->assertSame('0.00', $this->balance($this->account('2310')));
+    }
+
+    public function test_the_register_lists_bills_and_invoices_that_carry_their_withholding(): void
+    {
+        $bill = $this->posted('bills', $this->bill());
+        $invoice = $this->posted('invoices', $this->invoice());
+
+        $s = $this->getJson('/api/v1/tax/worksheet?kind=withholding&from=2026-12-01&to=2026-12-31', $this->h)->assertOk();
+        $this->assertSame([[$bill, 'bill', 'WHT-BILL-1', '2300.00', '2000.00', '60.00']], collect($s->json('withheld.payments'))
+            ->map(fn ($p) => [$p['id'], $p['type'], $p['certificate'], $p['gross'], $p['base'], $p['withheld']])->all());
+        $this->assertSame([[$invoice, 'invoice', 'CUST-WHT-7', '60.00']], collect($s->json('withheld_by_customers.payments'))
+            ->map(fn ($p) => [$p['id'], $p['type'], $p['certificate'], $p['withheld']])->all());
+        // Both are explained by the register: nothing is left over as another movement on the two accounts.
+        $this->assertSame(['60.00', '0.00', []], [$s->json('output_tax'), $s->json('other.output'), $s->json('other.entries')]);
+        $this->assertSame(['60.00', '60.00'], [$s->json('balances.payable'), $s->json('balances.receivable')]);
+    }
+
+    public function test_another_company_reads_no_withholding_of_a_bill_and_names_no_tax_of_the_first(): void
+    {
+        $wht = $this->taxRate('WHT3');
+        $mine = (string) $this->postJson('/api/v1/bills', $this->bill(), $this->h)->assertCreated()->json('id');
+
+        $other = $this->companyWithRecords('other@example.test', 'Other Coffee');
+        $h = ['X-Company-Id' => $other['company']];
+        $theirs = fn (array $lines) => ['contact_id' => $other['supplier'], 'reference' => 'OTH-1', 'issue_date' => '2026-12-02', 'currency' => 'ETB', 'withholdings' => $lines,
+            'lines' => [['description' => 'Rent', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $other['rent']]]];
+
+        $this->getJson("/api/v1/bills/{$mine}", $h)->assertNotFound();
+        // Nor is the first company's supplier one to ask the rule of; its own is.
+        $this->getJson("/api/v1/bills/withholding/{$this->c['supplier']}", $h)->assertNotFound();
+        $this->getJson("/api/v1/bills/withholding/{$other['supplier']}", $h)->assertOk()->assertJsonPath('applies', true);
+        $this->getJson('/api/v1/invoices/withholding', $h)->assertOk()->assertJsonStructure(['applies', 'note']);
+        // The first company's bill is not one of theirs to credit, and its withholding tax is not one of theirs to name.
+        $this->postJson("/api/v1/bills/{$mine}/credits", ['issue_date' => '2026-12-06', 'notes' => 'Not ours',
+            'lines' => [['description' => 'Rent', 'quantity' => '1', 'unit_price' => '100', 'account_id' => $other['rent']]]], $h)->assertNotFound();
+        $this->postJson('/api/v1/bills', $theirs([['tax_rate_id' => $wht, 'amount' => '60']]), $h)->assertUnprocessable()->assertJsonValidationErrors('withholdings.0.tax_rate_id');
+        $this->assertSame(0, $this->owner()->table('document_withholdings')->where('company_id', $other['company'])->count());
+        // Its own is taken, and the line is its own company's; the first company's line is untouched.
+        $own = (string) $this->owner()->table('tax_rates')->where(['company_id' => $other['company'], 'code' => 'WHT3'])->value('id');
+        $made = (string) $this->postJson('/api/v1/bills', $theirs([['tax_rate_id' => $own, 'amount' => '60']]), $h)->assertCreated()->json('id');
+        $this->assertSame([$other['company']], $this->owner()->table('document_withholdings')->where('document_id', $made)->pluck('company_id')->all());
+        $this->assertSame([$mine], $this->owner()->table('document_withholdings')->where('company_id', $this->c['company'])->pluck('document_id')->all());
+    }
+
+    private function row(string $id): object
+    {
+        return $this->owner()->table('documents')->where('id', $id)->first(['status', 'total', 'withholding', 'amount_due', 'journal_entry_id']);
+    }
+
+    /** @return \Closure(string): string what an entry moved on an account: debit less credit */
+    private function net(string $entryId): \Closure
+    {
+        $lines = $this->owner()->table('journal_lines')->where('journal_entry_id', $entryId)->get(['account_id', 'debit', 'credit']);
+
+        return fn (string $account) => $lines->where('account_id', $account)
+            ->reduce(fn (string $s, $l) => bcadd($s, bcsub((string) $l->debit, (string) $l->credit, 2), 2), '0.00');
+    }
+
+    /** What an account holds, debit less credit (a liability's balance is below zero). */
+    private function balance(string $account): string
+    {
+        return (string) $this->owner()->table('journal_lines')->where(['company_id' => $this->c['company'], 'account_id' => $account])
+            ->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS b')->value('b');
+    }
+
+    private function account(string $code): string
+    {
+        return (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'code' => $code])->value('id');
+    }
+
+    private function system(string $key): string
+    {
+        return (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => $key])->value('id');
+    }
+
+    private function taxRate(string $code): string
+    {
+        return (string) $this->owner()->table('tax_rates')->where(['company_id' => $this->c['company'], 'code' => $code])->value('id');
+    }
+}

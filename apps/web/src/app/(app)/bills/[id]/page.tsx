@@ -7,6 +7,7 @@ import { TransactionJournal } from "@/components/TransactionJournal";
 import { Card, Pill } from "@/components/ui";
 import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getLineDimensions, getMoneyAccounts, getOpenBills, getPaymentMethods, getRefundDraft, getTaxRateNames, getTransactionTags } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
+import { savedWithheld } from "@/lib/documentWithholding";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
@@ -237,7 +238,12 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(bill, rateNames, {
             inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
             balance: { label: credit ? "Remaining credit" : "Balance due", amount: parse(bill.amount_due) },
+            // 180: the tax withheld from the supplier (a supplier credit: its part given back), under the Subtotal and off the balance.
+            withheld: savedWithheld(credit ? "vendor_credit" : "bill", bill),
           })} />
+          {!credit && bill.withholding_certificate && parse(bill.withholding ?? "0") > 0n && (
+            <p className="ml-auto max-w-[320px] text-right text-[12px] text-muted">Withholding receipt <span className="num">{bill.withholding_certificate}</span></p>
+          )}
           {bill.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{bill.notes}</p>}
           {bill.match && bill.match.lines.length > 0 && (
             <section className="mt-6 border-t border-line pt-4" aria-label="Three-way match">

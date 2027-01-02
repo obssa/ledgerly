@@ -43,8 +43,8 @@ describe("which accounts a purchase line may use", () => {
 
   it("refuses a withholding line below zero, in the API's words, and keeps it a settlement without a tax code", () => {
     expect(withholdingLineProblem({ ...A.whtOut, code: "2310", name: "Withholding tax payable" }, true))
-      .toBe("A line on 2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding on an expense, or in Tax withheld on Pay bills when a bill is paid.");
-    expect(withholdingLineProblem({ ...A.whtIn, code: "1250", name: "Withholding tax receivable" }, true)).toMatch(/Add it with Add withholding on a cash sale, or in Tax withheld on Receive payment\.$/);
+      .toBe("A line on 2310 Withholding tax payable is never below zero: tax withheld is not a line of costs. Add it with Add withholding, or in Tax withheld on Pay bills when the bill is paid.");
+    expect(withholdingLineProblem({ ...A.whtIn, code: "1250", name: "Withholding tax receivable" }, true)).toMatch(/Add it with Add withholding, or in Tax withheld on Receive payment\.$/);
     expect(withholdingLineProblem(A.whtOut, false)).toBeNull();
     expect(withholdingLineProblem(A.loan, true)).toBeNull();
     expect([lineKind(A.whtOut), lineKind(A.whtIn)]).toEqual(["settlement", "settlement"]);

@@ -64,7 +64,7 @@ final class SaveInvoiceRequest extends FormRequest
             'lines.*.unit_price' => ['required', 'decimal:0,2'],
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'income')],
-            // 172: a withholding code is not a sale's tax: what a customer withholds is entered when they pay.
+            // 172: a withholding code is not a sale's tax: what a customer withholds is a withholding line (180), or entered when they pay.
             'lines.*.tax_rate_id' => ['nullable', 'uuid', self::rateOfCompany(), self::notWithholding()],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
@@ -76,6 +76,8 @@ final class SaveInvoiceRequest extends FormRequest
             'lines.*.source_line_id' => ['nullable', 'uuid'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // for stock lines
             'salesperson_id' => ['nullable', 'uuid'],   // an active member of the company: checked in SaveInvoiceDraft (044)
+            // 180: the tax the customer will withhold, line by line, and its certificate; a credit note only whether it gives it back.
+            ...\App\Domain\Tax\DocumentWithholding::rules(),
         ];
     }
 
@@ -90,14 +92,14 @@ final class SaveInvoiceRequest extends FormRequest
 
     /**
      * 172: a sale's line takes VAT or turnover tax, never a withholding code. Tax a customer withholds is what they keep
-     * back when they pay: it is entered on Receive payment, or under a cash sale's totals. The id is bound, never SQL.
+     * back when they pay: it is added with Add withholding (179, 180), or entered on Receive payment. The id is bound, never SQL.
      */
     public static function notWithholding(): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail): void {
             if (is_string($value) && \Illuminate\Support\Str::isUuid($value)
                 && \Illuminate\Support\Facades\DB::table('tax_rates')->where('id', $value)->value('kind') === 'withholding') {
-                $fail('A withholding code is not a tax on a sale: what the customer withholds is entered when they pay (Receive payment), or with Add withholding on a cash sale.');
+                $fail('A withholding code is not a tax on a sale: what the customer withholds is added with Add withholding, or entered when they pay (Receive payment).');
             }
         };
     }

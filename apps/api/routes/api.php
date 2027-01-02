@@ -442,6 +442,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('invoices', [InvoiceController::class, 'index']);
             Route::post('invoices', [InvoiceController::class, 'store']);
+            Route::get('invoices/withholding', [InvoiceController::class, 'withholding']);   // 180: before {invoice}
             Route::get('invoices/{invoice}', [InvoiceController::class, 'show']);
             Route::put('invoices/{invoice}', [InvoiceController::class, 'update']);
             Route::post('invoices/{invoice}/submit', [InvoiceController::class, 'submit']);
@@ -528,6 +529,7 @@ Route::prefix('v1')->group(function () {
             Route::get('bills', [BillController::class, 'index']);
             Route::post('bills', [BillController::class, 'store']);
             Route::get('bills/reference-check', [BillController::class, 'referenceCheck']);
+            Route::get('bills/withholding/{supplier}', [BillController::class, 'withholding'])->whereUuid('supplier');   // 180
             Route::get('bills/{bill}', [BillController::class, 'show']);
             Route::put('bills/{bill}', [BillController::class, 'update']);
             Route::post('bills/{bill}/submit', [BillController::class, 'submit']);

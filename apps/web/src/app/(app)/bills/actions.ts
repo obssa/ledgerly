@@ -2,14 +2,14 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly, type BillReferenceCheck } from "@/lib/api";
+import { ApiError, ledgerly, type BillReferenceCheck, type WithholdingAdvice } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { postSaved } from "@/lib/postSaved";
 import { aboveApprovalLimit, SENT_NOTICE } from "@/lib/refusedPosting";
 import { numberShown, withQuery } from "@/lib/numbering";
 import { nextFormHref, wantsNew } from "@/lib/savedNote";
-import { invoiceBody } from "@/lib/invoice";
+import { invoiceBody, reverseWithholdingOf } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
 import { preparedWithAssistant } from "@/lib/assist/logged";
@@ -65,6 +65,23 @@ export async function checkBillNumber(contactId: string, reference: string, bill
  * approval in the same step. Then the bill's page opens (Save and close), or an empty bill that says what was saved
  * (Save and new).
  */
+/**
+ * 180: what the country pack says about withholding tax from this supplier, for the bill form's suggestion: the rate,
+ * the thresholds, or why none is withheld (an exemption certificate). Null when it cannot be asked (a role that may not
+ * record bills, a supplier not of this company). Read only.
+ */
+export async function billWithholding(supplierId: string): Promise<WithholdingAdvice | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(supplierId)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return await ledgerly.billWithholdingAdvice(supplierId, { token, companyId });
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
 export async function createBill(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const existing = text(form, "id");
@@ -153,7 +170,7 @@ export async function createSupplierCredit(_: FormState | undefined, form: FormD
   const billId = text(form, "invoice_id") ?? "";
   const creditId = text(form, "credit_id");
   const body = invoiceBody(form);
-  const fields = { issue_date: body.issue_date, notes: body.notes, reference: body.reference, lines: body.lines, restock: form.get("restock") === "1", ...(body.number ? { number: body.number } : {}) };
+  const fields = { issue_date: body.issue_date, notes: body.notes, reference: body.reference, lines: body.lines, restock: form.get("restock") === "1", ...(body.number ? { number: body.number } : {}), ...reverseWithholdingOf(form) };
   let id: string;
   let was = "";
   try {

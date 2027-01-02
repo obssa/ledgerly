@@ -192,7 +192,7 @@ final class ScheduledPayments
         }
         $bills = DB::table('scheduled_payment_bills as b')->join('documents as d', 'd.id', '=', 'b.document_id')
             ->where('b.company_id', $companyId)->where('b.scheduled_payment_id', $r->id)->orderBy('d.issue_date')->orderBy('d.id')
-            ->get(['d.id', 'd.number', 'd.reference', 'd.issue_date', 'd.due_date', 'd.subtotal', 'd.total', 'd.amount_due', 'd.status', 'b.amount']);
+            ->get(['d.id', 'd.number', 'd.reference', 'd.issue_date', 'd.due_date', 'd.subtotal', 'd.total', 'd.amount_due', 'd.withholding', 'd.status', 'b.amount']);
         $sum = $bills->reduce(fn (string $s, $b) => bcadd($s, (string) $b->amount, 2), '0.00');
         // The goods part of each subtotal: the withholding suggested on confirming uses the goods or services threshold.
         $goods = app(WithholdingBase::class)->goodsSubtotals($companyId, $bills->pluck('id')->all());
@@ -203,7 +203,8 @@ final class ScheduledPayments
             'bills' => $bills->map(fn ($b) => ['id' => $b->id, 'number' => $b->number, 'reference' => $b->reference, 'issue_date' => $b->issue_date,
                 'due_date' => $b->due_date, 'subtotal' => (string) $b->subtotal, 'goods_subtotal' => $goods[$b->id] ?? '0.00',
                 'purchase_subtotal' => bcsub((string) $b->subtotal, $other[$b->id] ?? '0', 2), 'total' => (string) $b->total,
-                'amount_due' => (string) $b->amount_due, 'status' => $b->status, 'amount' => (string) $b->amount])->values(),
+                // 180: the tax withheld on the bill itself: none is suggested again when the payment is confirmed.
+                'amount_due' => (string) $b->amount_due, 'withholding' => (string) $b->withholding, 'status' => $b->status, 'amount' => (string) $b->amount])->values(),
         ];
     }
 

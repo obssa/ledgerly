@@ -23,6 +23,7 @@ import { todayIn } from "@/lib/dates";
 import { LineText } from "@/components/LineText";
 import { LineTable } from "@/components/entry/LineTable";
 import { groupAmount } from "@/lib/amountFormat";
+import { creditWithholding, withheldRows, WITHHELD, type CreditWithheld } from "@/lib/documentWithholding";
 
 interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string; classId: string; locationId: string }
 
@@ -37,8 +38,14 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * A posted credit note is edited in this form too (`editing.posted`): it starts from its own lines, asks what changed
  * and why, and shows what an edit never changes: its customer, its currency, the invoice it corrects, and whether the
  * goods came back into stock.
+ *
+ * 180: when the invoice or bill carries tax withheld, the credit gives back its part of it (`withheld`): the same lines
+ * in proportion to what is credited, shown here as the API works them out when it saves. A tick turns it off, for a
+ * credit given after the tax was already paid over and its certificate stands.
  */
-export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [], numbers, canApprove }: {
+export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [], numbers, canApprove, withheld = null }: {
+  /** 180: the tax withheld on the document credited, what its other credits gave back, and whether this one does. */
+  withheld?: CreditWithheld | null;
   /** False for a role that saves credits but does not post them: the main button then sends it for approval. */
   canApprove?: boolean;
   /** How credit notes and supplier credits are numbered (108): the next number shown, and whether a person may type their own. */
@@ -99,6 +106,11 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
     [lines, inclusive],
   );
   const byRate = taxByRate(inputs, inclusive).filter((g) => g.tax !== 0n || g.base !== 0n);
+  // 180: its part of the tax withheld on the invoice or bill, while the tick is on: taken off what the credit gives.
+  const [giveBack, setGiveBack] = useState(withheld?.reverse ?? false);
+  const backKind = bill ? "vendor_credit" : "credit_note";
+  const back = withheld && giveBack ? withheldRows(backKind, creditWithholding(withheld.original, totals.total, withheld.so), totals.total) : null;
+  const credit = back ? back.rest.amount : totals.total;
   // Its lines are above zero (the API's rules, LineSigns::CREDIT_LINE): a minus typed here is refused at once, not on Save.
   const negative = (l: Line) => [l.quantity, l.unitPrice].some((v) => isSignedDecimal(v) && parse(v.replace(/,/g, "")) < 0n);
   const anyNegative = lines.some(negative);
@@ -211,6 +223,22 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
               </label>
             </div>
           )}
+          {withheld && (
+            <div className="sm:col-span-2">
+              <input type="hidden" name="reverse_withholding_asked" value="1" />
+              <label className="flex items-start gap-2 text-sm font-semibold">
+                <input type="checkbox" data-state="" name="reverse_withholding" value="1" className="mt-0.5 size-[18px] accent-brand" checked={giveBack} onChange={(e) => setGiveBack(e.target.checked)} />
+                <span>
+                  Give back the tax withheld
+                  <span className="block text-[13px] font-normal text-muted">
+                    {bill
+                      ? "The bill carries tax withheld from the supplier. The credit takes its part of it back off what is owed to the tax authority, so the supplier's credit is the rest. Leave it off when the tax was already paid over and the receipt given stands."
+                      : "The invoice carries tax the customer withholds. The credit takes its part of it back off Withholding tax receivable, so the customer's credit is the rest. Leave it off when the customer already paid the tax over and their certificate stands."}
+                  </span>
+                </span>
+              </label>
+            </div>
+          )}
           {/* Tracking last: class, then location (as on the invoice and bill). */}
           {classesBy === "transaction" && (
             <DimensionSelect id="class_id" name="class_id" kind="class" options={classes} defaultValue={invoice.class_id ?? ""} canAdd={canAdd}
@@ -268,6 +296,12 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </LineTable>
         <dl data-assist="credit-totals" className="ml-auto max-w-[320px] px-3 pb-2 pt-3 text-sm">
           <div className="flex justify-between py-1"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal)}</dd></div>
+          {/* 180: the tax withheld given back, as on the invoice or bill: under the Subtotal, not part of the total. */}
+          {back?.rows.map((w) => (
+            <div key={w.key} className="flex justify-between gap-3 py-1" data-withheld-row="">
+              <dt>{w.name}{w.base !== null && <> <span className="text-muted">on {formatAmount(w.base)}</span></>}</dt><dd className="num">−{formatAmount(w.amount)}</dd>
+            </div>
+          ))}
           {byRate.length > 0 ? byRate.map((g) => (
             <div key={g.taxRateId} className="flex justify-between gap-3 py-1">
               <dt>{taxRates.find((t) => t.id === g.taxRateId)?.name ?? "Tax"} <span className="text-muted">on {formatAmount(g.base)}</span></dt><dd className="num">{formatAmount(g.tax)}</dd>
@@ -275,9 +309,11 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           )) : <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>}
           <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 font-extrabold"><dt>Credit</dt><dd className="num">{formatMoney(totals.total, invoice.currency)}</dd></div>
           {inclusive && totals.tax !== 0n && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>}
+          {back && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Less tax withheld</dt><dd className="num">−{formatAmount(back.amount)}</dd></div>}
+          {back && <div className="flex justify-between py-1 font-semibold" data-withheld-rest=""><dt>{WITHHELD[backKind].rest}</dt><dd className="num">{formatMoney(back.rest.amount, invoice.currency)}</dd></div>}
         </dl>
       </Card>
-      <EntryBar info={<p><span className="text-muted">Credit</span> <strong className="num text-[18px]">{formatMoney(totals.total, invoice.currency)}</strong></p>}>
+      <EntryBar info={<p><span className="text-muted">{back ? WITHHELD[backKind].rest : "Credit"}</span> <strong className="num text-[18px]">{formatMoney(credit, invoice.currency)}</strong></p>}>
         {/* As on an invoice or a bill: kept as a draft, or saved and posted in one step (sent for approval by a role that
             cannot post). No Save and new: a credit is for the one document it corrects. A posted credit note being
             edited is saved or left as it is. */}
