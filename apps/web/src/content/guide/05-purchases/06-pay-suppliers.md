@@ -101,6 +101,10 @@ ETB 26,880.00.
 > For a supplier marked exempt, **Tax withheld** is closed: the exemption is shown instead. See
 > [Withholding](guide:tax/withholding).
 
+A bill that already has tax withheld on it (added on the bill with **+ Add withholding**) is owed less the tax, and is
+left out of the suggestion: "BILL-… already has tax withheld on it, so nothing more is suggested for it." See
+[Add withholding to a bill](guide:tax/withholding#add-withholding-to-a-bill).
+
 > [!WARNING]
 > Cash payments above ETB 50,000.00 must go through a bank or an authorised electronic channel. Evenbooks warns you
 > when a cash payment is above the limit, but still records it.

@@ -264,6 +264,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/invoices/{invoice}/retention/release' => 'payments.receive',
         'POST api/v1/invoices/{invoice}/void' => 'transactions.edit',
         'POST api/v1/documents/{document}/number' => 'transactions.edit',
+        'POST api/v1/documents/{document}/withholding-certificate' => 'transactions.edit',   // 181: the certificate number, once known
         'GET api/v1/invoices/{invoice}/history' => 'invoices.view',
         'GET api/v1/invoices/{invoice}/pdf' => 'invoices.view',
         'GET api/v1/invoices/{invoice}/delivery-note.pdf' => 'invoices.view',   // 153: on paper, no prices

@@ -51,6 +51,9 @@ final class BillController extends Controller
             // 141: the settlements standing on it (payments, credits, journals' open items), each with what un-applies it.
             // 180: what its posted supplier credits already credited of it, and gave back of the tax withheld on it.
             'withholding_credited' => bccomp((string) ($bill->withholding ?? '0'), '0', 2) > 0 ? \App\Domain\Tax\DocumentWithholding::creditedSoFar($bill) : null,
+            // What a bill's tax withheld was worked out on (before VAT, goods and services), for its certificate, as an expense's (172).
+            'withholding_base' => $bill->type === 'bill' && bccomp((string) ($bill->withholding ?? '0'), '0', 2) > 0
+                ? app(\App\Domain\Purchases\WithholdingBase::class)->ofDocuments($this->current->id(), [$bill->getKey()])[$bill->getKey()] ?? null : null,
             'applications' => $bill->isPosted() ? app(\App\Domain\Receivables\Applications::class)->ofDocument($bill) : [],
             // 109: the term it is on, by name (a term turned off still reads back).
             'payment_terms' => $bill->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->find($bill->payment_terms_id, ['id', 'name'])?->only(['id', 'name']) : null,
@@ -71,6 +74,8 @@ final class BillController extends Controller
                 'correct' => $bill->isPosted() && $bill->type === 'bill' && (bool) $membership?->can('transactions.edit') && $blocked === null,
                 // The supplier's number (Bill no.) changed after posting, kept in its history (117).
                 'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($bill),
+                // 181: the certificate number of its tax withheld, entered once it is known: paid ones too.
+                'certificate' => (bool) $membership?->can('transactions.edit') && \App\Domain\Tax\WithholdingCertificateNumber::possible($bill),
                 'approve' => (bool) $membership?->can('bills.approve'),
                 'void' => ! $openingLocked && (bool) $membership?->can('transactions.edit') && $voidBlocked === null,
                 'credit' => (bool) $membership?->can('bills.create'),

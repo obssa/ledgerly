@@ -23,6 +23,7 @@ import { LandedCostPanel } from "./LandedCostPanel";
 import { TagsBody, hasTags } from "../../tags/TagsPanel";
 import { FixMistake, hasFixes } from "@/components/FixMistake";
 import { ChangeNumber } from "@/components/ChangeNumber";
+import { CERTIFICATE_WORDS, CertificateNumber } from "@/components/CertificateNumber";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
 import { NumberSavedNote } from "@/components/entry/NumberField";
@@ -82,6 +83,8 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   // On the bill's own currency: a dollar bill opens Pay bills on the dollar bills, not on the birr ones.
   const payHref = `/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}&currency=${encodeURIComponent(bill.currency)}`;
   const canRenumber = live && Boolean(bill.can.renumber);
+  // 181: the number of the receipt given to the supplier, entered once it is written: on a paid bill too.
+  const canCertificate = live && !credit && Boolean(bill.can.certificate);
   const fixes = live && hasFixes(credit ? "supplier_credit" : "bill", bill);
   const hasLanded = landed !== null && company !== null && (landed.spread.length > 0 || landed.received.length > 0 || (landed.can.apply && Number(landed.left) > 0));
   // The Apply credit pop-up stays on the page once the credit is used up: it is there to say so, and that it was applied.
@@ -100,10 +103,14 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const edit = !live ? null
     : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? { href: `${base}/edit`, label: "Edit draft" }
     : !credit && bill.can.correct ? { href: `${base}/edit`, label: "Edit", warnings: bill.edit_warnings } : null;
+  // The certificate of the tax withheld on the bill itself (180): printed once the bill is in the books.
+  const certificate = !credit && booked && parse(bill.withholding ?? "0") > 0n ? `${base}/withholding-certificate` : null;
   const groups = menus(
     menu("More",
+      certificate !== null && { kind: "link", label: "Withholding receipt", href: certificate },
       payable && !bill.scheduled_payment && { kind: "link", label: "Schedule payment", href: `/payments-made/scheduled/new?supplier=${encodeURIComponent(bill.contact.id)}` },
       canRenumber && { kind: "action", label: "Change number", name: "number" },
+      canCertificate && { kind: "action", label: bill.withholding_certificate ? CERTIFICATE_WORDS.ours.change : CERTIFICATE_WORDS.ours.enter, name: "certificate" },
       fixes && { kind: "action", label: "Fix a mistake", name: "fix" },
       live && booked && !credit && Boolean(bill.can.credit) && { kind: "link", label: "Record a supplier credit", href: `${base}/credit` },
       canApply && { kind: "action", label: "Apply credit", name: "apply" },
@@ -241,8 +248,11 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
             // 180: the tax withheld from the supplier (a supplier credit: its part given back), under the Subtotal and off the balance.
             withheld: savedWithheld(credit ? "vendor_credit" : "bill", bill),
           })} />
-          {!credit && bill.withholding_certificate && parse(bill.withholding ?? "0") > 0n && (
-            <p className="ml-auto max-w-[320px] text-right text-[12px] text-muted">Withholding receipt <span className="num">{bill.withholding_certificate}</span></p>
+          {!credit && (certificate || bill.withholding_certificate) && parse(bill.withholding ?? "0") > 0n && (
+            <p className="ml-auto max-w-[320px] text-right text-[12px] text-muted">Withholding receipt{" "}
+              {bill.withholding_certificate ? <span className="num">{bill.withholding_certificate}</span> : canCertificate ? "no number yet" : null}
+              {canCertificate && <> <OpenAction name="certificate" className="text-[13px] font-semibold text-brand hover:underline print:hidden">{bill.withholding_certificate ? "Change" : "Enter it"}</OpenAction></>}
+              {certificate && <> <Link href={certificate} className="text-[13px] font-semibold text-brand hover:underline print:hidden" data-withholding-certificate="">Print it</Link></>}</p>
           )}
           {bill.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{bill.notes}</p>}
           {bill.match && bill.match.lines.length > 0 && (
@@ -279,6 +289,11 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
       </DocumentColumns>
 
       {/* The pop-ups behind the menu. Each is on the page while its menu item can be: what it did is then said after it closes. */}
+      {canCertificate && (
+        <ActionDialog name="certificate" title={CERTIFICATE_WORDS.ours.title}>
+          <CertificateNumber id={bill.id} current={bill.withholding_certificate ?? null} side="ours" />
+        </ActionDialog>
+      )}
       {canRenumber && (
         <ActionDialog name="number" title="Change number">
           <ChangeNumber id={bill.id} current={bill.reference ?? ""} field="reference" noun={noun} />

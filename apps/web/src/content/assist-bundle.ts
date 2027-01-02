@@ -7836,6 +7836,16 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "due from the customer on an invoice",
    "give back the tax withheld on a credit note"
   ],
+  "enter-a-certificate-number-later": [
+   "enter a certificate number later",
+   "withholding certificate arrived after the customer paid",
+   "certificate number on a paid invoice",
+   "their withholding certificate not entered yet",
+   "enter certificate number in the more menu",
+   "enter receipt number on a paid bill",
+   "change the withholding receipt number after posting",
+   "take a certificate number away"
+  ],
   "pay-the-authority-on-a-bill-or-an-expense": [
    "pay the withholding to the authority with a bill",
    "bill line on withholding tax payable",
@@ -10579,6 +10589,7 @@ export const ASSIST_ROUTES: Record<string, string> = {
  "/expenses/[id]": "purchases/expenses#an-expense-s-page",
  "/expenses/[id]/edit": "purchases/expenses#fix-a-mistake",
  "/expenses/[id]/withholding-certificate": "tax/withholding#withhold-tax-on-an-expense",
+ "/bills/[id]/withholding-certificate": "tax/withholding#add-withholding-to-a-bill",
  "/expenses/new": "purchases/expenses#record-an-expense",
  "/fixed-assets": "accounting/fixed-assets#the-register",
  "/fixed-assets/[id]": "accounting/fixed-assets#open-an-asset",

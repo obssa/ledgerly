@@ -24,6 +24,7 @@ import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { pdfHref } from "@/lib/documentPdf";
 import { PostingPreview } from "@/components/assist/PostingPreview";
 import { ChangeNumber } from "@/components/ChangeNumber";
+import { CERTIFICATE_WORDS, CertificateNumber } from "@/components/CertificateNumber";
 import { postSalesReceipt, voidSalesReceipt } from "../actions";
 import { notPostedLine } from "@/lib/refusedPosting";
 import { refusalFor } from "@/lib/session";
@@ -56,6 +57,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
   const canCredit = posted && Boolean(receipt.can?.credit);
   // 172: the tax the customer withheld: claimed back against profit tax; the money account took the rest.
   const withheld = parse(receipt.withholding ?? "0");
+  const canCertificate = posted && Boolean(receipt.can?.certificate);   // 181: their certificate's number, entered once it arrives
 
   const groups = menus(
     menu("Print",
@@ -66,6 +68,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
       posted && { kind: "link", label: "Delivery note", href: `${base}/delivery-note`, newTab: true }),
     menu("More",
       canRenumber && { kind: "action", label: "Change number", name: "number" },
+      canCertificate && { kind: "action", label: receipt.withholding_certificate ? CERTIFICATE_WORDS.theirs.change : CERTIFICATE_WORDS.theirs.enter, name: "certificate" },
       posted && { kind: "action", label: "Fix a mistake", name: "fix" },
       canCredit && { kind: "link", label: "Issue a credit note", href: `${base}/credit-note` },
       canVoid && { kind: "action", label: "Void", name: "void", danger: true }),
@@ -141,7 +144,8 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
             <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(receipt.payment_method, receipt.payment_method_id, methods.data)}</dd></div>
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {receipt.currency} = {receipt.fx_rate} {books.baseCurrency}</dd></div>}
             {withheld > 0n && (
-              <div><dt className="text-muted">Tax withheld by the customer</dt><dd className="num">{formatAmount(receipt.withholding ?? "0")}{receipt.withholding_certificate ? ` · certificate ${receipt.withholding_certificate}` : ""}</dd></div>
+              <div><dt className="text-muted">Tax withheld by the customer</dt><dd className="num">{formatAmount(receipt.withholding ?? "0")}{receipt.withholding_certificate ? ` · certificate ${receipt.withholding_certificate}` : ""}
+                {canCertificate && <> <OpenAction name="certificate" className="text-[13px] font-semibold text-brand hover:underline print:hidden">{receipt.withholding_certificate ? "Change the number" : "Enter the certificate number"}</OpenAction></>}</dd></div>
             )}
           </dl>
           <div className="mt-5 overflow-x-auto">
@@ -193,6 +197,11 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
               text: "When it should never have been recorded: void it with a reason. Its entry is reversed, its goods come back, and its number is kept.",
             },
           ]} />
+        </ActionDialog>
+      )}
+      {canCertificate && (
+        <ActionDialog name="certificate" title={CERTIFICATE_WORDS.theirs.title}>
+          <CertificateNumber id={receipt.id} current={receipt.withholding_certificate ?? null} side="theirs" />
         </ActionDialog>
       )}
       {canRenumber && (

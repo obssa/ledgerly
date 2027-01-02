@@ -79,6 +79,7 @@ use App\Http\Controllers\DimensionController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\RenumberController;
+use App\Http\Controllers\WithholdingCertificateController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LeaseController;
 use App\Http\Controllers\LogoController;
@@ -454,6 +455,7 @@ Route::prefix('v1')->group(function () {
             Route::get('invoices/{invoice}/history', [InvoiceController::class, 'history']);
             // Another number for a posted invoice, credit note, bill or supplier credit, kept in its history (117).
             Route::post('documents/{document}/number', [RenumberController::class, 'update'])->whereUuid('document');
+            Route::post('documents/{document}/withholding-certificate', [WithholdingCertificateController::class, 'update'])->whereUuid('document');   // 181
             Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
             // 153: a delivery note on paper for a posted invoice or cash sale: its goods, no prices; moves nothing.
             Route::get('invoices/{invoice}/delivery-note.pdf', [InvoiceController::class, 'deliveryNote'])->whereUuid('invoice');

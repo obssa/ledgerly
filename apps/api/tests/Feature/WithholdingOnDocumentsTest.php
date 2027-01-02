@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Tests\CompanyFixtures;
 use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
@@ -226,6 +227,25 @@ final class WithholdingOnDocumentsTest extends TestCase
         // Both are explained by the register: nothing is left over as another movement on the two accounts.
         $this->assertSame(['60.00', '0.00', []], [$s->json('output_tax'), $s->json('other.output'), $s->json('other.entries')]);
         $this->assertSame(['60.00', '60.00'], [$s->json('balances.payable'), $s->json('balances.receivable')]);
+        // Each row says its tax withheld by tax, so the register splits by tax: the one line of each, on 2,000.00.
+        $wht = $this->taxRate('WHT3');
+        foreach (['withheld.payments.0.taxes', 'withheld_by_customers.payments.0.taxes'] as $taxes) {
+            $this->assertSame([[$wht, '0.030000', '2000.00', '60.00']], collect($s->json($taxes))->map(fn ($t) => [$t['tax_rate_id'], $t['rate'], $t['base'], $t['withheld']])->all());
+        }
+
+        // A supplier credit of half the bill is a row below zero, its line too; the return owes the 30.00 left.
+        $credit = (string) $this->postJson("/api/v1/bills/{$bill}/credits", ['issue_date' => '2026-12-08', 'reference' => 'RC-0470', 'notes' => 'Half of the rent credited',
+            'lines' => [['description' => 'Office rent, December', 'quantity' => '1', 'unit_price' => '1000', 'account_id' => $this->c['rent'], 'tax_rate_id' => $this->taxRate('VAT15')]]],
+            $this->h)->assertCreated()->assertJsonPath('withholding', '30.00')->json('id');
+        $this->postJson("/api/v1/bills/{$credit}/approve", [], $this->h)->assertOk();
+        $after = $this->getJson('/api/v1/tax/worksheet?kind=withholding&from=2026-12-01&to=2026-12-31', $this->h)->assertOk();
+        $row = collect($after->json('withheld.payments'))->firstWhere('id', $credit);
+        $this->assertSame(['vendor_credit', '-1150.00', '-30.00', [[$wht, '-1000.00', '-30.00']]],
+            [$row['type'], $row['gross'], $row['withheld'], collect($row['taxes'])->map(fn ($t) => [$t['tax_rate_id'], $t['base'], $t['withheld']])->all()]);
+        $this->assertSame(['30.00', '30.00', '0.00'], [$after->json('withheld.tax'), $after->json('output_tax'), $after->json('other.output')]);
+
+        // The bill says what its tax was worked out on, for its certificate.
+        $this->getJson("/api/v1/bills/{$bill}", $this->h)->assertOk()->assertJsonPath('withholding_base.base', '2000.00');
     }
 
     public function test_another_company_reads_no_withholding_of_a_bill_and_names_no_tax_of_the_first(): void
@@ -253,6 +273,102 @@ final class WithholdingOnDocumentsTest extends TestCase
         $made = (string) $this->postJson('/api/v1/bills', $theirs([['tax_rate_id' => $own, 'amount' => '60']]), $h)->assertCreated()->json('id');
         $this->assertSame([$other['company']], $this->owner()->table('document_withholdings')->where('document_id', $made)->pluck('company_id')->all());
         $this->assertSame([$mine], $this->owner()->table('document_withholdings')->where('company_id', $this->c['company'])->pluck('document_id')->all());
+    }
+
+    public function test_a_paid_invoice_takes_its_certificate_number_when_the_certificate_arrives(): void
+    {
+        // Invoiced with the tax the customer will withhold and no certificate yet; then the customer pays the rest.
+        $payload = $this->invoice();
+        unset($payload['withholding_certificate']);
+        $invoice = $this->posted('invoices', $payload);
+        $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-12-10', 'method' => 'cash',
+            'currency' => 'ETB', 'amount' => '2240', 'allocations' => [['invoice_id' => $invoice, 'amount' => '2240']]], $this->h)->assertCreated();
+        $this->assertSame(['paid', '0.00'], [$this->row($invoice)->status, (string) $this->row($invoice)->amount_due]);
+        $entry = $this->row($invoice)->journal_entry_id;
+        $lines = $this->owner()->table('journal_lines')->where('company_id', $this->c['company'])->count();
+        $this->getJson("/api/v1/invoices/{$invoice}", $this->h)->assertOk()->assertJsonPath('withholding_certificate', null)->assertJsonPath('can.certificate', true);
+
+        // The certificate arrives: its number goes on the paid invoice, and nothing else moves.
+        $this->certificate($invoice, ['certificate' => str_repeat('9', 61)])->assertUnprocessable()->assertJsonValidationErrors('certificate');
+        $this->certificate($invoice, ['certificate' => '  CUST-WHT-88 '])->assertOk()->assertJsonPath('withholding_certificate', 'CUST-WHT-88');
+        $doc = $this->owner()->table('documents')->where('id', $invoice)->first();
+        $this->assertSame(['CUST-WHT-88', 'paid', $entry, '60.00', '0.00'],
+            [$doc->withholding_certificate, $doc->status, $doc->journal_entry_id, (string) $doc->withholding, (string) $doc->amount_due]);
+        $this->assertSame($lines, $this->owner()->table('journal_lines')->where('company_id', $this->c['company'])->count(), 'the ledger does not move');
+
+        // The invoice as it was is in its history, the audit record says from and to, and the register shows the number.
+        $version = $this->owner()->table('document_versions')->where('document_id', $invoice)->orderByDesc('version')->first();
+        $this->assertNull(json_decode($version->snapshot, true)['withholding_certificate']);
+        $this->assertSame('Certificate number entered', $version->reason);
+        $audit = $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'action' => 'withholding_certificate_changed', 'subject_id' => $invoice])->sole();
+        $this->assertSame('CUST-WHT-88', json_decode($audit->after, true)['withholding_certificate']);
+        $s = $this->getJson('/api/v1/tax/worksheet?kind=withholding&from=2026-12-01&to=2026-12-31', $this->h)->assertOk();
+        $this->assertSame('CUST-WHT-88', collect($s->json('withheld_by_customers.payments'))->firstWhere('id', $invoice)['certificate']);
+
+        // The same number again changes nothing; a misread one is corrected with a reason, and the one before is kept.
+        $this->certificate($invoice, ['certificate' => 'CUST-WHT-88'])->assertUnprocessable()->assertJsonValidationErrors('certificate');
+        $this->certificate($invoice, ['certificate' => 'CUST-WHT-89', 'reason' => 'Misread the certificate'])->assertOk()->assertJsonPath('withholding_certificate', 'CUST-WHT-89');
+        $latest = $this->owner()->table('document_versions')->where('document_id', $invoice)->orderByDesc('version')->first();
+        $this->assertSame(['CUST-WHT-88', 'Misread the certificate'], [json_decode($latest->snapshot, true)['withholding_certificate'], $latest->reason]);
+        $this->assertSame(2, $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'action' => 'withholding_certificate_changed', 'subject_id' => $invoice])->count());
+    }
+
+    public function test_a_certificate_number_is_kept_only_in_the_books_and_only_where_tax_was_withheld(): void
+    {
+        // Nothing withheld: no certificate to number.
+        $plain = $this->posted('bills', $this->bill(['reference' => 'SUP-0480', 'withholdings' => []]));
+        $this->certificate($plain, ['certificate' => 'WHT-9'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
+        $this->getJson("/api/v1/bills/{$plain}", $this->h)->assertOk()->assertJsonPath('can.certificate', false);
+        // A draft takes it where it is edited.
+        $draft = (string) $this->postJson('/api/v1/bills', $this->bill(['reference' => 'SUP-0481']), $this->h)->assertCreated()->json('id');
+        $this->certificate($draft, ['certificate' => 'WHT-9'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
+        $this->getJson("/api/v1/bills/{$draft}", $this->h)->assertOk()->assertJsonPath('can.certificate', false);
+        // A supplier credit keeps none: what it gives back is under the bill's.
+        $bill = $this->posted('bills', $this->bill());
+        $credit = (string) $this->postJson("/api/v1/bills/{$bill}/credits", ['issue_date' => '2026-12-08', 'reference' => 'RC-0482', 'notes' => 'Half of the rent credited',
+            'lines' => [['description' => 'Office rent, December', 'quantity' => '1', 'unit_price' => '1000', 'account_id' => $this->c['rent'], 'tax_rate_id' => $this->taxRate('VAT15')]]],
+            $this->h)->assertCreated()->assertJsonPath('withholding', '30.00')->json('id');
+        $this->postJson("/api/v1/bills/{$credit}/approve", [], $this->h)->assertOk();
+        $this->certificate($credit, ['certificate' => 'WHT-9'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
+        $this->assertSame([null, null], $this->owner()->table('documents')->whereIn('id', [$plain, $credit])->orderBy('id')->pluck('withholding_certificate')->all());
+
+        // The bill's own receipt number is corrected, and taken away when the receipt was never given.
+        $this->certificate($bill, ['certificate' => 'WHT-BILL-2'])->assertOk()->assertJsonPath('withholding_certificate', 'WHT-BILL-2');
+        $this->getJson("/api/v1/bills/{$bill}", $this->h)->assertOk()->assertJsonPath('withholding_certificate', 'WHT-BILL-2')->assertJsonPath('can.certificate', true);
+        $this->certificate($bill, ['certificate' => null, 'reason' => 'No receipt was given'])->assertOk()->assertJsonPath('withholding_certificate', null);
+        $this->certificate($bill, ['certificate' => ''])->assertUnprocessable()->assertJsonValidationErrors('certificate');
+        $this->certificate($bill, [])->assertUnprocessable()->assertJsonValidationErrors('certificate');
+    }
+
+    public function test_a_viewer_and_another_company_enter_no_certificate_number(): void
+    {
+        $bill = $this->posted('bills', $this->bill());
+        $viewer = $this->createUser('Viewer', 'viewer@example.test');
+        $this->owner()->table('memberships')->insert(['company_id' => $this->c['company'], 'user_id' => $viewer->getKey(), 'role' => 'viewer', 'status' => 'active']);
+        $this->actingAs($viewer, 'sanctum');
+        $this->certificate($bill, ['certificate' => 'WHT-VIEW'])->assertForbidden();
+
+        // Another company's owner, with that company selected, cannot reach this company's bill; nor by naming this company.
+        $b = $this->companyWithRecords('other@example.test', 'Other Trading');
+        $h = ['X-Company-Id' => $b['company']];
+        $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
+        $this->postJson("/api/v1/documents/{$bill}/withholding-certificate", ['certificate' => 'WHT-THEIRS'], $h)->assertNotFound();
+        $this->postJson("/api/v1/documents/{$bill}/withholding-certificate", ['certificate' => 'WHT-THEIRS'], $this->h)->assertForbidden();
+        $this->assertSame('WHT-BILL-1', (string) $this->owner()->table('documents')->where('id', $bill)->value('withholding_certificate'));
+        // Their own bill takes theirs, and the first company's is untouched by it.
+        $own = (string) $this->owner()->table('tax_rates')->where(['company_id' => $b['company'], 'code' => 'WHT3'])->value('id');
+        $theirs = (string) $this->postJson('/api/v1/bills', ['contact_id' => $b['supplier'], 'reference' => 'OTH-1', 'issue_date' => '2026-12-02', 'due_date' => '2026-12-31', 'currency' => 'ETB',
+            'withholdings' => [['tax_rate_id' => $own, 'amount' => '60']],
+            'lines' => [['description' => 'Rent', 'quantity' => '1', 'unit_price' => '2000', 'account_id' => $b['rent']]]], $h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/bills/{$theirs}/approve", [], $h)->assertOk();
+        $this->postJson("/api/v1/documents/{$theirs}/withholding-certificate", ['certificate' => 'OTH-WHT-1'], $h)->assertOk()->assertJsonPath('withholding_certificate', 'OTH-WHT-1');
+        $this->assertSame(['WHT-BILL-1', 'OTH-WHT-1'], [(string) $this->owner()->table('documents')->where('id', $bill)->value('withholding_certificate'),
+            (string) $this->owner()->table('documents')->where('id', $theirs)->value('withholding_certificate')]);
+    }
+
+    private function certificate(string $id, array $body): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson("/api/v1/documents/{$id}/withholding-certificate", $body, $this->h);
     }
 
     private function row(string $id): object

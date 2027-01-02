@@ -69,6 +69,8 @@ final class ExpenseController extends Controller
                 'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
                 // 177: another number for a posted expense, the old one kept in its history (RenumberDocument).
                 'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($expense),
+                // 181: the certificate number of its tax withheld, entered once it is known: paid ones too.
+                'certificate' => (bool) $membership?->can('transactions.edit') && \App\Domain\Tax\WithholdingCertificateNumber::possible($expense),
             ],
         ], $status);
     }

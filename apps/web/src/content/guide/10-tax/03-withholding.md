@@ -85,6 +85,12 @@ withholding, the part of it before VAT that the tax is on, the rate, the tax wit
 worked out on the price before VAT, so 3% withheld shows as 3%. If the payment is later reversed, the certificate shows
 "Cancelled: the payment was reversed".
 
+An expense or a bill that has tax withheld on it has the same certificate. Open the expense or the posted bill and
+click **Print it** next to **Withholding receipt**, or choose **More › Withholding receipt**. A bill's certificate
+says **Amount of the bill, before withholding** and **Payable to the supplier**, because the supplier is paid later.
+When more than one tax is withheld, the certificate lists each tax with what it is on, in place of the one **Rate**.
+A voided expense or bill shows "Cancelled" on its certificate.
+
 ## Withhold tax on an expense
 
 An expense is paid on the spot, so the tax you keep back from the supplier is entered on the expense itself.
@@ -149,8 +155,11 @@ When the tax is kept back as soon as the bill is recorded, not when it is paid, 
    **Withholding tax**, what it is **On (before tax)** and the **Tax withheld**. It works as on an expense (see
    [Withhold tax on an expense](#withhold-tax-on-an-expense)): the country's rule suggests the line, the hint under
    **Totals** shows it, and a bill takes up to 10 lines.
-3. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
+3. In **Withholding receipt number**, enter the number of the receipt you give the supplier. If you write the receipt
+   only when you pay, see [Enter a certificate number later](#enter-a-certificate-number-later).
 4. Click **Save and close**.
+5. To give the supplier the certificate, click **Print it** next to **Withholding receipt** on the posted bill. See
+   [Print the withholding certificate](#print-the-withholding-certificate).
 
 The totals show each withholding line under the **Subtotal**, then the **Total** (the bill, with VAT, as before), and
 after it **Less tax withheld** and **Owed to the supplier**. The bill's **Balance due** is the total less the tax
@@ -197,7 +206,8 @@ their certificate says, which may differ.
 2. Click **+ Add withholding**, beside **+ Add line**. In the **Withholding** card, check the **Withholding tax**, what
    it is **On (before tax)** and the **Tax withheld**, and type the amount on their withholding certificate if it
    differs. The hint under **Totals** shows the usual amount, with **Add withholding of …** to add the line from there.
-3. In **Their certificate number**, enter the certificate's number, and keep the certificate.
+3. In **Their certificate number**, enter the certificate's number, and keep the certificate. Without it yet, see
+   [Enter a certificate number later](#enter-a-certificate-number-later).
 4. Click **Save and close**.
 
 The sale itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show each
@@ -229,7 +239,8 @@ When you know at the time of invoicing that the customer will withhold, add it o
 2. Click **+ Add withholding**, beside **+ Add line**. In the **Withholding** card, check the **Withholding tax**, what
    it is **On (before tax)** and the **Tax withheld**. The hint under **Totals** shows the usual amount, with
    **Add withholding of …** to add the line from there.
-3. In **Their certificate number**, enter the certificate's number when you have it.
+3. In **Their certificate number**, enter the certificate's number when you have it. When it arrives later, with
+   the payment or after it, see [Enter a certificate number later](#enter-a-certificate-number-later).
 4. Click **Save and close**.
 
 The invoice itself does not change: its total, its VAT and its e-invoice are the full sale. The totals show each
@@ -250,6 +261,29 @@ An invoice to Sheger Grand Hotel of ETB 25,000.00 plus VAT ETB 3,750.00, with 3%
 A credit note for such an invoice gives back its part of the tax withheld, and the customer's credit is the rest.
 **Give back the tax withheld** is ticked while the invoice still has a balance; untick it when the customer already
 paid the tax over and their certificate stands. Withhold on the invoice or on its payment, not on both.
+
+## Enter a certificate number later
+
+A customer's withholding certificate often arrives with their payment or after it, and you may write a supplier's
+receipt only when you pay the bill. By then the invoice or bill can no longer be edited, so the number is entered on
+its own.
+
+1. Open the invoice, bill, expense or cash sale. It must be posted and have tax withheld on it; it can be paid.
+2. On an invoice, click **Enter it** next to **Their withholding certificate**, under the totals. On a bill, the link
+   is next to **Withholding receipt**; on an expense or a cash sale, next to **Tax withheld**. The same is in
+   **More**: **Enter certificate number**, or **Enter receipt number** on a bill or an expense.
+3. Type the number and click **Save number**.
+
+Once a number is there, the link reads **Change** and the menu **Change certificate number** or **Change receipt
+number**: type the right number and, in **Why**, the reason. Leave the number empty to take it away.
+
+Nothing else changes: the amounts, the entry in the books and what is due stay as they are. The number it had is kept
+under **Activity**, with who changed it and when. The month's withholding worksheet shows the new number under
+**Certificate**; a return already recorded as filed keeps the figures it was filed with.
+
+You need the right to edit posted documents. When the books are closed for the document's date, only an owner or
+admin can change the number. A draft takes its number on its form, a void document keeps what it had, and a credit
+note or supplier credit has none: what it gives back is under the certificate of the invoice or bill it corrects.
 
 ## Pay the authority on a bill or an expense
 
@@ -311,9 +345,10 @@ file tax returns clear tax withheld or undo a clearing, and each one is in the a
 1. Go to **Tax › Withholding**, or open **Tax › Tax centre** and click **Withholding tax**.
 2. In **Report period**, choose the month and click **Run report**.
 3. Read **Withheld from suppliers** and **Due to the authority**.
-4. Check **Payments to suppliers with tax withheld**: each payment's **Date**, **Supplier**, **TIN**, **Certificate**,
-   **Gross**, **Before VAT** and **Withheld**, with the totals. **Before VAT** is the price before VAT that the tax is
-   on, in birr.
+4. Check **Payments, bills and expenses with tax withheld from suppliers**: each row's **Date**, **Supplier**,
+   **TIN**, **Certificate**, **Gross**, **Before VAT** and **Withheld**, with the totals. **Before VAT** is the price
+   before VAT that the tax is on, in birr.
+5. Under it, check **By tax**: the total again, one row for each withholding tax.
 
 The register lists bills and expenses with tax withheld too: under **Supplier**, each row says **Payment** or the
 document's number, and opens it. A supplier credit that gave tax back is a row below zero. When customers withheld tax
@@ -322,6 +357,14 @@ payments, invoices and cash sales (a credit against profit tax, not part of this
 what Withholding tax payable and Withholding tax receivable hold at the end of the period. Any other entry on either
 account (a manual journal, say) is listed under **Not explained by a current document**, with a **Payable** and a
 **Receivable** column.
+
+**By tax** is what the return asks for at each rate. Each row has the **Tax**, its **Rate**, how many **Documents**,
+what the tax was **Withheld on** and the tax **Withheld**, and the rows add up to the total of the table above. A
+bill, an invoice, an expense or a cash sale says its tax on each withholding line, so one document with two taxes is
+in two rows. A line added with **Another rate: type the amount** is under **Tax withheld**. Tax typed on a payment
+names no tax, so those payments are together under **On payments (no tax named)**. The table of tax customers
+withheld has its own **By tax**. When you narrow the worksheet with **Filter**, both tables narrow alike, and the
+export carries the same rows. **By tax** is left out when no document names a tax.
 
 ![The withholding tab of the Tax centre with the register of payments to suppliers](shot:tax-withholding)
 

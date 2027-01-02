@@ -11,6 +11,7 @@ import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { NumberSavedNote } from "@/components/entry/NumberField";
 import { ChangeNumber } from "@/components/ChangeNumber";
+import { CERTIFICATE_WORDS, CertificateNumber } from "@/components/CertificateNumber";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
@@ -54,12 +55,14 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
   // 172: the tax withheld from the supplier: owed to the authority, the supplier paid the rest; its certificate is printed.
   const withheld = parse(expense.withholding ?? "0");
   const certificate = !draft && withheld > 0n ? `${base}/withholding-certificate` : null;
+  const canCertificate = posted && Boolean(expense.can?.certificate);   // 181: the receipt's number, entered once it is written
 
   const groups = menus(
     menu("More",
       { kind: "print", label: "Print", title: `Expense ${expense.number ?? ""}`.trim() },
       certificate !== null && { kind: "link", label: "Withholding receipt", href: certificate },
       canRenumber && { kind: "action", label: "Change number", name: "number" },
+      canCertificate && { kind: "action", label: expense.withholding_certificate ? CERTIFICATE_WORDS.ours.change : CERTIFICATE_WORDS.ours.enter, name: "certificate" },
       posted && { kind: "action", label: "Fix a mistake", name: "fix" },
       canVoid && { kind: "action", label: "Void", name: "void", danger: true }),
   );
@@ -118,6 +121,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {expense.currency} = {expense.fx_rate} {books.baseCurrency}</dd></div>}
             {withheld > 0n && (
               <div><dt className="text-muted">Tax withheld</dt><dd className="num">{formatAmount(expense.withholding ?? "0")}{expense.withholding_certificate ? ` · receipt ${expense.withholding_certificate}` : ""}
+                {canCertificate && <> <OpenAction name="certificate" className="text-[13px] font-semibold text-brand hover:underline print:hidden">{expense.withholding_certificate ? "Change the number" : "Enter its number"}</OpenAction></>}
                 {certificate && <> <Link href={certificate} className="text-[13px] font-semibold text-brand hover:underline print:hidden">Print it</Link></>}</dd></div>
             )}
           </dl>
@@ -165,6 +169,11 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
               text: "When it should never have been recorded: void it with a reason. Its entry is reversed and it no longer counts in the books; its number is kept.",
             },
           ]} />
+        </ActionDialog>
+      )}
+      {canCertificate && (
+        <ActionDialog name="certificate" title={CERTIFICATE_WORDS.ours.title}>
+          <CertificateNumber id={expense.id} current={expense.withholding_certificate ?? null} side="ours" />
         </ActionDialog>
       )}
       {canRenumber && (

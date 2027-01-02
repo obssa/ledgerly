@@ -236,6 +236,11 @@ export function withheldRows(kind: WithheldKind, lines: { key?: string | number;
   return amount > 0n ? { rows, amount, rest: { label: WITHHELD[kind].rest, amount: total - amount } } : null;
 }
 
+/** A saved document's lines as its certificate lists them when there is more than one (components/WithholdingCertificate). */
+export function certificateLines(lines: SavedWithholding[] | null | undefined): { key: string; name: string; rate: string | null; base: Scaled | null; amount: Scaled }[] {
+  return (lines ?? []).map((l, i) => ({ key: String(l.line_no ?? i + 1), name: l.name || PLAIN, rate: l.rate ?? null, base: l.base === null ? null : parse(l.base), amount: parse(l.amount) }));
+}
+
 /** A saved document's rows: its lines, or for an amount saved before lines were kept, one row, "Tax withheld". */
 export function savedWithheld(kind: WithheldKind, doc: { total: string; withholding?: string | null; withholdings?: SavedWithholding[] | null }): WithheldFigures | null {
   const whole = parse(doc.withholding ?? "0");

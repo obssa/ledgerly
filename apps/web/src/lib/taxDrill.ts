@@ -2,6 +2,7 @@
 
 import type { TaxDocumentRow, TaxRateRow, TaxWithholdingCleared, TaxWithholdingLines, TaxWithholdingRegister, TaxWorksheet } from "./api";
 import { parse, toString } from "./decimal";
+import { PLAIN } from "./documentWithholding";
 
 export type TaxSide = "sales" | "purchases";
 
@@ -58,6 +59,40 @@ export function matchWithholding(register: TaxWithholdingRegister, f: TaxFilter)
  * The bill and expense lines on a withholding account the Filter keeps (paid to the authority, paid in advance): the
  * name holds the words (any case); the number is the document's whole, or found in their reference. With their total.
  */
+/** A tax's part of a withholding register: what it was withheld on where the lines say (null when none does), and the tax. */
+export interface WithheldTax { key: string; name: string; rate: string | null; base: string | null; withheld: string; count: number }
+
+/** What the payments of a register are called in its split by tax: a payment names no tax. */
+export const ON_PAYMENTS = "On payments (no tax named)";
+
+/**
+ * A register's tax withheld, by tax: each document's lines under their tax and rate, then what names no tax, then the
+ * payments, which name none. The parts add up to the register's total, so it works on what the Filter kept
+ * (matchWithholding) as on the whole. Empty when no line names a tax: the split would only repeat the total.
+ */
+export function withheldByTax(register: TaxWithholdingRegister): WithheldTax[] {
+  const groups = new Map<string, { name: string; rate: string | null; base: bigint | null; withheld: bigint; rows: Set<string>; order: number }>();
+  const add = (key: string, order: number, name: string, rate: string | null, base: string | null | undefined, withheld: string, row: string) => {
+    const g = groups.get(key) ?? { name, rate, base: null, withheld: 0n, rows: new Set<string>(), order };
+    if (base !== null && base !== undefined) g.base = (g.base ?? 0n) + parse(base);
+    g.withheld += parse(withheld);
+    g.rows.add(row);
+    groups.set(key, g);
+  };
+  for (const p of register.payments) {
+    if (p.taxes && p.taxes.length > 0) {
+      for (const t of p.taxes) {
+        if (t.tax_rate_id) add(`${t.tax_rate_id}|${t.rate ?? ""}`, 0, t.name, t.rate, t.base, t.withheld, p.id);
+        else add("none", 1, PLAIN, null, t.base, t.withheld, p.id);
+      }
+    } else if (p.type && p.type !== "payment") add("none", 1, PLAIN, null, null, p.withheld, p.id);
+    else add("payments", 2, ON_PAYMENTS, null, p.base, p.withheld, p.id);
+  }
+  if (![...groups.values()].some((g) => g.order === 0)) return [];
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => a.order - b.order || a.name.localeCompare(b.name, "en") || (a.rate ?? "").localeCompare(b.rate ?? "", "en"))
+    .map(([key, g]) => ({ key, name: g.name, rate: g.rate, base: g.base === null ? null : toString(g.base), withheld: toString(g.withheld), count: g.rows.size }));
+}
 export function matchWithholdingLines(lines: TaxWithholdingLines, f: TaxFilter): TaxWithholdingLines {
   const party = lower(f.party?.trim()), number = lower(f.number?.trim());
   if (!party && !number) return lines;

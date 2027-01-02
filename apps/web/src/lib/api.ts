@@ -1249,7 +1249,9 @@ export interface TaxWithholdingRegister {
   /** base: the price before VAT the tax was withheld on (missing on returns filed before it was kept). */
   payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; base?: string; withheld: string;
     /** 172: payment, expense or sales_receipt (missing on returns filed before expenses and cash sales were in it: a payment), and the document's number. */
-    type?: string; number?: string | null }[];
+    type?: string; number?: string | null;
+    /** A document's tax withheld line by line, adding up to `withheld` (a credit's below zero). None on a payment, which names no tax, nor on returns filed before it was kept. */
+    taxes?: { tax_rate_id: string | null; name: string; rate: string | null; base: string | null; withheld: string }[] }[];
   gross: string;
   base?: string;
   tax: string;
@@ -1566,6 +1568,8 @@ export interface Invoice {
   withholdings?: DocumentWithholdingLine[];
   /** 180: on one that carries withholding, what its posted credits already credited of it and gave back of the tax withheld (`without`: credited giving none back). */
   withholding_credited?: { withholding: string; total: string; without?: string | null } | null;
+  /** On a bill that carries withholding: what the tax is worked out on (before VAT), for its certificate. */
+  withholding_base?: { base: string; goods: string; services: string } | null;
   /** The entry it posted (null while a draft). */
   journal_entry_id?: string | null;
   lines?: InvoiceLine[];
@@ -1616,7 +1620,9 @@ export interface BillDetail extends Bill {
   warnings: { type: string; message: string; bill_id?: string }[];
   /** 069: against its purchase order and the goods received, when it was made from an order. */
   match?: ThreeWayMatch | null;
-  can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean; renumber?: boolean };
+  can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean; renumber?: boolean;
+    /** 181: the receipt number of its tax withheld may be entered or corrected: in the books, with tax withheld. */
+    certificate?: boolean };
   /** Why a posted bill cannot be corrected in place (a payment, goods received…); null when it can. */
   correct_blocked?: string | null;
   /** 124: why a posted supplier credit cannot be voided now (the supplier refunded part of it); null when it can. */
@@ -1651,7 +1657,7 @@ export interface Expense extends Bill {
   /** What an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books); not refusals. */
   edit_warnings?: EditWarning[];
   /** edit and post: a draft, by whoever may record expenses (E1). correct: a posted expense edited in place, with a reason. renumber: it may take another number (177). */
-  can?: { void: boolean; edit?: boolean; post?: boolean; correct?: boolean; renumber?: boolean };
+  can?: { void: boolean; edit?: boolean; post?: boolean; correct?: boolean; renumber?: boolean; certificate?: boolean };
 }
 
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
@@ -1680,7 +1686,7 @@ export interface SalesReceipt extends Invoice {
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
   /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). renumber: it may take another number (177). */
-  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean; correct?: boolean; renumber?: boolean };
+  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean; correct?: boolean; renumber?: boolean; certificate?: boolean };
 }
 
 export interface InvoiceDetail extends Invoice {
@@ -1713,7 +1719,9 @@ export interface InvoiceDetail extends Invoice {
   contact: Contact & { email?: string | null; phone?: string | null };
   lines: InvoiceLine[];
   warnings: { type: string; message: string }[];
-  can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean; renumber?: boolean };
+  can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean; renumber?: boolean;
+    /** 181: the certificate number of its tax withheld may be entered or corrected: in the books (paid too), with tax withheld. */
+    certificate?: boolean };
   /** Why a posted invoice cannot be corrected in place (a payment, the tax authority…); null when it can. */
   correct_blocked?: string | null;
   /** What an edit or a void asks the person to confirm first (reconciled, matched, closed books); not refusals. */
@@ -3251,6 +3259,9 @@ export const ledgerly = {
   /** Another number for a posted invoice, credit note, bill or supplier credit (117); a bill's is the supplier's number. */
   renumberDocument: (id: string, body: { number: string; reason: string }, ctx: RequestOptions) =>
     api<{ id: string; type: string; number: string; reference: string | null }>(`documents/${encodeURIComponent(id)}/number`, { ...ctx, method: "POST", body }),
+  /** 181: the certificate number of the tax withheld on a posted invoice, bill, expense or cash sale, entered once it is known (null takes it away). */
+  setWithholdingCertificate: (id: string, body: { certificate: string | null; reason?: string }, ctx: RequestOptions) =>
+    api<{ id: string; type: string; withholding_certificate: string | null }>(`documents/${encodeURIComponent(id)}/withholding-certificate`, { ...ctx, method: "POST", body }),
   voidExpense: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
     api<Expense>(`expenses/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   items: (q: { search?: string; include_archived?: string; type?: string }, ctx: RequestOptions) =>

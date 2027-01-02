@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { WithholdingCertificate } from "@/components/WithholdingCertificate";
 import { getCompanySettings, getExpense } from "@/lib/data";
 import { parse } from "@/lib/decimal";
+import { certificateLines } from "@/lib/documentWithholding";
 
 export const metadata = { title: "Withholding certificate" };
 
@@ -24,6 +25,7 @@ export default async function ExpenseWithholdingCertificatePage({ params }: Page
   return (
     <WithholdingCertificate back={{ href: `/expenses/${encodeURIComponent(expense.id)}`, label: "Expense" }}
       number={expense.withholding_certificate} date={expense.issue_date} cancelled={expense.status === "void" ? "Cancelled: the expense was voided" : null}
-      company={company} supplier={expense.contact} currency={expense.currency} gross={gross} base={base} withheld={withheld} reference={expense.reference} />
+      company={company} supplier={expense.contact} currency={expense.currency} gross={gross} base={base} withheld={withheld} reference={expense.reference}
+      lines={certificateLines(lines)} />
   );
 }
