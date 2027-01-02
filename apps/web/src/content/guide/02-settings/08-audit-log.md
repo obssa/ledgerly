@@ -41,9 +41,9 @@ under **Changes**: Phone: +251 11 661 0000 → +251 11 661 0001, with the old nu
 
 ## Find what you are looking for
 
-1. In **Report period**, choose a period, for example **This month** or **Last quarter**, or **Custom** to type your own
+1. Click **Period** and choose one in **Report period**, for example **This month** or **Last quarter**, or **Custom** to type your own
    dates. The default is **All dates**.
-2. In **Who**, choose a person, or leave **Everyone**.
+2. Click **Who and what**. In **Who**, choose a person, or leave **Everyone**.
 3. In **What**, choose an action, or leave **Everything**.
 4. Click **Run report**.
 

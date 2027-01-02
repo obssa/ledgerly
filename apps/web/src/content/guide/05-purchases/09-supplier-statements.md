@@ -13,10 +13,10 @@ on a supplier's page for one supplier in detail.
 ## Statements for many suppliers
 
 1. Go to **Purchases › Statements**. The page is called **Supplier statements**.
-2. Choose the **Statement type** (see below).
+2. Click **Statements** and choose the **Statement type** (see below).
 3. In **Supplier**, choose one supplier, or leave **All suppliers**.
 4. With all suppliers, choose **Which suppliers**: **With a balance**, **Overdue** or **All suppliers**.
-5. Choose the **Statement period**. It starts at this month to date.
+5. It starts at this month to date. For another period, click **Period** and choose it in **Statement period**.
 6. Click **Show statements**.
 
 One statement follows another, one per supplier. Each ends with what you owe at the end of the period, aged into

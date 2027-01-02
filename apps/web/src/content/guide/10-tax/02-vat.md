@@ -92,7 +92,7 @@ journal.
 ## Check the VAT return worksheet
 
 1. Go to **Tax › Tax centre**. The **VAT** tab opens.
-2. In **Report period**, choose the month (usually **Last month**) and click **Run report**.
+2. Click **Period**, and in **Report period** choose the month (usually **Last month**) and click **Run report**.
 3. Read the **Figures** card:
    - **Output VAT (sales)**: the VAT you charged.
    - **Input VAT (purchases)**: the VAT you reclaim.

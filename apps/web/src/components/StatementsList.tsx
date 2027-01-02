@@ -12,6 +12,8 @@ import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
 import { sourceHref } from "@/lib/journal";
 import { PrintButton } from "@/app/(app)/reports/PrintButton";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 /** A line's number, opening what it is: the bill or invoice, the payment, or the journal entry behind it. */
 function LineRef({ l }: { l: ContactStatementLine }) {
@@ -58,29 +60,36 @@ export async function StatementsList({ side, q }: { side: "customer" | "supplier
       <PageTitle title={payable ? "Supplier statements" : "Customer statements"}
         description={STATEMENT_TYPES.find((t) => t.value === type)?.note}
         actions={statements.length > 0 ? <PrintButton report={payable ? "supplier-statement" : "customer-statement"} params={{ from: period.from, to: period.to }} /> : undefined} />
-      <DateRangeFilter picked={period.picked} fields={["type", "who", "contact_id"]} label="Statement period" button="Show statements">
-        <div>
-          <label className="field-label" htmlFor="statement_type">Statement type</label>
-          <select className="field" id="statement_type" name="type" defaultValue={type}>
-            {STATEMENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="field-label" htmlFor="statement_contact">{payable ? "Supplier" : "Customer"}</label>
-          <select className="field" id="statement_contact" name="contact_id" defaultValue={contactId ?? ""}>
-            <option value="">All {parties}</option>
-            {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="field-label" htmlFor="statement_who">Which {parties}</label>
-          <select className="field" id="statement_who" name="who" defaultValue={who} disabled={Boolean(contactId)}>
-            <option value="balance">With a balance</option>
-            <option value="overdue">Overdue</option>
-            <option value="all">All {parties}</option>
-          </select>
-        </div>
-      </DateRangeFilter>
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} fields={["type", "who", "contact_id"]} label="Statement period" button="Show statements">
+          <BarPanel label="Statements" assist="report-view" run="Show statements"
+            value={[STATEMENT_TYPES.find((t) => t.value === type)?.label, contactId ? choices.find((c) => c.id === contactId)?.name : who === "overdue" ? "overdue" : who === "all" ? `all ${parties}` : "with a balance"].filter(Boolean).join(", ")}>
+            <div className={PANEL_ROW}>
+              <div>
+                <label className="field-label" htmlFor="statement_type">Statement type</label>
+                <select className="field" id="statement_type" name="type" defaultValue={type}>
+                  {STATEMENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="statement_contact">{payable ? "Supplier" : "Customer"}</label>
+                <select className="field" id="statement_contact" name="contact_id" defaultValue={contactId ?? ""}>
+                  <option value="">All {parties}</option>
+                  {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="statement_who">Which {parties}</label>
+                <select className="field" id="statement_who" name="who" defaultValue={who} disabled={Boolean(contactId)}>
+                  <option value="balance">With a balance</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="all">All {parties}</option>
+                </select>
+              </div>
+            </div>
+          </BarPanel>
+        </DateRangeFilter>
+      </ReportBar>
 
       {!payable && statements.length > 0 && (
         <EmailStatements ids={statements.map((s) => s.contact.id)} type={type} from={period.from} to={to}

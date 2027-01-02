@@ -68,8 +68,8 @@ describe("what the assistant can be asked for, held to the app", () => {
       expect(file, l.href).not.toBeNull();
       const code = codeOf(file!);
       expect(code.includes("getReportPeriod("), `${l.href} period`).toBe(l.period);
-      // A search box of its own: the page draws one under that name, and the API's list takes the search.
-      const box = /name="q"/.test(code) ? "q" : /name="search"/.test(code) ? "search" : undefined;
+      // A search box of its own: the page draws one under that name (the toolbar's BarSearch is "search" unless named), and the API's list takes the search.
+      const box = /name="q"/.test(code) ? "q" : /name="search"|<BarSearch (?![^>]*name=)/.test(code) ? "search" : undefined;
       expect(box, `${l.href} search box`).toBe(l.search);
       if (l.search) expect(api(searched[l.id]), `${l.id}: the API searches it`).toMatch(/'search' => \['nullable'/);
       // The report of one customer's or supplier's: a transaction report, which takes ?contact_id=.

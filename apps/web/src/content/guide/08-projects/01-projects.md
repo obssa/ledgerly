@@ -67,7 +67,7 @@ Open a project from the list. Its tabs:
 
 - **Overview**: **Income**, **Costs** and **Profit**, then **Contract value**, **Income budget** and **Cost budget**
   with the share used so far (red when over 100%). **By account** lists every account the project touched; click one
-  to see its lines in the general ledger. Choose a period at the top, or **All time**.
+  to see its lines in the general ledger. Click **Period** to choose a period, or **All time**.
 - **Transactions**: every document tagged with it, with the amount on this project.
 - **Milestones**: shown for fixed-fee projects (see below).
 - **Time**: the hours logged and what is waiting to be billed. See [Timesheets](guide:projects/timesheets).
@@ -120,7 +120,7 @@ For a programme paid for by a donor, set the project up as a grant.
 
 Click **Donor report** on the Grant tab for what the donor wants to see: the **Award**, **Received to date**, **Spent to
 date**, **Funds held** and **Still to come**, then **Budget against actual** line by line (marked **Over budget** where
-it is), and anything **Spent outside the budget**. Choose the period at the top and print it.
+it is), and anything **Spent outside the budget**. Click **Period** to choose the period, and print it.
 
 ## Change a project's status
 

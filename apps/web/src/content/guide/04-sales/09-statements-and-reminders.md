@@ -37,8 +37,8 @@ When an invoice carries the customer's own number (their order number), **Custom
 
 Go to **Sales › Statements** to make statements for one customer or many at once, to print or email.
 
-1. In **Statement period**, choose the period. It starts at this month to date.
-2. In **Statement type**, choose the kind of statement (see below).
+1. It starts at this month to date. For another period, click **Period** and choose it in **Statement period**.
+2. Click **Statements**. In **Statement type**, choose the kind of statement (see below).
 3. In **Customer**, choose one customer, or leave **All customers**.
 4. In **Which customers**, choose **With a balance**, **Overdue** or **All customers**.
 5. Click **Show statements**.

@@ -270,6 +270,8 @@ async function journalList({ search = "", source = "", versions = false }) {
   await open("/journal");
   const filter = $('form[aria-label="Report period"]');
   if (search) await filter.locator("#search").fill(search);
+  // The type and the earlier versions are under Filter, in the list's toolbar.
+  if (source || versions) await filter.locator('[data-assist="report-view"] > summary').click();
   if (source) await filter.locator("#source").selectOption(source);
   if (versions) await $('input[name="versions"]').check();
   await runReport();
@@ -727,8 +729,9 @@ try {
     await applied.getByRole("button", { name: "Un-apply", exact: true }).first().click();
     await applied.getByText("What it settled owes again").waitFor();
     await applied.locator('button[type="submit"]').click();
+    // Done once it says so or the settlement has left the list; while it runs, its button reads "Un-applying…".
     for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
-      if (await page.getByText("Un-applied. Both are open again.").locator("visible=true").count() || !(await applied.getByRole("button", { name: "Un-apply", exact: true }).count())) break;
+      if (await page.getByText("Un-applied. Both are open again.").locator("visible=true").count() || !(await applied.getByRole("button", { name: /^Un-apply/ }).count())) break;
       const refused = await refusals();
       check(!refused, `un-applying was refused: ${refused}`);
       check(Date.now() < until, "un-applying led nowhere");
@@ -1940,7 +1943,11 @@ try {
         await press(label);
         const p = await panels().first().boundingBox();
         check(p && p.x >= 0 && p.x + p.width <= 391, `on a phone the ${label} panel leaves the screen: ${JSON.stringify(p)}`);
+        check(p.width >= 340, `on a phone the ${label} panel is ${Math.round(p.width)} px wide, not the bar's width`);
       }
+      const row = await $("[data-report-bar]").first().boundingBox();
+      check(row && row.height <= 64, `on a phone the toolbar is ${Math.round(row?.height ?? 0)} px high: more than one row`);
+      check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 391, "on a phone the toolbar makes the whole page scroll sideways");
       return `the heading ${Math.round(box.y)} px down a screen of 800; Period, Compare, Filter and View each ran the report and kept the others' choices`;
     } finally {
       await page.setViewportSize(wide);

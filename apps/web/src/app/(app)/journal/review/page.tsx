@@ -9,6 +9,8 @@ import { formatAmount } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
 import { ReviewEntry } from "../JournalForms";
 import { Cur } from "@/components/CompanyCurrency";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Review queue" };
 
@@ -30,9 +32,13 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/jour
       <PageTitle title="Review queue" />
       {!queue ? <p className="text-[14px] text-muted">Not available in the demo, or check the dates.</p> : (
         <>
-          <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["reviewed"]}>
-            <label className="flex items-center gap-2 pb-2 text-[14px]"><input type="checkbox" name="reviewed" value="1" defaultChecked={filters.reviewed === "1"} /> Show reviewed entries too</label>
-      </DateRangeFilter>
+          <ReportBar>
+            <DateRangeFilter bar picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["reviewed"]} button="Show">
+              <BarPanel label="View" value={filters.reviewed === "1" ? "Reviewed too" : "To review"} assist="report-view" run="Show">
+                <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" name="reviewed" value="1" defaultChecked={filters.reviewed === "1"} /> Show reviewed entries too</label>
+              </BarPanel>
+            </DateRangeFilter>
+          </ReportBar>
           <Card className="mb-4" label="Why entries are here">
             <ul className="grid gap-1.5 text-[14px]">
               {(Object.keys(LABELS) as ReviewFlag[]).map((f) => (

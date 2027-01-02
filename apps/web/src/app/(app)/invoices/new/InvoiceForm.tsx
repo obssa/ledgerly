@@ -761,16 +761,16 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const lineNote = (l: Line, amt: Amounts | null) => {
     const problem = signOf(l);
     const refusal = problem ?? (isWithheldLine(l) && withholdings.length === 0 ? withheldRefusal : null);
-    if (refusal) return <span role="alert" data-sign-problem="" className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-semibold text-bad">{refusal}</span>;
+    if (refusal) return <span role="alert" data-sign-problem="" className="mt-0.5 block line-note whitespace-normal text-[12px] font-semibold text-bad">{refusal}</span>;
     if (isWithheldLine(l)) {
       return (
-        <span data-typed-withheld="" className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-normal text-muted">
+        <span data-typed-withheld="" className="mt-0.5 block line-note whitespace-normal text-[12px] font-normal text-muted">
           Tax withheld: credited to {accountName(l.accountId)}, and the supplier is {kind === "bill" ? "owed" : "paid"} this much less.
         </span>
       );
     }
     const off = amt ? negativeLineNote(amt, taxOf(l) ? rateName(taxOf(l)) : null, inclusive) : null;
-    return off ? <span className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-normal text-muted">{off}</span> : taxNote(amt, taxOf(l));
+    return off ? <span className="mt-0.5 block line-note whitespace-normal text-[12px] font-normal text-muted">{off}</span> : taxNote(amt, taxOf(l));
   };
   const accountName = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : ""; };
   /** Where an Item details line posts: a stock product to inventory, else the product's (or the line's) account. */

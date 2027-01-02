@@ -35,13 +35,13 @@ From top to bottom, the Tax centre shows:
 
 ## Choose the period
 
-1. In **Report period**, pick a preset such as **Last month**, **Last quarter** or **This fiscal year**, or choose
+1. Click **Period**, and in **Report period** pick a preset such as **Last month**, **Last quarter** or **This fiscal year**, or choose
    **Custom** and type the **From** and **To** dates.
 2. Click **Run report**.
 
 A return covers up to a year. If the period you choose is longer than a year, or ends before it starts, the page says
 "A return covers up to a year, ending on or after it starts. Choose another period above." and keeps the
-**Report period** filter, so you can pick another. You can only record a return as filed once its period has ended, so
+**Period** button, so you can pick another. You can only record a return as filed once its period has ended, so
 presets that end in the future (such as **This month**) show the figures but not the filing form.
 
 > [!NOTE]
@@ -117,7 +117,7 @@ recorded in the audit log. Have your tax adviser confirm the rate before you add
 
 When the tax authority or an auditor asks for your records, download them from the **Tax audit file** card:
 
-1. Set the **Report period** to the period they asked for and click **Run report**.
+1. Click **Period**, choose the period they asked for and click **Run report**.
 2. In **Tax audit file**, click **Download the documents** for every document of the period, or **Download the ledger
    lines** for every line posted in the period.
 

@@ -141,7 +141,7 @@ Click an account's name. The tabs at the top are the account's pages:
 
 ### The register
 
-The **Register** opens for the last 90 days; choose another period at the top. It starts with **Brought forward**,
+The **Register** opens for the last 90 days; click **Period** to choose another. It starts with **Brought forward**,
 the balance before the period. Each line shows its **Date**, **Type** (payment, expense, transfer and so on), **No.**,
 **What**, **Who**, **In**, **Out** and the running **Balance**. It ends with **Balance at** the last day.
 

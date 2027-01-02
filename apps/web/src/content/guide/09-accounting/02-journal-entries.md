@@ -10,9 +10,9 @@ their own: an accrual at month end, a loan's interest, a correction. Those you p
 ## Find an entry
 
 1. Go to **Accounting › Journal entries**. Entries are listed newest first.
-2. To narrow the list, set the dates, choose a **Transaction type** (such as **Manual journals**, **Invoices**,
-   **Bills**, **Payments received**, **Reversals** or **Year-end close**) or type in **Memo or journal no.**, and apply
-   the filter.
+2. To narrow the list, click **Period** for the dates, or **Filter** for a **Transaction type** (such as **Manual
+   journals**, **Invoices**, **Bills**, **Payments received**, **Reversals** or **Year-end close**), and click **Run
+   report**. To find one entry, type in **Memo or journal no.** at the right and click **Find**.
 3. Click the journal number, such as **JV-1809-001**, to open the entry.
 
 | Column | What it shows |
@@ -61,7 +61,7 @@ Journal report, statements and downloads.
 
 An invoice, a bill, a bank deposit or a manual journal can be edited after it is posted, while its fiscal year is open.
 An edit is not a reversal: the entry keeps its number, and the list shows it once, as it stands now, with the new
-figures. Tick **Show earlier versions of edited entries** to list the versions before each edit as well, marked
+figures. Under **Filter**, tick **Show earlier versions of edited entries** to list the versions before each edit as well, marked
 **Replaced**. They are always kept, so you can see exactly what changed. Only **Reverse** and **Void** show a reversal
 in the list.
 
@@ -444,7 +444,8 @@ or admin.
 
 1. Go to **Accounting › Reclassify lines**. You can also click **Reclassify lines** at the top of **Journal entries**,
    or beside an account in the general ledger, which opens it on that account and period.
-2. In **Lines of**, choose the account the lines are on now, set the dates, and click **Run report**.
+2. Click **Lines of** and choose the account the lines are on now, click **Period** to set the dates, and click **Run
+   report**.
 3. Tick the lines to move.
 4. Choose **Move them to**, the **Date of the journal** and, if you like, a **Memo**.
 5. Click **Move the ticked lines**.

@@ -137,6 +137,23 @@ fieldset {
   .bar-panel-wide {
     @apply right-0 w-auto;
   }
+  /* A phone: the row stays one row and scrolls sideways (the next button shows at the edge); a panel takes the bar's
+     whole width. */
+  @media (max-width: 639.98px) {
+    .report-bar-row {
+      @apply -mx-4 flex-nowrap overflow-x-auto px-4 py-1;
+      scrollbar-width: none;
+    }
+    .report-bar-row > *,
+    .report-bar-row > form[data-period-form] > * {
+      flex-shrink: 0;
+    }
+    .report-bar > .report-bar-row .bar-panel {
+      left: 0 !important;
+      right: 0;
+      width: auto;
+    }
+  }
   .bar-panel-foot {
     @apply mt-4 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3;
   }
@@ -423,6 +440,12 @@ html[data-entry-bar] {
   .report-header, .report-footer { break-inside: avoid; }
 }
 
+/* What is said under a line's amount (why it is refused, what it takes off): wide enough to read in a table's narrow
+   column. In a card it keeps to its own field, so it never runs over the one beside it. */
+.line-note {
+  min-width: 180px;
+}
+
 /* A document's lines on a phone (below 640px): each line a card of labelled fields, two to a row, instead of a table
    wider than the screen. The table stays a table for screen readers and on
    wider screens; each cell names itself (data-label), and .line-wide cells take the whole row. */
@@ -463,6 +486,9 @@ html[data-entry-bar] {
   }
   .line-cards .field {
     width: 100%;
+    min-width: 0;
+  }
+  .line-cards .line-note {
     min-width: 0;
   }
 }
@@ -513,6 +539,9 @@ html[data-entry-bar] {
 }
 [data-stacked] > .line-cards .field {
   width: 100%;
+  min-width: 0;
+}
+[data-stacked] > .line-cards .line-note {
   min-width: 0;
 }
 

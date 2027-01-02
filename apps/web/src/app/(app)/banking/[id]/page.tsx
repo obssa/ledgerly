@@ -20,6 +20,7 @@ import { leftOver } from "@/lib/moneyPair";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
 import { periodQuery } from "@/lib/periodParams";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Bank account" };
 
@@ -52,9 +53,11 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
         title={<><span className="num">{a.code}</span> {a.name} {!a.is_active && <Pill>Archived</Pill>}</>} />
       <AccountTabs id={a.id} current={view} kind={a.kind} />
       {view === "register" && (<>
-      <DateRangeFilter picked={period.picked} keep={q} fields={filterFields("bank-register")}>
-        <FilterFields report="bank-register" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={filterFields("bank-register")}>
+          <FilterFields report="bank-register" filters={pf.filters} choices={pf.choices} />
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters(`/banking/${encodeURIComponent(a.id)}`, periodQuery(period.picked), f)}
         clear={withFilters(`/banking/${encodeURIComponent(a.id)}`, periodQuery(period.picked), {})} />
       {register.filtered && <p className="mb-3 text-[13px] text-muted">Only the lines that match are listed; each keeps its running balance, and the balances brought forward and at the end are the account&apos;s own.</p>}

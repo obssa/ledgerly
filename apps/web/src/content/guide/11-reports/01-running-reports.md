@@ -16,7 +16,9 @@ This page explains those shared controls once; the following pages describe each
 | **Columns** | Which columns a list shows, and their order. |
 
 Every panel ends with **Run report**, which applies what you chose in all of them. To close a panel without running the
-report, press <kbd>Esc</kbd> or click anywhere else. A report shows only the buttons it has a use for.
+report, press <kbd>Esc</kbd> or click anywhere else. A report shows only the buttons it has a use for. The tax centre, the
+audit log, the bank register, journal entries, deposits, transfers, statements and timesheets have the same row. On a
+phone, swipe the row sideways to reach the buttons past the edge.
 
 ## Find a report
 
