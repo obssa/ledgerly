@@ -381,6 +381,18 @@ export interface BasisLine {
   purchased: boolean;
 }
 
+/**
+ * What the certificate number of tax withheld is called on each side: a customer's certificate, or the receipt the
+ * company gives a supplier. Kept here, in a plain module, because the document pages (rendered on the server) read it
+ * as well as the pop-up: a value read out of a client component's file is not there on the server.
+ */
+export const CERTIFICATE_WORDS = {
+  theirs: { title: "Their certificate number", label: "Their certificate number", enter: "Enter certificate number", change: "Change certificate number",
+    why: "The customer's withholding certificate often arrives with their payment or after it." },
+  ours: { title: "Withholding receipt number", label: "Withholding receipt number", enter: "Enter receipt number", change: "Change receipt number",
+    why: "The number of the withholding receipt you give the supplier." },
+} as const;
+
 export const GOODS_ITEM_TYPES = ["inventory", "non_inventory", "bundle"];
 export const GOODS_ACCOUNT_SUBTYPES = ["inventory", "cogs", "fixed_asset"];
 

@@ -11,7 +11,7 @@ import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { NumberSavedNote } from "@/components/entry/NumberField";
 import { ChangeNumber } from "@/components/ChangeNumber";
-import { CERTIFICATE_WORDS, CertificateNumber } from "@/components/CertificateNumber";
+import { CertificateNumber } from "@/components/CertificateNumber";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
@@ -23,7 +23,7 @@ import { PageActionButton, PageActions } from "@/components/document/PageActions
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/tabs";
 import { PostingPreview } from "@/components/assist/PostingPreview";
-import { savedWithheld } from "@/lib/documentWithholding";
+import { CERTIFICATE_WORDS, savedWithheld } from "@/lib/documentWithholding";
 import { postExpense, voidExpense } from "../actions";
 import { notPostedLine } from "@/lib/refusedPosting";
 import { refusalFor } from "@/lib/session";
