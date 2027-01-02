@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chooseColumns } from "./columns";
-import { BIN_COLUMNS, BIN_DEFAULTS, GL_DEFAULTS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, binRow, foreignSide, glRow, journalEntries, statementRow } from "./ledgerColumns";
+import { BIN_COLUMNS, BIN_DEFAULTS, GL_DEFAULTS, GL_SCREEN_DEFAULTS, GL_THEIRS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, STATEMENT_DEFAULTS, STATEMENT_THEIRS, binRow, foreignSide, glRow, journalEntries, statementRow } from "./ledgerColumns";
+import { withoutEmpty } from "./columns";
 import type { JournalReport } from "./api";
 
 const line = (o: Partial<JournalReport["lines"][number]>): JournalReport["lines"][number] => ({
@@ -8,9 +9,31 @@ const line = (o: Partial<JournalReport["lines"][number]>): JournalReport["lines"
   debit: "0.00", credit: "0.00", balance: "0.00", account_id: "a", account_code: "1100", account_name: "Accounts receivable", type: "invoice", number: "INV-1", ...o,
 });
 
+describe("their number on a ledger line", () => {
+  it("is a standard column of the ledger, the journal and a statement, shown when a line carries one", () => {
+    for (const defaults of [GL_DEFAULTS, GL_SCREEN_DEFAULTS, JOURNAL_DEFAULTS, STATEMENT_DEFAULTS] as string[][]) {
+      expect(defaults.slice(2, 4), defaults.join(",")).toEqual(["number", "their_reference"]);
+    }
+    const bill = line({ type: "bill", number: "BILL-0007", their_reference: "R-100" });
+    expect(glRow(bill).their_reference).toBe("R-100");
+    expect(glRow(line({})).their_reference).toBeNull();
+    // Lines as the API gives them: none with their number, the column is left out; one with it, it shows.
+    expect(withoutEmpty([...GL_SCREEN_DEFAULTS], [line({}), line({ their_reference: "" })], {}, GL_THEIRS)).not.toContain("their_reference");
+    expect(withoutEmpty([...GL_SCREEN_DEFAULTS], [line({}), bill], {}, GL_THEIRS)).toContain("their_reference");
+    // A statement's rows, either side.
+    const st = { date: "2026-11-02", entry: 7, source_type: "invoice", memo: null, reference: "INV-1", document_id: "d1", debit: "10.00", credit: "0.00", balance: "10.00" };
+    const rows = [statementRow(st, 0, false), statementRow({ ...st, their_reference: "PO-4471" }, 1, false)];
+    expect(withoutEmpty([...STATEMENT_DEFAULTS], rows.slice(0, 1), {}, STATEMENT_THEIRS)).not.toContain("their_reference");
+    expect(withoutEmpty([...STATEMENT_DEFAULTS], rows, {}, STATEMENT_THEIRS)).toContain("their_reference");
+    expect(withoutEmpty([...STATEMENT_DEFAULTS], rows.slice(0, 1), { customize: "1" }, STATEMENT_THEIRS)).toContain("their_reference");
+  });
+});
+
 describe("the journal report", () => {
   it("has the columns with the account in place of the split and balance", () => {
-    expect(chooseColumns({}, JOURNAL_COLUMNS, JOURNAL_DEFAULTS).slice(0, 8)).toEqual(["date", "type", "number", "name", "memo", "account", "debit", "credit"]);
+    expect(chooseColumns({}, JOURNAL_COLUMNS, JOURNAL_DEFAULTS).slice(0, 9)).toEqual(["date", "type", "number", "their_reference", "name", "memo", "account", "debit", "credit"]);
+    // In the catalogue the account still comes after the name, with their number beside ours.
+    expect(JOURNAL_COLUMNS.map((c) => c.key).slice(0, 8)).toEqual(["date", "type", "number", "their_reference", "entry", "memo", "name", "account"]);
     expect(JOURNAL_COLUMNS.map((c) => c.key)).not.toContain("balance");
     expect(JOURNAL_COLUMNS.map((c) => c.key)).not.toContain("split");
   });

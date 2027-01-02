@@ -59,8 +59,8 @@ cent.
 Click **Filter** to narrow the summary or the detail:
 
 - **Name**: one or more customers. Their totals stay their whole balance.
-- **Number**: one invoice, by its whole number. **INV-0012**, invoiced for 1,050.00 with 50.00 paid and a 100.00 credit
-  note applied, shows 900.00 in the column for how late it is.
+- **Number**: one invoice, by its whole number or by the customer's own number on it. **INV-0012**, invoiced for
+  1,050.00 with 50.00 paid and a 100.00 credit note applied, shows 900.00 in the column for how late it is.
 - **Their reference**: the customer's own number, anywhere in it.
 - **Currency**: the invoices in one currency, such as **USD**.
 - **Location** or **Class**, when your company uses them.
@@ -89,12 +89,12 @@ Every open invoice behind the summary.
 Rows are grouped by ageing period, then **Not applied** lists each credit note and payment not yet applied, then
 **Unrealised exchange difference** and **Other ledger movement** (if any) show the rest of each customer's balance. Each row shows the **Date**, **Transaction type**, **No.**, **Name**, **Due date**,
 **Past due (days)**, **Amount** and **Open balance**, and for a document in another currency its **Foreign open
-balance** and **Currency**. Click a number to open the invoice, credit note or payment. When the rows are grouped by
+balance** and **Currency**. When an item carries the customer's own number, **Reference** shows it beside **No.**. Click a number to open the invoice, credit note or payment. When the rows are grouped by
 customer, click a customer's name to open their statement.
 
 To change what you see, open **Customize: columns and grouping**:
 
-1. Tick the columns to show. Others available include **Reference**, **Memo**, **Ageing period**, **Exchange rate**,
+1. Tick the columns to show. Others available include **Memo**, **Ageing period**, **Exchange rate**,
    **Location**, **Created by** and **Posted by**.
 2. In **Group by**, choose **Ageing period** or **Customer or supplier**.
 3. Click **Apply**. Use the arrows under **Column order** to move a column left or right, or **Back to the standard

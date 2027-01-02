@@ -58,11 +58,15 @@ final class AssistLookupTest extends TestCase
         $this->assertSame([$quote], $ids(['number' => '12', 'type' => 'quote']));
         $this->assertSame([], $ids(['number' => '12', 'type' => 'bill']));
 
-        // A bill is also known by the supplier's own invoice number; no other kind is.
+        // A document is also known by their number on it, as a whole: the supplier's invoice number on a bill, the
+        // customer's reference on a quote. Never by a part of it, and a kind that was named is still the only kind.
         $byReference = $ask(['number' => 'sup/4471-B']);
         $this->assertSame([[$bill, 'bill', 'SUP/4471-b']], array_map(fn (array $d) => [$d['id'], $d['type'], $d['reference']], $byReference->json('data')));
         $this->owner()->table('documents')->where('id', $quote)->update(['reference' => 'ONLY-A-QUOTE']);
-        $this->assertSame([], $ids(['number' => 'ONLY-A-QUOTE']));
+        $byTheirs = $ask(['number' => 'only-a-quote']);
+        $this->assertSame([[$quote, 'quote', 'QUO-0012', 'ONLY-A-QUOTE']], array_map(fn (array $d) => [$d['id'], $d['type'], $d['number'], $d['reference']], $byTheirs->json('data')));
+        $this->assertSame([], $ids(['number' => 'ONLY-A']));
+        $this->assertSame([], $ids(['number' => 'ONLY-A-QUOTE', 'type' => 'invoice']));
 
         // Nothing in what was typed is a wildcard, and part of a number is not the number.
         $this->assertSame([], $ids(['number' => 'INV_2026_0012']));

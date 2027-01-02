@@ -6,12 +6,12 @@ import { Card, PageTitle } from "@/components/ui";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
-import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
+import { chooseColumns, rightAligned, withoutEmpty, withoutUnusedForeign } from "@/lib/columns";
 import { getFilterChoices, getJournalReport, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { DrillAmount } from "@/components/DrillAmount";
 import { parse, toString } from "@/lib/decimal";
-import { JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalEntries, type JournalColumn, type JournalRow } from "@/lib/ledgerColumns";
+import { GL_THEIRS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalEntries, type JournalColumn, type JournalRow } from "@/lib/ledgerColumns";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
@@ -56,7 +56,8 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
   const report = await getJournalReport({ from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...apiQuery("journal", filters) });
   const chips = filterChips(filters, filterNames(choices));
   const entries = report ? journalEntries(report.lines) : [];
-  const cols = withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), report?.lines.map((l) => ({ currency: l.currency ?? null })) ?? [], q, JOURNAL_FOREIGN);
+  const cols = withoutEmpty(withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), report?.lines.map((l) => ({ currency: l.currency ?? null })) ?? [], q, JOURNAL_FOREIGN),
+    report?.lines ?? [], q, GL_THEIRS as JournalColumn[]);
   const custom = Boolean(q.cols) || q.customize === "1";
   const keep = { ...periodQuery(period.picked), ...customizeKeep("journal", filters) };
   const here = { ...periodQuery(period.picked), cols: custom ? cols.join(",") : undefined };

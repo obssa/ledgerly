@@ -14,10 +14,10 @@ import { measureLines } from "./compareLinesMeasure";
 import { trialTotals } from "./ledger";
 import { customTotalMeans } from "./reports";
 import type { PeriodContext } from "./periods";
-import { statementColumns, statementDefaults, statementRow } from "./ledgerColumns";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, BEYOND, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, UNREALISED, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeOnly, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
-import { chooseColumns, withoutUnusedForeign } from "./columns";
-import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
+import { STATEMENT_DEFAULTS, STATEMENT_THEIRS, statementColumns, statementRow } from "./ledgerColumns";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_THEIRS, BEYOND, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, UNREALISED, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeOnly, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
+import { chooseColumns, withoutEmpty, withoutUnusedForeign } from "./columns";
+import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, GL_THEIRS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn, type JournalColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
 import { sheetForeign, trialForeign } from "./moneyPair";
 import { isChangeKind, isReconciliationStatus, reconciliationChangeRows, reconciliationListRows, reconciliationReportRows } from "./reconciliations";
@@ -114,7 +114,7 @@ const ageing = (title: string, r: Ageing): Export => {
 const ageingDetail = (title: string, r: Ageing, p: Params): Export => {
   const list = ageRows(r);
   const q = { cols: p.cols };
-  const cols = withoutUnusedForeign(chooseColumns(q, AGE_COLUMNS, AGE_DEFAULTS), list, q, AGE_FOREIGN);
+  const cols = withoutEmpty(withoutUnusedForeign(chooseColumns(q, AGE_COLUMNS, AGE_DEFAULTS), list, q, AGE_FOREIGN), list, q, AGE_THEIRS);
   const value = (row: AgeRow, c: AgeColumn): Cell => (c === "age" ? (row.age === "not_applied" ? NOT_APPLIED : bucketLabel(row.age)) : row[c] === "" ? null : row[c] ?? null);
   const rows: Cell[][] = [cols.map((c) => AGE_COLUMNS.find((d) => d.key === c)!.label)];
   const open = cols.indexOf("open_balance");
@@ -220,7 +220,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       // And the columns chosen on screen (Customize), after the account each line is on.
       const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, ...filtersOf("general-ledger", p) }, ctx);
       const q = { cols: p.cols };
-      const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), gl.accounts.flatMap((a) => a.lines).map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
+      const all = gl.accounts.flatMap((a) => a.lines);
+      const cols = withoutEmpty(withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), all.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN), all, q, GL_THEIRS);
       const value = (v: string | null, c: GlColumn): Cell => (v === "" ? null : c === "type" && v ? typeLabel(v) : v);
       // The amounts in the company's currency say so, beside a foreign account's own (137).
       const inBase = new Set<GlColumn>(["debit", "credit", "amount", "balance"]);
@@ -229,7 +230,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         rows.push([a.code, a.name, ...cols.map((c, i) => (c === "balance" ? a.opening : i === 0 ? `Brought forward at ${day(p, gl.from)}` : null))]);
         for (const l of a.lines) {
           const r = glRow(l);
-          rows.push([a.code, a.name, ...cols.map((c) => value(r[c], c))]);
+          // A line with no number of its own (a manual journal, a transfer) shows its journal number, as on screen.
+          rows.push([a.code, a.name, ...cols.map((c) => value(c === "number" && !r.number ? r.entry : r[c], c))]);
         }
         rows.push([a.code, a.name, ...cols.map((c, i) => (c === "balance" ? a.closing : c === "debit" ? a.debits : c === "credit" ? a.credits : i === 0 ? `Balance at ${day(p, gl.to)}` : null))]);
       }
@@ -239,10 +241,12 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       // Every entry with its lines, in the columns chosen on screen, each entry followed by its totals.
       const j = await ledgerly.journalReport({ from: p.from, to: p.to, ...filtersOf("journal", p) }, ctx);
       const q = { cols: p.cols };
-      const cols = withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), j.lines.map((l) => ({ currency: l.currency ?? null })), q, JOURNAL_FOREIGN);
+      const cols = withoutEmpty(withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), j.lines.map((l) => ({ currency: l.currency ?? null })), q, JOURNAL_FOREIGN),
+        j.lines, q, GL_THEIRS as JournalColumn[]);
       const rows: Cell[][] = [cols.map((c) => JOURNAL_COLUMNS.find((d) => d.key === c)!.label)];
       for (const e of journalEntries(j.lines)) {
-        for (const r of e.rows) rows.push(cols.map((c) => (r[c] === "" ? null : c === "type" && r[c] ? typeLabel(r[c]!) : r[c])));
+        // A line with no number of its own (a manual journal, a transfer) shows its journal number, as on screen.
+        for (const r of e.rows) rows.push(cols.map((c) => { const v = c === "number" && !r.number ? r.entry : r[c]; return v === "" ? null : c === "type" && v ? typeLabel(v) : v; }));
         rows.push(cols.map((c) => (c === "debit" ? e.debits : c === "credit" ? e.credits : null)));
       }
       return { title: "journal", rows };
@@ -398,7 +402,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const s = payable ? await ledgerly.supplierStatement(p.contact_id, q, ctx) : await ledgerly.customerStatement(p.contact_id, q, ctx);
       const who = "supplier" in s ? s.supplier : s.customer;
       const defs = statementColumns(payable);
-      const cols = statementDefaults(payable).filter((c) => !["foreign_amount", "currency"].includes(c) || s.lines.some((l) => l.currency));
+      const cols = STATEMENT_DEFAULTS.filter((c) => !["foreign_amount", "currency"].includes(c) || s.lines.some((l) => l.currency))
+        .filter((c) => !STATEMENT_THEIRS.includes(c) || s.lines.some((l) => l.their_reference));
       const rows: Cell[][] = [cols.map((c) => defs.find((d) => d.key === c)!.label)];
       rows.push(cols.map((c, i) => (c === "balance" ? s.opening : i === 0 ? `Balance brought forward at ${day(p, s.from)}` : null)));
       s.lines.forEach((l, i) => { const r = statementRow(l, i, payable); rows.push(cols.map((c) => (c === "type" ? typeLabel(r.type) : r[c] === "" ? null : r[c]))); });

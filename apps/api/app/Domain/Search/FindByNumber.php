@@ -14,6 +14,7 @@ use App\Domain\Tenancy\Models\Membership;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A record found by its number (step 13): the one matching behind the assistant's "open invoice INV-0012" and behind
@@ -22,6 +23,11 @@ use Illuminate\Support\Collection;
  * A number matches as a whole, capitals or not, never in part: "INV-2026" is not INV-2026-0012, and nothing typed is
  * a wildcard. When only a figure is typed ("12", "0045"), a number whose last run of digits is that figure matches too,
  * so 12 is INV-2026-0012 and not INV-2026-0112, and a deposit or transfer is found by its own number (DEP-12, TRF-12).
+ *
+ * A record has two numbers, and either finds it: ours (the number the company gave it) and theirs, which someone else
+ * wrote on it: the supplier's invoice number on a bill, the receipt's number on an expense, the customer's order number
+ * on an invoice, quote or order, the bank's slip number on a deposit, the cheque number on a payment. Their number is
+ * matched as a whole only, never by its figure: two suppliers may both have an invoice 12.
  *
  * Only the kinds the person's role may open are read, each with the permission its own list asks for, and only this
  * company's: the models' company scope, and row-level security behind it. Every value is bound; the patterns are made
@@ -45,12 +51,14 @@ final class FindByNumber
 
     /**
      * The other records with a number and a page of their own, and the permission their list asks for: a payment and a
-     * refund by their reference, a deposit and a transfer by their own number, a manual journal by its journal number.
+     * refund by their reference or cheque number, a deposit by its own number or its slip's, a transfer by its own
+     * number, a manual journal by its journal number, a purchase requisition by its number.
      */
     public const OTHERS = [
         'payment_received' => 'payments.view', 'payment_made' => 'payments.view', 'refund' => 'payments.view',
         'deposit' => 'banking.view', 'transfer' => 'banking.view',
         'journal' => 'accounting.view',
+        'requisition' => 'bills.request',
     ];
 
     /**
@@ -90,7 +98,8 @@ final class FindByNumber
 
     /**
      * The documents of these kinds (of DOCUMENTS) that carry the number, newest first, at most $limit: by their own
-     * number, or a bill also by the supplier's own invoice number (the whole of it), as on the list of bills.
+     * number, or by their number on it (`reference`: the supplier's invoice number, a receipt's, the customer's order
+     * number), the whole of it.
      *
      * @param  list<string>  $kinds
      * @return Collection<int, Document>
@@ -103,11 +112,9 @@ final class FindByNumber
 
         return Document::query()
             ->whereIn('type', $kinds)
-            ->where(function ($w) use ($typed, $kinds): void {
+            ->where(function ($w) use ($typed): void {
                 self::orNumber($w, 'number', $typed);
-                if (in_array('bill', $kinds, true)) {
-                    $w->orWhere(fn ($b) => $b->where('type', 'bill')->where('reference', 'ilike', ListSearch::literal($typed)));
-                }
+                $w->orWhere('reference', 'ilike', ListSearch::literal($typed));
             })
             ->with('contact:id,name')
             ->orderByDesc('issue_date')->orderBy('id')
@@ -116,8 +123,9 @@ final class FindByNumber
     }
 
     /**
-     * Everything numbered so that the member may open (Ctrl+K): documents, payments and refunds, deposits, transfers and
-     * manual journals, newest first, at most LIMIT, and whether there were more.
+     * Everything numbered so that the member may open (Ctrl+K): documents, payments and refunds, deposits, transfers,
+     * manual journals and purchase requisitions, newest first, at most LIMIT, and whether there were more. `reference`
+     * is their number on the record: a document's, a payment's cheque number, a deposit's slip number.
      *
      * @return array{data: list<array{kind: string, id: string, number: ?string, reference: ?string, date: ?string, status: string, name: ?string}>, more: bool}
      */
@@ -128,14 +136,15 @@ final class FindByNumber
         $rows = [];
 
         foreach (self::documents(array_values(array_intersect($kinds, array_keys(self::DOCUMENTS))), $typed, $take) as $d) {
-            $rows[] = self::row($d->type, (string) $d->getKey(), $d->number, $d->type === 'bill' ? $d->reference : null, $d->issue_date?->format('Y-m-d'),
+            $rows[] = self::row($d->type, (string) $d->getKey(), $d->number, $d->reference, $d->issue_date?->format('Y-m-d'),
                 (string) $d->status, $d->contact?->name);
         }
         foreach (self::payments($kinds, $typed, $take) as $p) {
             $kind = $p->kind === 'refund' ? 'refund' : ($p->direction === 'in' ? 'payment_received' : 'payment_made');
-            $rows[] = self::row($kind, (string) $p->getKey(), $p->reference, null, $p->payment_date?->format('Y-m-d'), (string) $p->status, $p->contact?->name);
+            $rows[] = self::row($kind, (string) $p->getKey(), $p->reference, $p->cheque_number, $p->payment_date?->format('Y-m-d'), (string) $p->status, $p->contact?->name);
         }
         array_push($rows, ...self::banked($kinds, $typed, $take));
+        array_push($rows, ...self::requisitions($membership, $kinds, $typed, $take));
         if (in_array('journal', $kinds, true)) {
             $journals = JournalEntry::query()->standing()->where('source_type', 'manual')->whereNotNull('reference')
                 ->where(fn ($w) => self::orNumber($w, 'reference', $typed))
@@ -153,7 +162,8 @@ final class FindByNumber
     }
 
     /**
-     * Payments received and made, and refunds, of the kinds asked, by their reference.
+     * Payments received and made, and refunds, of the kinds asked, by their reference, or by the cheque's number (the
+     * whole of it).
      *
      * @param  list<string>  $kinds
      * @return Collection<int, Payment>
@@ -175,16 +185,19 @@ final class FindByNumber
                     $w->orWhere('kind', 'refund');
                 }
             })
-            ->where(fn ($w) => self::orNumber($w, 'reference', $typed))
+            ->where(function ($w) use ($typed): void {
+                self::orNumber($w, 'reference', $typed);
+                $w->orWhere('cheque_number', 'ilike', ListSearch::literal($typed));
+            })
             ->with('contact:id,name')
             ->orderByDesc('payment_date')->orderByDesc('created_at')
             ->limit($limit)
-            ->get(['id', 'direction', 'kind', 'reference', 'payment_date', 'status', 'contact_id']);
+            ->get(['id', 'direction', 'kind', 'reference', 'cheque_number', 'payment_date', 'status', 'contact_id']);
     }
 
     /**
-     * Deposits and transfers by their own number (DEP-12, TRF-12, or 12), as each stands now: the version an edit
-     * replaced is left out, as on their lists.
+     * Deposits and transfers by their own number (DEP-12, TRF-12, or 12), and a deposit also by the number of its slip
+     * (the whole of it), as each stands now: the version an edit replaced is left out, as on their lists.
      *
      * @param  list<string>  $kinds
      * @return list<array{kind: string, id: string, number: ?string, reference: ?string, date: ?string, status: string, name: ?string}>
@@ -193,8 +206,15 @@ final class FindByNumber
     {
         $deposit = in_array('deposit', $kinds, true) ? ListSearch::numbered($typed, 'DEP-') : null;
         $transfer = in_array('transfer', $kinds, true) ? ListSearch::numbered($typed, 'TRF-') : null;
-        $deposits = $deposit === null ? new Collection() : BankDeposit::query()->where('number', $deposit)->where('status', '<>', 'replaced')
-            ->orderByDesc('deposit_date')->limit($limit)->get(['id', 'number', 'deposit_date', 'status', 'bank_account_id']);
+        $deposits = ! in_array('deposit', $kinds, true) ? new Collection() : BankDeposit::query()
+            ->where(function ($w) use ($deposit, $typed): void {
+                $w->where('slip_number', 'ilike', ListSearch::literal($typed));
+                if ($deposit !== null) {
+                    $w->orWhere('number', $deposit);
+                }
+            })
+            ->where('status', '<>', 'replaced')
+            ->orderByDesc('deposit_date')->limit($limit)->get(['id', 'number', 'slip_number', 'deposit_date', 'status', 'bank_account_id']);
         $transfers = $transfer === null ? new Collection() : Transfer::query()->where('number', $transfer)->where('status', '<>', 'replaced')
             ->orderByDesc('transfer_date')->limit($limit)->get(['id', 'number', 'transfer_date', 'status', 'from_account_id', 'to_account_id']);
 
@@ -202,7 +222,8 @@ final class FindByNumber
         $names = $accountIds === [] ? collect() : Account::query()->whereIn('id', array_values(array_unique(array_map('strval', $accountIds))))->pluck('name', 'id');
         $rows = [];
         foreach ($deposits as $d) {
-            $rows[] = self::row('deposit', (string) $d->getKey(), 'DEP-' . $d->number, null, (string) $d->deposit_date, (string) $d->status, $names[$d->bank_account_id] ?? null);
+            $rows[] = self::row('deposit', (string) $d->getKey(), $d->number === null ? null : 'DEP-' . $d->number, $d->slip_number, (string) $d->deposit_date, (string) $d->status,
+                $names[$d->bank_account_id] ?? null);
         }
         foreach ($transfers as $t) {
             $rows[] = self::row('transfer', (string) $t->getKey(), $t->label(), null, (string) $t->transfer_date, (string) $t->status,
@@ -210,6 +231,35 @@ final class FindByNumber
         }
 
         return $rows;
+    }
+
+    /**
+     * Purchase requisitions by their number, to whom their list shows them (PurchaseRequisitionController): all of them
+     * to someone who approves or orders, else one's own, and a draft only to the person writing it. Named with the
+     * supplier asked for, else what is wanted.
+     *
+     * @param  list<string>  $kinds
+     * @return list<array{kind: string, id: string, number: ?string, reference: ?string, date: ?string, status: string, name: ?string}>
+     */
+    private static function requisitions(Membership $membership, array $kinds, string $typed, int $limit): array
+    {
+        if (! in_array('requisition', $kinds, true)) {
+            return [];
+        }
+        $all = $membership->can('bills.approve') || $membership->can('bills.create');
+        $me = (string) $membership->user_id;
+
+        return DB::table('purchase_requisitions as r')
+            ->leftJoin('contacts as c', fn ($j) => $j->on('c.company_id', '=', 'r.company_id')->on('c.id', '=', 'r.contact_id'))
+            ->where('r.company_id', (string) $membership->company_id)
+            ->when(! $all, fn ($q) => $q->where('r.requested_by', $me))
+            ->where(fn ($q) => $q->where('r.status', '<>', 'draft')->orWhere('r.requested_by', $me))
+            ->where(fn ($w) => self::orNumber($w, 'r.number', $typed))
+            ->orderByDesc('r.created_at')->orderBy('r.id')->limit($limit)
+            ->get(['r.id', 'r.number', 'r.status', 'r.created_at', 'r.reason', 'c.name as supplier'])
+            ->map(fn (object $r): array => self::row('requisition', (string) $r->id, $r->number, null, substr((string) $r->created_at, 0, 10), (string) $r->status,
+                $r->supplier ?? ($r->reason === null ? null : mb_strimwidth((string) $r->reason, 0, 80, '…'))))
+            ->all();
     }
 
     /** @return array{kind: string, id: string, number: ?string, reference: ?string, date: ?string, status: string, name: ?string} */

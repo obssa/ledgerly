@@ -55,7 +55,7 @@ final class AssistLookupController extends Controller
             return response()->json(['data' => [], 'more' => false]);
         }
 
-        // The whole number, capitals or not, or only its figure; a bill also by the supplier's own number (FindByNumber).
+        // The whole number, capitals or not, or only its figure; or their number on the document, as a whole (FindByNumber).
         $found = FindByNumber::documents($kinds, (string) $data['number'], self::LIMIT + 1);
 
         return response()->json([
@@ -63,7 +63,7 @@ final class AssistLookupController extends Controller
                 'id' => (string) $d->getKey(),
                 'type' => $d->type,
                 'number' => $d->number,
-                'reference' => $d->type === 'bill' ? $d->reference : null,
+                'reference' => $d->reference,
                 'issue_date' => $d->issue_date?->format('Y-m-d'),
                 'status' => $d->status,
                 'contact' => $d->contact?->name,

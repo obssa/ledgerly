@@ -86,9 +86,16 @@ search box at the top of each list.
 | The whole number, capitals or not: "inv-0012" | Invoice INV-0012, and nothing else |
 | Only the figure: "12" or "0012" | Every record whose number ends in 12: INV-0012, QT-0012, DEP-12 and TRF-12, but not INV-0112 |
 | A supplier's bill number: "R-100" | The bill they numbered R-100, shown as **R-100 (our BILL-0007)** |
-| A payment's reference: "FT26311" | The payment received or made, or the refund, with that reference |
+| The number on a receipt, a supplier's credit note or a customer's order: "R-7781" | The expense, supplier credit, invoice, quote or order that carries it, with **their no. R-7781** beside its name |
+| A payment's reference or cheque number: "FT26311", "000123" | The payment received or made, or the refund |
 | "DEP-3" or "TRF-2" | Deposit 3 or transfer 2 |
+| A deposit slip's number: "SLIP-31" | The deposit made with that slip |
 | A journal number: "JV-1809-001" | That manual journal entry |
+| A requisition's number: "PR-0004" | That purchase requisition, when it is yours or you approve or order |
+
+So a record is found by either of its numbers: the one your company gave it, or the one someone else wrote on it. Type
+the whole of their number: its figure alone ("7781") does not find it, because two suppliers can both use the same
+figure.
 
 Part of a number is not the number: "INV-00" finds nothing. At most 10 records are listed; when more carry the number,
 the search says so, and typing more of it narrows them down. You are shown only what your role may open: someone who
@@ -115,7 +122,8 @@ R-101. What you type is only text, so "5%" finds a reference with "5%" in it.
 | **Payments received** | The payment's reference or cheque number, the number of an invoice it paid, the customer's name |
 | **Bills** | The supplier's bill number, ours, the supplier's name |
 | **Supplier credits** | Our number, the supplier's credit note number, either number of the bill it corrects, the supplier's name |
-| **Purchase orders** | The number, the supplier's name |
+| **Purchase orders** | The number, the supplier's reference, the supplier's name |
+| **Purchase requisitions** | The number, what it is for, the supplier, the name of who asked |
 | **Expenses** | The number, the receipt number, the supplier's name |
 | **Payments made** | The payment's reference or cheque number, either number of a bill it paid, the supplier's name |
 | **Journal entries** | The memo or the journal number |

@@ -35,6 +35,10 @@ is ready, click **Submit for approval** in the bar at the top of its page. Once 
 On the list you see your own requisitions. Someone who approves or orders sees everyone's once they are submitted. Each
 shows its **Date**, **No.**, **Requested by**, **What it is for**, **Supplier**, **Needed by**, **Total** and **Status**.
 
+To find one, type its number, what it is for, the supplier or the name of who asked in the search box above the list
+and click **Find**; part of any of them is enough. From any other page, press <kbd>Ctrl</kbd> <kbd>K</kbd> and type the
+requisition's number.
+
 Click **Print**, then **Print**, on a requisition to print it, or keep it as a PDF from the print window.
 
 | Status | What it means |

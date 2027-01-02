@@ -7,6 +7,8 @@ import { entryLabel, type EntrySource } from "./journal";
  * The general ledger's and the customer and supplier statements' columns (Customize, Columns), with the
  * standard ones: General ledger shows Date, Transaction type, No., Name, Memo, Split, Debit, Credit, Balance; a
  * statement shows Date, Transaction type, No., Memo, Due date, the charges and payments, and the running balance.
+ * Their number on the document (the supplier's invoice number, a receipt's, the customer's order number) is a standard
+ * column on each of them, shown when a line carries one (lib/columns withoutEmpty).
  */
 
 /**
@@ -25,7 +27,7 @@ export type GlRow = {
   id: string; entry_id: string; document_id: string | null; payment_id: string | null;
   /** What the line's number opens (lib/journal sourceHref): the record that made its entry. */
   source: EntrySource | null;
-  date: string; type: string; number: string | null; entry: string; name: string | null;
+  date: string; type: string; number: string | null; their_reference: string | null; entry: string; name: string | null;
   memo: string | null; split: string | null; due_date: string | null; debit: string; credit: string; amount: string; balance: string; foreign_debit: string; foreign_credit: string; foreign_amount: string | null; foreign_balance: string | null;
   currency: string | null; exchange_rate: string | null; location: string | null; class: string | null; project: string | null; created_by: string | null; posted_by: string | null;
   created_at: string | null; modified_by: string | null; modified_at: string | null;
@@ -36,6 +38,7 @@ export const GL_COLUMNS: ColumnDef<GlColumn>[] = [
   { key: "date", label: "Date", group: "Transaction", kind: "date" },
   { key: "type", label: "Transaction type", group: "Transaction", kind: "text" },
   { key: "number", label: "No.", group: "Transaction", kind: "text" },
+  { key: "their_reference", label: "Supplier or customer ref.", group: "Transaction", kind: "text" },
   { key: "entry", label: "Journal no.", group: "Transaction", kind: "text" },
   { key: "memo", label: "Memo/Description", group: "Transaction", kind: "text" },
   { key: "split", label: "Split", group: "Transaction", kind: "text" },
@@ -60,18 +63,20 @@ export const GL_COLUMNS: ColumnDef<GlColumn>[] = [
   { key: "modified_by", label: "Last modified by", group: "People", kind: "text" },
   { key: "modified_at", label: "Last modified", group: "People", kind: "date" },
 ];
-export const GL_DEFAULTS: GlColumn[] = ["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance", "foreign_debit", "foreign_credit", "foreign_balance", "currency"];
+export const GL_DEFAULTS: GlColumn[] = ["date", "type", "number", "their_reference", "name", "memo", "split", "debit", "credit", "balance", "foreign_debit", "foreign_credit", "foreign_balance", "currency"];
 /**
  * On screen: the foreign amount and balance, each with its currency ("USD 1,000.00"), instead of foreign debit,
  * foreign credit and a currency column: an account in another currency fits the page. Downloads keep GL_DEFAULTS.
  */
-export const GL_SCREEN_DEFAULTS: GlColumn[] = ["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance", "foreign_amount", "foreign_balance"];
+export const GL_SCREEN_DEFAULTS: GlColumn[] = ["date", "type", "number", "their_reference", "name", "memo", "split", "debit", "credit", "balance", "foreign_amount", "foreign_balance"];
+/** Their number: standard, and left out where no line carries one (lib/columns withoutEmpty). */
+export const GL_THEIRS: GlColumn[] = ["their_reference"];
 export const GL_FOREIGN: GlColumn[] = ["foreign_debit", "foreign_credit", "foreign_amount", "foreign_balance", "currency", "exchange_rate"];
 
 export function glRow(l: LedgerLine): GlRow {
   return {
     id: l.line_id, entry_id: l.entry_id, document_id: l.document_id ?? null, payment_id: l.payment_id ?? null, source: l.source ?? null, date: l.date, type: l.type ?? l.source_type,
-    number: l.number ?? null, entry: entryLabel({ number: l.entry, display_number: l.journal_no }), name: l.contact, memo: l.description ?? l.memo, split: l.split ?? null, due_date: l.due_date ?? null,
+    number: l.number ?? null, their_reference: l.their_reference ?? null, entry: entryLabel({ number: l.entry, display_number: l.journal_no }), name: l.contact, memo: l.description ?? l.memo, split: l.split ?? null, due_date: l.due_date ?? null,
     debit: l.debit, credit: l.credit, amount: l.amount ?? "", balance: l.balance,
     foreign_debit: foreignSide(l.foreign_amount, "debit"), foreign_credit: foreignSide(l.foreign_amount, "credit"), foreign_amount: l.foreign_amount ?? null, foreign_balance: l.foreign_balance ?? null, currency: l.currency ?? null,
     exchange_rate: l.exchange_rate ?? null, location: l.location ?? null, class: l.class ?? null, project: l.project ?? null,
@@ -108,10 +113,12 @@ export function statementColumns(payable: boolean): ColumnDef<StatementColumn>[]
     { key: "created_by", label: "Created by", group: "People", kind: "text" },
   ];
 }
-export const STATEMENT_DEFAULTS: StatementColumn[] = ["date", "type", "number", "memo", "due_date", "charge", "payment", "balance", "foreign_amount", "currency"];
-/** A supplier's statement shows the supplier's own invoice numbers by default: it is laid next to theirs to reconcile. */
-export const statementDefaults = (payable: boolean): StatementColumn[] =>
-  payable ? ["date", "type", "number", "their_reference", "memo", "due_date", "charge", "payment", "balance", "foreign_amount", "currency"] : STATEMENT_DEFAULTS;
+/**
+ * A statement shows their own numbers by default: a supplier's is laid next to theirs to reconcile, and a customer
+ * knows an invoice by their order number. Left out when no line carries one (STATEMENT_THEIRS).
+ */
+export const STATEMENT_DEFAULTS: StatementColumn[] = ["date", "type", "number", "their_reference", "memo", "due_date", "charge", "payment", "balance", "foreign_amount", "currency"];
+export const STATEMENT_THEIRS: StatementColumn[] = ["their_reference"];
 export const STATEMENT_FOREIGN: StatementColumn[] = ["foreign_amount", "currency", "exchange_rate"];
 
 export function statementRow(l: PartyStatementLine, i: number, payable: boolean): StatementRow {
@@ -131,11 +138,11 @@ const negate = (v: string) => (v.startsWith("-") ? v.slice(1) : v === "0.00" ? v
 export type JournalRow = GlRow & { account: string };
 export type JournalColumn = Exclude<GlColumn, "balance" | "split"> | "account";
 export const JOURNAL_COLUMNS: ColumnDef<JournalColumn>[] = [
-  ...GL_COLUMNS.filter((c): c is ColumnDef<Exclude<GlColumn, "balance" | "split">> => c.key !== "balance" && c.key !== "split").slice(0, 6),
+  ...GL_COLUMNS.filter((c): c is ColumnDef<Exclude<GlColumn, "balance" | "split">> => c.key !== "balance" && c.key !== "split").slice(0, 7),
   { key: "account", label: "Account", group: "Transaction", kind: "text" },
-  ...GL_COLUMNS.filter((c): c is ColumnDef<Exclude<GlColumn, "balance" | "split">> => c.key !== "balance" && c.key !== "split").slice(6),
+  ...GL_COLUMNS.filter((c): c is ColumnDef<Exclude<GlColumn, "balance" | "split">> => c.key !== "balance" && c.key !== "split").slice(7),
 ];
-export const JOURNAL_DEFAULTS: JournalColumn[] = ["date", "type", "number", "name", "memo", "account", "debit", "credit", "foreign_debit", "foreign_credit", "currency"];
+export const JOURNAL_DEFAULTS: JournalColumn[] = ["date", "type", "number", "their_reference", "name", "memo", "account", "debit", "credit", "foreign_debit", "foreign_credit", "currency"];
 export const JOURNAL_FOREIGN: JournalColumn[] = ["foreign_debit", "foreign_credit", "foreign_amount", "currency", "exchange_rate"];
 
 export function journalRow(l: JournalReport["lines"][number]): JournalRow {

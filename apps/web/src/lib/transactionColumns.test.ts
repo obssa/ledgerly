@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { customQuery, groupRows, moveColumn, pickColumns, pickGroup, pickSort, sortRows, totals, typeLabel, TX_REPORTS, type TxRow } from "./transactionColumns";
+import { customQuery, groupRows, moveColumn, pickColumns, pickGroup, pickSort, sortRows, totals, typeLabel, THEIR_NUMBERS, TX_REPORTS, type TxRow } from "./transactionColumns";
+import { withoutEmpty } from "./columns";
 
 const row = (o: Partial<TxRow>): TxRow => ({
   id: "x", date: "2026-11-01", type: "invoice", number: null, name: null, tin: null, memo: null, due_date: null, days_past_due: null, status: null,
@@ -19,6 +20,20 @@ describe("Customize, Columns", () => {
     // Showing name, amount, date; Customize sends the ticked ones (catalogue order): date, name, tax.
     expect(pickColumns({ cols: "name,amount,date", customize: "1", col: ["date", "name", "tax"] }, defaults)).toEqual(["name", "date", "tax"]);
     expect(pickColumns({ cols: "name", customize: "1", col: [] }, defaults)).toEqual([...defaults]);
+  });
+
+  it("shows their number on the transaction list when a row carries one", () => {
+    const standard = pickColumns({}, TX_REPORTS["transaction-list"].columns);
+    expect(standard.slice(0, 4)).toEqual(["date", "type", "number", "reference"]);
+    const journal = row({ type: "manual", number: "JV-1809-001" }), expense = row({ type: "expense", number: "PV-77", reference: "R-7781" });
+    expect(withoutEmpty(standard, [journal], {}, THEIR_NUMBERS)).not.toContain("reference");
+    expect(withoutEmpty(standard, [journal, expense], {}, THEIR_NUMBERS)).toContain("reference");
+    // Payments made: the numbers of the bills paid, when a bill has one.
+    const made = pickColumns({}, TX_REPORTS["payments-made"].columns);
+    expect(withoutEmpty(made, [row({ type: "payment_made" })], {}, THEIR_NUMBERS)).not.toContain("applied_to_reference");
+    expect(withoutEmpty(made, [row({ type: "payment_made", applied_to_reference: "R-100" })], {}, THEIR_NUMBERS)).toContain("applied_to_reference");
+    // Chosen columns are the reader's: kept, filled or not.
+    expect(withoutEmpty(pickColumns({ cols: "date,reference" }, standard), [journal], { cols: "date,reference" }, THEIR_NUMBERS)).toEqual(["date", "reference"]);
   });
 
   it("moves a column left or right", () => {

@@ -17,8 +17,8 @@ import { parse, toString } from "@/lib/decimal";
 import { ExportLink } from "../ReportsNav";
 import { drCr } from "@/lib/ledger";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
-import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
-import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, glRow, type GlColumn, type GlRow } from "@/lib/ledgerColumns";
+import { chooseColumns, rightAligned, withoutEmpty, withoutUnusedForeign } from "@/lib/columns";
+import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, GL_THEIRS, glRow, type GlColumn, type GlRow } from "@/lib/ledgerColumns";
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
 import { MoneyPair } from "@/components/MoneyPair";
@@ -84,7 +84,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
   const back = safeBack(q.back);
   const gl = await getGeneralLedger({ from: period.from, to: period.to, ...apiQuery("general-ledger", filters) });
   const lines = gl?.accounts.flatMap((a) => a.lines) ?? [];
-  const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_SCREEN_DEFAULTS), lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
+  const cols = withoutEmpty(withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_SCREEN_DEFAULTS), lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN), lines, q, GL_THEIRS);
   const custom = Boolean(q.cols) || q.customize === "1";
   const own = filterQuery(filters);
   const base: Record<string, string | undefined> = { ...periodQuery(period.picked), back: back ?? undefined };
@@ -114,7 +114,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
       {gl && gl.accounts.length === 0 && <p className="text-[14px] text-muted">{chips.length ? "Nothing in this period matches the filter." : "Nothing posted in this period."}</p>}
       {gl && gl.accounts.length > 0 && <ReportHeader title="General ledger" period={rangeLabel(period.picked, period.ctx)}
         filters={[accountChosen ? null : "Every account", ...chips.map((c) => c.label)]} />}
-      {gl?.accounts.map((a) => { const acols = a.currency ? cols : withoutUnusedForeign(cols, a.lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN); return (
+      {gl?.accounts.map((a) => { const acols = withoutEmpty(a.currency ? cols : withoutUnusedForeign(cols, a.lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN), a.lines, q, GL_THEIRS); return (
         <Card key={a.account_id} className="mb-4 !p-2" label={`${a.code} ${a.name}`}>
           <div data-assist="ledger-account" className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">
             <h2 className="text-[15px] font-bold"><Link href={`/accounts/${encodeURIComponent(a.account_id)}`} className="hover:underline"><span className="num">{a.code}</span> {a.name}</Link>{a.currency && <span className="ml-2 text-[12px] font-semibold text-muted">{a.currency}</span>}</h2>

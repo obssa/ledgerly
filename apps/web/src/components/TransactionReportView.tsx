@@ -5,7 +5,7 @@ import { sourceHref } from "@/lib/journal";
 import { Card, PageTitle } from "@/components/ui";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
-import { isDateKey, isMomentKey, withoutUnusedForeign } from "@/lib/columns";
+import { isDateKey, isMomentKey, withoutEmpty, withoutUnusedForeign } from "@/lib/columns";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { ExportLink, ReportsNav } from "@/app/(app)/reports/ReportsNav";
 import { FilterChips, FilterFields, filterNames } from "@/components/ReportFilters";
@@ -16,7 +16,7 @@ import { DrillAmount } from "@/components/DrillAmount";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel, type RangePreset } from "@/lib/periods";
 import {
-  COLUMNS, FOREIGN, GROUPS, TX_REPORTS, column, customQuery, groupRows, isMoney, pickColumns, pickGroup, pickSort, sortRows, statusLabel,
+  COLUMNS, FOREIGN, GROUPS, THEIR_NUMBERS, TX_REPORTS, column, customQuery, groupRows, isMoney, pickColumns, pickGroup, pickSort, sortRows, statusLabel,
   totals, typeLabel, type TxColumn, type TxLine, type TxReport, type TxRow,
 } from "@/lib/transactionColumns";
 
@@ -57,7 +57,7 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
   const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}),
     ...apiQuery(report, filters) });
   const chips = filterChips(filters, filterNames(choices));
-  const cols = withoutUnusedForeign(pickColumns(q, def.columns), data?.rows ?? [], q, FOREIGN);
+  const cols = withoutEmpty(withoutUnusedForeign(pickColumns(q, def.columns), data?.rows ?? [], q, FOREIGN), data?.rows ?? [], q, THEIR_NUMBERS);
   const sort = pickSort(q, cols);
   const group = pickGroup(q, def.group);
   const rows = data ? sortRows(data.rows, sort.sort, sort.dir) : [];

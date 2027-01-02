@@ -46,6 +46,18 @@ export function withoutUnusedForeign<K extends string>(cols: K[], rows: readonly
   return kept.length > 0 ? kept : cols;
 }
 
+/**
+ * The standard columns without those of `keys` that no row fills. Their number (the supplier's invoice number, a
+ * receipt's, the customer's order number) is a standard column wherever a line can carry one, and a column with
+ * nothing in it is not shown. Columns the reader chose are kept as chosen.
+ */
+export function withoutEmpty<K extends string>(cols: K[], rows: readonly object[], q: Query, keys: readonly K[]): K[] {
+  if (chosenColumns(q)) return cols;
+  const filled = (k: K) => rows.some((r) => { const v = (r as Record<string, unknown>)[k]; return v !== null && v !== undefined && v !== ""; });
+  const kept = cols.filter((c) => !keys.includes(c) || filled(c));
+  return kept.length > 0 ? kept : cols;
+}
+
 /** A column holding a date ("date", "due_date", "moved_on") or a moment ("created_at"): written the company's way. */
 export const isDateKey = (key: string) => /^(date|.+_date|.+_on)$/.test(key);
 export const isMomentKey = (key: string) => /_at$/.test(key);

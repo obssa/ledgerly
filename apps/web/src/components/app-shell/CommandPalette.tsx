@@ -25,7 +25,8 @@ type Row = { key: string; href: string; label: string; context: string; kind: Se
 /**
  * Ctrl+K (or ⌘K) from anywhere: jump to any page, start any form, or open a list filtered by a name. Keyboard first:
  * arrows to move, Enter to open, Esc to close. A number (INV-0012, 12, R-100, DEP-3) finds the record that carries
- * it, first in the list, of the kinds the person's role may open (step 13; it does not need the assistant). A question
+ * it, ours or theirs (a supplier's invoice number, a receipt's, a cheque's, a deposit slip's), first in the list, of
+ * the kinds the person's role may open (step 13; it does not need the assistant). A question
  * ("how do I record a payment") also gets up to two "Answer" rows from the user guide, which open in the assistant's
  * panel (where the company has the assistant).
  */

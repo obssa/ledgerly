@@ -48,6 +48,8 @@
 //      Posted, that expense then takes another number twice (M2): from More, Change number, and from its edit form
 //      with the edit's reason; its page shows the new number, its Activity keeps each one it had, and the list finds
 //      it by the new number and no longer by the first.
+//      Another expense with a receipt number (M3) is found by either of its numbers, ours or the receipt's: from
+//      the top bar's search, on the transaction list and in the general ledger, which show both.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -1078,6 +1080,68 @@ try {
     const old = (await cellsOf("main table tbody tr")).filter((r) => r.length > 1);
     check(!old.some((r) => r.some((c) => c.includes(voucher.own))), `the expense list still shows ${voucher.own}: ${JSON.stringify(old.slice(0, 3))}`);
     return `${voucher.own} became ${second} from Change number, then ${third} on its edit form; its Activity keeps both`;
+  });
+
+  await step("M3", "a record is found by either of its numbers: an expense by ours or by its receipt's, from the top bar, on the transaction list and in the general ledger", async () => {
+    // Each with a figure in it (the top bar looks up numbers, not words), and neither a part of the other.
+    const ours = `PY-${stamp}-1`;
+    const theirs = `RN-${stamp}-2`;
+    await open("/expenses/new");
+    await discardKept("The expense form");
+    await choose("#contact_id", BILL_SUPPLIER);
+    await choose("#paid_from_account_id", BANK);
+    await choose($('select[aria-label="Category"]').first(), FUEL);
+    await $('[aria-label="Description"]').first().fill("E2E: fuel, found by either number");
+    await $('input[aria-label="Amount"]').first().fill("330");
+    const number = $("#number");
+    if (await number.evaluate((el) => el.readOnly)) throw new Skip("custom numbers are off for expenses in these books");
+    await number.fill(ours);
+    await page.locator("#number-hint", { hasText: "it is free" }).waitFor({ timeout: 20_000 });
+    await $("#reference").fill(theirs);
+    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    const saved = pathOf();
+
+    // The top bar, from another page: the row of the expense for what was typed.
+    const lookUp = async (typed) => {
+      await open("/expenses");
+      const box = page.locator('dialog[aria-label="Search Evenbooks"] input[role="combobox"]');
+      await page.keyboard.press("Control+K");
+      await box.waitFor({ timeout: 3_000 }).catch(() => {});
+      if (!(await box.isVisible().catch(() => false))) await $('button[aria-keyshortcuts="Control+K Meta+K"]').first().click();
+      await box.fill(typed);
+      // The record's own row is labelled with its number; the "Find … matching" rows only quote what was typed.
+      const row = page.locator('#palette-results [role="option"]').filter({ has: page.locator("span.font-semibold", { hasText: new RegExp(`^${ours}$`) }) }).first();
+      await row.waitFor({ timeout: 30_000 }).catch(() => {});
+      check(await row.count(), `the top bar's search finds no record for ${typed}: ${tidy(await page.locator("#palette-results").innerText().catch(() => "")).slice(0, 300)}`);
+      return row;
+    };
+    const byOurs = tidy(await (await lookUp(ours.toLowerCase())).innerText());
+    check(/Expense/.test(byOurs) && byOurs.includes(`their no. ${theirs}`), `found by ${ours}, the expense is not named with its receipt's number: "${byOurs}"`);
+    await page.keyboard.press("Escape");
+    const byTheirs = await lookUp(theirs);
+    check(tidy(await byTheirs.innerText()).includes(`their no. ${theirs}`), `found by ${theirs}, the row does not say it is their number: "${tidy(await byTheirs.innerText())}"`);
+    await byTheirs.click();
+    await page.waitForURL(at(`/expenses/${UUID}`));
+    await landed();
+    check(pathOf() === saved, `the row found by ${theirs} opened ${pathOf()}, not the expense ${saved}`);
+
+    // The transaction list, narrowed by Number to the receipt's number: the expense, with both numbers in its row.
+    await open(`/reports/transaction-list?number=${encodeURIComponent(theirs)}`);
+    const heads = (await $("main table thead th").allTextContents()).map(tidy);
+    check(heads.some((h) => /Supplier or customer ref\./.test(h)), `the transaction list has no column for their number: ${heads.join(", ")}`);
+    const listed = (await cellsOf("main table tbody tr")).filter((r) => r.some((c) => c === ours));
+    check(listed.length === 1 && listed[0].some((c) => c === theirs), `the transaction list for Number ${theirs} does not show ${ours} once with ${theirs}: ${JSON.stringify(listed.slice(0, 3))}`);
+
+    // The general ledger the same way: every line of the expense's entry, each with both numbers.
+    await open(`/reports/general-ledger?number=${encodeURIComponent(theirs)}`);
+    const ledger = (await cellsOf("main table tbody tr")).filter((r) => r.some((c) => c === ours));
+    check(ledger.length >= 2, `the general ledger for Number ${theirs} shows ${ledger.length} lines of ${ours}, not both sides of its entry`);
+    check(ledger.every((r) => r.some((c) => c === theirs)), `a line of ${ours} in the general ledger does not show ${theirs}: ${JSON.stringify(ledger.slice(0, 3))}`);
+    // A part of their number is not the number.
+    await open(`/reports/transaction-list?number=${encodeURIComponent(theirs.slice(0, -1))}`);
+    const part = (await cellsOf("main table tbody tr")).filter((r) => r.some((c) => c === ours));
+    check(part.length === 0, `the transaction list finds ${ours} by a part of its receipt's number`);
+    return `${ours} found by ${theirs} from the top bar, on the transaction list and in the general ledger (${ledger.length} lines)`;
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

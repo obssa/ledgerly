@@ -337,6 +337,60 @@ final class ReportFilterTest extends TestCase
         $this->assertSame([$this->c['entry']], self::entries($journal));
     }
 
+    public function test_number_also_finds_a_record_by_their_number_and_the_list_shows_the_number_people_see(): void
+    {
+        // The posted bill by the supplier's invoice number, whole and in any case: its entry in the ledger, each line
+        // with their number beside ours; itself on the list of bills and in the payables ageing.
+        $bill = $this->entryOf('documents', $this->c['posted_bill']);
+        $gl = $this->lines(['number' => 'r-100']);
+        $this->assertSame([$bill], self::entries($gl));
+        $this->assertSame(['R-100'], $gl->pluck('their_reference')->unique()->values()->all());
+        $this->assertSame([$this->c['posted_bill']], $this->rows('bills', ['number' => 'R-100'])->pluck('id')->all());
+        $ageing = $this->getJson('/api/v1/reports/ap-ageing?as_of=2026-11-30&number=r-100', $this->h)->assertOk()->json('documents');
+        $this->assertSame([$this->c['posted_bill']], array_column($ageing, 'id'));
+        // The whole of their number only.
+        $this->assertSame([], $this->lines(['number' => 'R-10'])->all());
+        $this->assertSame([], $this->rows('bills', ['number' => 'R-10'])->all());
+
+        // The expense by the number on its receipt, on the list of every transaction, which shows both numbers.
+        $expense = $this->rows('transactions', ['number' => 'r-7781']);
+        $this->assertSame([$this->entryOf('documents', $this->c['expense'])], self::entries($expense));
+        $this->assertSame([(string) $this->owner()->table('documents')->where('id', $this->c['expense'])->value('number'), 'R-7781'],
+            [$expense->first()['number'], $expense->first()['reference']]);
+
+        // A payment by its cheque's number: on the list of payments made, and its entry in the ledger.
+        $paid = $this->postJson('/api/v1/payments-made', ['contact_id' => $this->c['supplier'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-12',
+            'method' => 'cheque', 'cheque_number' => 'CQ-4410', 'currency' => 'ETB', 'amount' => '60',
+            'allocations' => [['bill_id' => $this->c['posted_bill'], 'amount' => '60']]], $this->h)->assertCreated()->json('id');
+        $this->assertSame([$paid], $this->rows('payments_made', ['number' => 'cq-4410'])->pluck('id')->all());
+        $this->assertSame([$this->entryOf('payments', $paid)], self::entries($this->lines(['number' => 'CQ-4410'])));
+        $this->assertSame([], $this->rows('payments_made', ['number' => 'CQ-441'])->all());
+
+        // A deposit by its slip's number; the list of transactions shows it as DEP- and its number, not the entry's own.
+        $deposit = $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $this->c['bank'], 'slip_number' => 'SLIP-31',
+            'lines' => [['account_id' => $this->c['equity'], 'amount' => '5', 'description' => 'Owner put in']]], $this->h)->assertCreated()->json('id');
+        $bySlip = $this->rows('transactions', ['number' => 'slip-31']);
+        $this->assertSame([$this->entryOf('bank_deposits', $deposit)], self::entries($bySlip));
+        $this->assertSame(['DEP-' . $this->owner()->table('bank_deposits')->where('id', $deposit)->value('number')], $bySlip->pluck('number')->all());
+
+        // A manual journal shows the journal number it was given; one given none shows what its own page shows.
+        $journal = $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-15', 'memo' => 'Accrued audit fee', 'reference' => 'JV-1115-01', 'lines' => [
+            ['account_id' => $this->c['rent'], 'debit' => '25'], ['account_id' => $this->c['bank'], 'credit' => '25']]], $this->h)->assertCreated()->json('id');
+        $this->assertSame([[$journal, 'JV-1115-01']], $this->rows('transactions', ['number' => 'jv-1115-01'])->map(fn ($r) => [$r['id'], $r['number']])->all());
+        $plain = $this->getJson("/api/v1/journal-entries/{$this->c['entry']}", $this->h)->assertOk();
+        $shown = $plain->json('display_number') ?? 'JE-' . $plain->json('number');
+        $this->assertSame($shown, $this->rows('transactions', [])->firstWhere('id', $this->c['entry'])['number']);
+        $this->assertNotSame((string) $plain->json('number'), $shown, 'never the bare number of the entry');
+
+        // Another company's own R-100 and R-7781 are not this company's: each finds its own alone.
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $hb = ['X-Company-Id' => $b['company']];
+        $theirs = collect($this->getJson('/api/v1/reports/transactions?' . http_build_query(['report' => 'bills', ...self::NOV, 'number' => 'R-100']), $hb)->assertOk()->json('rows'));
+        $this->assertSame([$b['posted_bill']], $theirs->pluck('id')->all());
+        $this->assertSame([], collect($this->getJson('/api/v1/reports/transactions?' . http_build_query(['report' => 'payments_made', ...self::NOV, 'number' => 'CQ-4410']), $hb)
+            ->assertOk()->json('rows'))->all());
+    }
+
     public function test_their_reference_and_words_are_found_anywhere_and_a_typed_wildcard_is_itself(): void
     {
         // Their reference: the supplier's own number on the bill, anywhere in it, in any case.

@@ -119,13 +119,13 @@ final class AnalysisReports
                 $query->whereRaw("coalesce(dl.{$column}, d.{$column}) = ?::uuid", [$dims[$column]]);
             }
         }
-        // Step 12, the Filter: the customers or suppliers chosen, one item, one salesperson, a document by its number
-        // (whole, any case: a fixed expression, the value bound). Every id was loaded through the company (ReportFilter).
+        // Step 12, the Filter: the customers or suppliers chosen, one item, one salesperson, a document by its number,
+        // ours or theirs (whole, any case: fixed expressions, the value bound). Every id was loaded through the company (ReportFilter).
         if ($filter !== null) {
             $query->when($filter->names, fn ($q, array $ids) => $q->whereIn('d.contact_id', $ids))
                 ->when($filter->itemId, fn ($q, string $id) => $q->where('dl.item_id', $id))
                 ->when($filter->salespersonId, fn ($q, string $id) => $q->where('d.salesperson_id', $id))
-                ->when($filter->number, fn ($q, string $n) => $q->whereRaw('lower(d.number) = ?', [mb_strtolower($n)]));
+                ->when($filter->number, fn ($q, string $n) => ReportFilter::documentNumbered($q, 'd', $n));
         }
 
         return [$query, $sign];

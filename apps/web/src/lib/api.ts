@@ -2093,6 +2093,8 @@ export type LedgerLine = { line_id: string; date: string; entry_id: string; entr
   /** What the line opens (sourceHref): the record that made its entry; its kind alone, without an id, when it has none. */
   source?: EntrySource | null;
   contact: string | null; debit: string; credit: string; balance: string; amount?: string; type?: string; number?: string | null; document_id?: string | null;
+  /** Their number on the line's document: the supplier's invoice number, a receipt's, the customer's order number. */
+  their_reference?: string | null;
   payment_id?: string | null; due_date?: string | null; split?: string | null; foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null;
   location?: string | null; class?: string | null; project?: string | null; created_by?: string | null; posted_by?: string | null;
   /** When the transaction was made, and who changed it last and when (ISO moments, UTC). */

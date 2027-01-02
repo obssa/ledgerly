@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, ageRows, bucketLabel, filterAgeing, groupAgeRows, ledgerAgreement, pickAgeOnly, pickPeriods, sumOf } from "./ageing";
-import { chooseColumns, withoutUnusedForeign } from "./columns";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_THEIRS, ageRows, bucketLabel, filterAgeing, groupAgeRows, ledgerAgreement, pickAgeOnly, pickPeriods, sumOf } from "./ageing";
+import { chooseColumns, withoutEmpty, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, statementRow } from "./ledgerColumns";
 import type { ArAgeing } from "./api";
 
@@ -95,11 +95,29 @@ describe("the ageing detail", () => {
     // Columns the reader chose stay as chosen.
     expect(withoutUnusedForeign(["date", "currency"], [], { cols: "date,currency" }, AGE_FOREIGN)).toEqual(["date", "currency"]);
   });
+
+  it("shows their number by default only when an item carries one, and never a payment's own number twice", () => {
+    const cols = chooseColumns({}, AGE_COLUMNS, AGE_DEFAULTS);
+    expect(cols.slice(0, 4)).toEqual(["date", "type", "number", "reference"]);
+    // Nothing carries their number: the column is not shown; one item does: it is.
+    expect(withoutEmpty(cols, ageRows(ageing), {}, AGE_THEIRS)).not.toContain("reference");
+    const theirs = { ...ageing, documents: ageing.documents!.map((d, i) => (i === 0 ? { ...d, reference: "PO-4471" } : d)) };
+    expect(withoutEmpty(cols, ageRows(theirs), {}, AGE_THEIRS)).toContain("reference");
+    expect(ageRows(theirs)[0].reference).toBe("PO-4471");
+    // The columns the reader chose stay as chosen, empty or not; and it never empties the table.
+    expect(withoutEmpty(["date", "reference"], ageRows(ageing), { cols: "date,reference" }, AGE_THEIRS)).toEqual(["date", "reference"]);
+    expect(withoutEmpty(["reference"], ageRows(ageing), {}, AGE_THEIRS)).toEqual(["reference"]);
+    // A payment not applied: its reference is its number here, so it is not their number as well.
+    const paid = { ...ageing, not_applied: ageing.not_applied!.map((c) => ({ ...c, reference: c.number })) };
+    expect(ageRows(paid).filter((r) => r.age === "not_applied").map((r) => r.reference)).toEqual([null]);
+    const cheque = { ...ageing, not_applied: ageing.not_applied!.map((c) => ({ ...c, reference: "CHQ-9" })) };
+    expect(ageRows(cheque).filter((r) => r.age === "not_applied").map((r) => r.reference)).toEqual(["CHQ-9"]);
+  });
 });
 
 describe("the ledger and statement columns", () => {
   it("default to the general ledger columns and drop unknown ones", () => {
-    expect(chooseColumns({}, GL_COLUMNS, GL_DEFAULTS).slice(0, 9)).toEqual(["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance"]);
+    expect(chooseColumns({}, GL_COLUMNS, GL_DEFAULTS).slice(0, 10)).toEqual(["date", "type", "number", "their_reference", "name", "memo", "split", "debit", "credit", "balance"]);
     expect(chooseColumns({ cols: "split,password,date" }, GL_COLUMNS, GL_DEFAULTS)).toEqual(["split", "date"]);
   });
 

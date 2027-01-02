@@ -59,6 +59,30 @@ describe("Ctrl+K's find by number", () => {
     expect(foundRows([record({ kind: "invoice", id: "i1", number: "INV-0012", date: null })])[0].context).toBe("Invoice");
   });
 
+  it("says both numbers of a record found by either, and opens a requisition", () => {
+    const rows = foundRows([
+      record({ kind: "expense", id: "e1", number: "PV-0007", reference: "R-7781", name: "Total Fuel" }),
+      record({ kind: "invoice", id: "i1", number: "INV-0012", reference: "PO-4471", name: "Abebe Trading" }),
+      record({ kind: "payment_made", id: "p1", number: "TT-555", reference: "000123", name: "Ethio Telecom" }),
+      record({ kind: "payment_received", id: "p2", number: null, reference: "700001", name: "Abebe Trading" }),
+      record({ kind: "deposit", id: "d1", number: "DEP-3", reference: "SLIP-31", name: "Commercial Bank" }),
+      record({ kind: "deposit", id: "d2", number: null, reference: "SLIP-32", status: "draft", name: "Commercial Bank" }),
+      record({ kind: "bill", id: "b1", number: "BILL-0007", reference: "R-100", name: "Ethio Telecom" }),
+      record({ kind: "requisition", id: "r1", number: "PR-0004", status: "requested", name: "Ethio Telecom" }),
+    ]);
+    expect(rows.map((r) => [r.label, r.context, r.href])).toEqual([
+      ["PV-0007", "Expense · Total Fuel · their no. R-7781 · 2026-11-05", "/expenses/e1"],
+      ["INV-0012", "Invoice · Abebe Trading · their no. PO-4471 · 2026-11-05", "/invoices/i1"],
+      ["TT-555", "Payment made · Ethio Telecom · cheque 000123 · 2026-11-05", "/payments-made/p1"],
+      ["Cheque 700001", "Payment received · Abebe Trading · 2026-11-05", "/payments/p2"],
+      ["DEP-3", "Deposit · Commercial Bank · slip SLIP-31 · 2026-11-05", "/banking/deposits/d1"],
+      ["Draft", "Deposit · Commercial Bank · slip SLIP-32 · 2026-11-05", "/banking/deposits/d2"],
+      ["R-100 (our BILL-0007)", "Bill · Ethio Telecom · 2026-11-05", "/bills/b1"],
+      ["PR-0004", "Purchase requisition · Ethio Telecom · 2026-11-05", "/purchase-requisitions/r1"],
+    ]);
+    expect(rows[7].icon).toBe("purchases");
+  });
+
   it("leaves out what it cannot open, and keeps an id safe in the address", () => {
     expect(foundRows([record({ kind: "goods_receipt", id: "g1", number: "GRN-1" }), record({ kind: "invoice", id: "", number: "INV-1" })])).toEqual([]);
     expect(foundRows([record({ kind: "invoice", id: "a/b?c", number: "INV-1" })])[0].href).toBe("/invoices/a%2Fb%3Fc");

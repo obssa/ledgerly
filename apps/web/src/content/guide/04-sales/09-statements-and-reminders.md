@@ -24,6 +24,7 @@ every customer with a balance, and a reminder a few days after an invoice falls 
 
 The statement starts with the **Balance brought forward**, lists every invoice, payment and credit note with a running
 balance, and ends with what the customer **Owes** at the end of the period. Click a number to open that document.
+When an invoice carries the customer's own number (their order number), **Customer ref.** shows it beside **No.**.
 
 - **Customize: columns** lets you add columns such as the journal number, the open balance, the foreign amount,
   currency and rate, or who created each line.

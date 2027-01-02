@@ -11,10 +11,10 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import {
-  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, BEYOND, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, UNREALISED, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeGroup, pickAgeOnly, pickPeriods, sumOf,
+  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, AGE_THEIRS, BEYOND, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, UNREALISED, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeGroup, pickAgeOnly, pickPeriods, sumOf,
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
-import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
+import { chooseColumns, rightAligned, withoutEmpty, withoutUnusedForeign } from "@/lib/columns";
 import { getApAgeing, getArAgeing, getCollections, getReportAsOf, getStartSettings } from "@/lib/data";
 import { WhoToChase } from "./WhoToChase";
 import { ExplainReport } from "@/components/assist/ExplainReport";
@@ -90,7 +90,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
       { label: "Total", value: (x) => x.totals.total ?? "0.00" })
     : null;
   const rows = ageing ? ageRows(ageing) : [];
-  const cols = withoutUnusedForeign(chooseColumns(q, AGE_COLUMNS, AGE_DEFAULTS), rows, q, AGE_FOREIGN);
+  const cols = withoutEmpty(withoutUnusedForeign(chooseColumns(q, AGE_COLUMNS, AGE_DEFAULTS), rows, q, AGE_FOREIGN), rows, q, AGE_THEIRS);
   const group = pickAgeGroup(q);
   const custom = q.cols || q.customize === "1";
   const keep: Record<string, string | undefined> = {
