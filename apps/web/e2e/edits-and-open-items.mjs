@@ -1833,9 +1833,10 @@ try {
       check((await panels().count()) === 1, `with ${label} pressed, ${await panels().count()} panels are open, not one`);
     };
     const run = async (label) => {
-      await panels().first().locator('button[type="submit"]').click();
-      await page.waitForURL((u) => u.searchParams.has("shown"));
+      // The address may hold "shown" from the run before: wait for the page itself to open again.
+      await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), panels().first().locator('button[type="submit"]').click()]);
       await landed();
+      check(new URL(page.url()).searchParams.has("shown"), `${label}'s Run report did not send the form: ${page.url()}`);
       check((await panels().count()) === 0, `after Run report in ${label}, a panel still lies over the report`);
     };
     try {
