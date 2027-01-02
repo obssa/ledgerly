@@ -1581,7 +1581,9 @@ try {
     await page.waitForURL(at(`${path}/withholding-certificate`));
     await landed();
     const paper = await textOf($('section[aria-label="Withholding certificate"]').first());
-    check(paper.includes("Amount of the bill, before withholding") && paper.includes("Payable to the supplier"), `the bill's certificate is worded as a payment's: "${paper.slice(0, 300)}"`);
+    // The labels are set in capitals by the stylesheet, and that is how the page's text reads: the words are compared, not their case.
+    const says = (words) => paper.toLowerCase().includes(words.toLowerCase());
+    check(says("Amount of the bill, before withholding") && says("Payable to the supplier"), `the bill's certificate is worded as a payment's: "${paper.slice(0, 400)}"`);
     check(paper.includes(money(total)) && paper.includes(money(withheld)) && paper.includes(money(total - withheld)),
       `the certificate does not show ${money(total)}, ${money(withheld)} withheld and ${money(total - withheld)} payable: "${paper.slice(0, 400)}"`);
 
