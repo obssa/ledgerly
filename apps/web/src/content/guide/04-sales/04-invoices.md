@@ -87,6 +87,10 @@ same step, and its page says so: someone else approves and posts it.
 The button **Customize this form**, at the top right beside the title, opens [Forms and numbering](guide:settings/forms-and-numbering),
 where you choose which of these fields the form shows.
 
+Click the title **Line items** to minimise the lines to one line that says how many there are and what they come to,
+for example "3 lines · ETB 12,500.00", and click it again to show them. Nothing typed is lost. The same works on quotes,
+sales orders and cash sales, and on the **Category details** and **Item details** tables of the purchase forms.
+
 ### Discount and deposit
 
 When turned on in Customize, the **Totals** card also offers:
