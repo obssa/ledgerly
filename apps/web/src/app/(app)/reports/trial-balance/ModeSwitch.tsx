@@ -8,7 +8,7 @@ export function ModeSwitch({ mode, keep }: { mode: "date" | "period"; keep: Reco
   const href = (to: "date" | "period") =>
     `/reports/trial-balance?${new URLSearchParams(Object.entries({ ...(to === "period" ? { mode: "period" } : {}), ...keep }).filter(([, v]) => v) as [string, string][])}`;
   return (
-    <Segmented label="Trial balance at a date or for a period" size="sm" items={[
+    <Segmented label="Trial balance at a date or for a period" size="sm" className="!mb-0" items={[
       { key: "date", href: href("date"), label: "As of a date", active: mode === "date" },
       { key: "period", href: href("period"), label: "For a period", active: mode === "period" },
     ]} />

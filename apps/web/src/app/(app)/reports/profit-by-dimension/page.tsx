@@ -11,11 +11,13 @@ import { rangeLabel } from "@/lib/periods";
 import { Card, PageTitle } from "@/components/ui";
 import { getProfitByDimension, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { DrillAmount } from "@/components/DrillAmount";
 import { dimensionHref } from "@/lib/reportDrills";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Profit by location, class or project" };
 
@@ -48,16 +50,19 @@ export default async function ProfitByDimensionPage({ searchParams }: PageProps<
 
   return (
     <>
-      <PageTitle title="Profit by location, class or project" actions={<ExportLink report="profit-by-dimension" params={{ kind, ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["kind", ...COMPARE_FIELDS, ...filterFields("profit-by-dimension")]}>
-        <div><label className="field-label" htmlFor="kind">By</label>
-          <select className="field" id="kind" name="kind" defaultValue={kind}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-        <CompareFilter slots={cmp.slots} diff={diff} />
-        <FilterFields report="profit-by-dimension" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <PageTitle title="Profit by location, class or project" actions={<ExportLink nav="/reports/profit-by-dimension" report="profit-by-dimension" params={{ kind, ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["kind", ...COMPARE_FIELDS, ...filterFields("profit-by-dimension")]}>
+          <CompareFilter slots={cmp.slots} diff={diff} />
+          <FilterFields report="profit-by-dimension" filters={pf.filters} choices={pf.choices} />
+          <BarPanel label="View" value={`By ${label.toLowerCase()}`} assist="report-view">
+            <label className="field-label" htmlFor="kind">By</label>
+            <select className="field" id="kind" name="kind" defaultValue={kind}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          </BarPanel>
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/profit-by-dimension", kept, f)} clear={withFilters("/reports/profit-by-dimension", kept, {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/profit-by-dimension" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Profit by dimension">
             <div className="px-3 pt-3"><ReportHeader title={`Profit by ${label.toLowerCase()}`} period={rangeLabel(period.picked, period.ctx)} filters={[lines ? "Profit" : null, comparedWith, ...pf.labels]} /></div>

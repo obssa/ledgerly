@@ -12,6 +12,8 @@ import { explainBudget } from "@/lib/assist/narrative/operations";
 import { BudgetPace } from "@/components/assist/BudgetPace";
 import { FilterChips, FilterFields, readFilter, type PageFilter } from "@/components/ReportFilters";
 import { withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Budget vs actuals" };
 
@@ -58,45 +60,54 @@ export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/
       <PageTitle title="Budget vs actuals"
         actions={<>
           <Link href="/budgets" className="btn">Budgets</Link>
-          {b && <ExportLink report="budget-vs-actuals" params={{ budget_id: b.id, from_period: String(r?.from_period ?? 1), to_period: String(r?.to_period ?? 12), dimension_id: r?.dimension?.id, months: r?.months ? "1" : undefined, ...pf.query }} />}
+          {!b && <ReportsNav current="/reports/budget-vs-actuals" />}
+          {b && <ExportLink nav="/reports/budget-vs-actuals" report="budget-vs-actuals" params={{ budget_id: b.id, from_period: String(r?.from_period ?? 1), to_period: String(r?.to_period ?? 12), dimension_id: r?.dimension?.id, months: r?.months ? "1" : undefined, ...pf.query }} />}
         </>} />
       {r && b && r.periods && (
-        <form method="get" className="mb-4 flex flex-wrap items-end gap-3 print:hidden">
-          <div>
-            <label className="field-label" htmlFor="budget_id">Budget</label>
-            <select className="field" id="budget_id" name="budget_id" defaultValue={b.id}>
-              {r.budgets.map((x) => <option key={x.id} value={x.id}>{named(x)}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="from_period">From</label>
-            <select className="field" id="from_period" name="from_period" defaultValue={String(r.from_period ?? 1)}>
-              {r.periods.map((p) => <option key={p.number} value={p.number}>{p.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="to_period">To</label>
-            <select className="field" id="to_period" name="to_period" defaultValue={String(r.to_period ?? 12)}>
-              {r.periods.map((p) => <option key={p.number} value={p.number}>{p.label}</option>)}
-            </select>
-          </div>
-          {words && choices.length > 0 && (
-            <div>
-              <label className="field-label" htmlFor="dimension_id">{words[0]}</label>
-              <select className="field" id="dimension_id" name="dimension_id" defaultValue={r.dimension?.id ?? ""}>
-                <option value="">All {words[1]}</option>
-                {choices.map((d) => <option key={d.id} value={d.id}>{d.code ? `${d.code} · ` : ""}{d.name}</option>)}
-              </select>
-            </div>
-          )}
-          <label className="flex items-center gap-2 pb-2 text-[13px]"><input type="checkbox" name="months" value="1" defaultChecked={r.months} /> By month</label>
-          <FilterFields report="budget-vs-actuals" filters={pf.filters} choices={pf.choices} />
-          <button type="submit" className="btn btn-primary">Run report</button>
-        </form>
+        <ReportBar>
+          <form method="get" data-period-form="" aria-label="Report period">
+            <BarPanel label="Budget" value={named(b)} assist="report-period">
+              <div className={PANEL_ROW}>
+                <div>
+                  <label className="field-label" htmlFor="budget_id">Budget</label>
+                  <select className="field" id="budget_id" name="budget_id" defaultValue={b.id}>
+                    {r.budgets.map((x) => <option key={x.id} value={x.id}>{named(x)}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="from_period">From</label>
+                  <select className="field" id="from_period" name="from_period" defaultValue={String(r.from_period ?? 1)}>
+                    {r.periods.map((p) => <option key={p.number} value={p.number}>{p.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="to_period">To</label>
+                  <select className="field" id="to_period" name="to_period" defaultValue={String(r.to_period ?? 12)}>
+                    {r.periods.map((p) => <option key={p.number} value={p.number}>{p.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            </BarPanel>
+            <FilterFields report="budget-vs-actuals" filters={pf.filters} choices={pf.choices} />
+            <BarPanel label="View" value={[r.dimension?.name, r.months ? "By month" : "In total"].filter(Boolean).join(", ")} assist="report-view">
+              <div className={PANEL_ROW}>
+                {words && choices.length > 0 && (
+                  <div>
+                    <label className="field-label" htmlFor="dimension_id">{words[0]}</label>
+                    <select className="field" id="dimension_id" name="dimension_id" defaultValue={r.dimension?.id ?? ""}>
+                      <option value="">All {words[1]}</option>
+                      {choices.map((d) => <option key={d.id} value={d.id}>{d.code ? `${d.code} · ` : ""}{d.name}</option>)}
+                    </select>
+                  </div>
+                )}
+                <label className="flex items-center gap-2 pb-2 text-[13px]"><input type="checkbox" name="months" value="1" defaultChecked={r.months} /> By month</label>
+              </div>
+            </BarPanel>
+          </form>
+        </ReportBar>
       )}
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/budget-vs-actuals", clean, f)} clear={withFilters("/reports/budget-vs-actuals", clean, {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/budget-vs-actuals" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for those choices.</p> : !b ? (
           <Card className="max-w-[760px]" label="No budget">
             <p className="text-[14px]">There is no budget yet. <Link href="/budgets" className="font-semibold text-primary hover:underline">Make a budget</Link> to set it beside what happened.</p>

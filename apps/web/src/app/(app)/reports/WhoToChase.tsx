@@ -4,6 +4,7 @@ import { SendReminder, SendStatement } from "@/components/assist/ChaseActions";
 import type { ChaseRow, Collections, ReminderStage } from "@/lib/api";
 import { formatDate, type DatePrefs } from "@/lib/dates";
 import { formatAmount } from "@/lib/format";
+import { ReportsNav } from "./ReportsNav";
 
 const STAGE: Record<ReminderStage, { label: string; tone: "brand" | "warn" | "bad" }> = {
   friendly: { label: "Friendly", tone: "brand" },
@@ -23,7 +24,7 @@ export function WhoToChase({ c, prefs, views }: { c: Collections | null; prefs: 
   const date = (iso: string | null) => formatDate(iso, prefs);
   return (
     <>
-      <PageTitle title="Who to chase first" />
+      <PageTitle title="Who to chase first" actions={<ReportsNav current="/reports/ar-ageing" />} />
       <Segmented label="View" items={[
         { key: "summary", href: views.summary, label: "Summary", active: false },
         { key: "detail", href: views.detail, label: "Detail", active: false },

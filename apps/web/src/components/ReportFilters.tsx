@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import { AccountOptions } from "@/components/AccountOptions";
+import { BarPanel } from "@/components/report/BarPanel";
 import { getFilterChoices, type ReportFilterChoices } from "@/lib/data";
 import { ACCOUNT_TYPE_WORDS, LEDGER_ACCOUNT_TYPES, NONE } from "@/lib/drill";
 import { SOURCE_FILTERS, SOURCE_GROUPS } from "@/lib/journalSources";
@@ -46,14 +47,18 @@ export function NarrowedNote({ filters, filtered }: { filters: Filters; filtered
   return <p role="note" className="mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Filtered: {said}, so the statement may not balance.</p>;
 }
 
-/** A statement is never filtered down to one document: Find a number opens the general ledger on that number, any date. */
+/**
+ * A statement is never filtered down to one document: Find a number opens the general ledger on that number, any
+ * date. A small field at the right end of the report's toolbar (components/report/ReportBar).
+ */
 export function FindNumber() {
   return (
-    <form action="/reports/general-ledger" method="get" className="mb-3 flex flex-wrap items-end gap-2 print:hidden" role="search" aria-label="Find a number in the general ledger">
+    <form action="/reports/general-ledger" method="get" className="ml-auto flex items-center gap-1.5 print:hidden" role="search" aria-label="Find a number in the general ledger">
       <input type="hidden" name="range" value="all" />
-      <div><label className="field-label" htmlFor="find-number">Find a number</label>
-        <input className="field" id="find-number" name="number" maxLength={100} placeholder="INV-0012, JE-14" required /></div>
-      <button type="submit" className="btn">Open in the general ledger</button>
+      <label className="sr-only" htmlFor="find-number">Find a number</label>
+      <input className="field !min-h-10 !w-[11.5rem] !py-1.5 text-[13.5px]" id="find-number" name="number" maxLength={100} placeholder="Find a number" required
+        title="Opens the general ledger on a number, any date: INV-0012, JE-14" />
+      <button type="submit" className="bar-button font-semibold" aria-label="Open in the general ledger">Find</button>
     </form>
   );
 }
@@ -63,8 +68,9 @@ const split = (v?: string) => (v ?? "").split(",").filter(Boolean);
 const DIMS = [["location_id", "location", "Location"], ["class_id", "class", "Class"], ["project_id", "project", "Project"]] as const;
 
 /**
- * The Filter bar's fields: **Filter** opens the ones this report takes (lib/reportFilters.ts), inside the report's
- * period form, so one Run report applies the period and the filter together. A plain GET form: lists of several are
+ * The Filter's fields: **Filter**, a button of the report's toolbar with the number in use, opens the ones this report
+ * takes (lib/reportFilters.ts) in a panel under the row, inside the report's form, so one Run report applies the
+ * period and the filter together. A plain GET form: lists of several are
  * multiple selects, so it works without JavaScript. The drill-down's own fields, which have no field here, ride along.
  */
 export function FilterFields({ report, filters, choices, accounts, rates, hide = [] }: {
@@ -92,11 +98,10 @@ export function FilterFields({ report, filters, choices, accounts, rates, hide =
   const suppliers = choices.names.filter((n) => !n.customer && n.supplier);
   const nameOption = (n: ReportFilterChoices["names"][number]) => <option key={n.id} value={n.id}>{n.name}{n.active ? "" : " (inactive)"}</option>;
   return (
-    <details data-filter className="open:basis-full">
-      <summary data-assist="show-filter" className="btn cursor-pointer select-none" aria-label={count ? `Filter, ${count} in use` : "Filter"}>Filter{count ? ` (${count})` : ""}</summary>
+    <BarPanel label="Filter" count={count} filter wide summaryAssist="show-filter" summaryLabel={count ? `Filter, ${count} in use` : "Filter"}>
       {/* What an amount's drill-down set and the fields here do not show: kept as they were. */}
       {(["contact_id", "leave_out", "moved_cash"] as const).filter((k) => has(k) && filters[k]).map((k) => <input key={k} type="hidden" name={k} value={filters[k]} />)}
-      <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
         {has("party") && (
           <div><label className="field-label" htmlFor="filter-party">Name or TIN</label>
             <input className="field" id="filter-party" name="party" maxLength={100} defaultValue={filters.party ?? ""} /></div>
@@ -246,7 +251,7 @@ export function FilterFields({ report, filters, choices, accounts, rates, hide =
         )}
       </div>
       <p id="filter-several" className="mt-2 text-[12px] text-muted">{SEVERAL} Number finds the whole number in any case, ours or theirs (the number on a supplier invoice, a receipt or a cheque); their reference and words are found anywhere.</p>
-    </details>
+    </BarPanel>
   );
 }
 

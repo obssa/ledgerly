@@ -14,9 +14,11 @@ import { CompareTable } from "@/components/CompareTable";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { FilterChips, FilterFields, FindNumber, readFilter } from "@/components/ReportFilters";
 import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
-import { ExportLink, ReportsNav } from "./ReportsNav";
+import { ExportLink } from "./ReportsNav";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainProfitAndLoss } from "@/lib/assist/narrative/profitAndLoss";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Profit and loss" };
 
@@ -80,27 +82,30 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   return (
     <>
       <PageTitle title="Profit and loss"
-        actions={<ExportLink report="profit-and-loss" params={{ ...exportPeriod(period.picked), ...shown, ...basis }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["by", "pct", "compare", ...COMPARE_FIELDS, ...filterFields("profit-and-loss")]}>
-        <div>
-          <label className="field-label" htmlFor="by">Display columns by</label>
-          <select className="field" id="by" name="by" defaultValue={by}>{DISPLAY_BY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </div>
-        <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="pct" value="1" defaultChecked={pct} className="size-4" /> % of income</label>
-        {by === "total" && <CompareFilter slots={cmp.slots} diff={diff} />}
-        <FilterFields report="profit-and-loss" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+        actions={<ExportLink nav="/reports" report="profit-and-loss" params={{ ...exportPeriod(period.picked), ...shown, ...basis }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["by", "pct", "compare", ...COMPARE_FIELDS, ...filterFields("profit-and-loss")]}>
+          {by === "total" && <CompareFilter slots={cmp.slots} diff={diff} />}
+          <FilterFields report="profit-and-loss" filters={pf.filters} choices={pf.choices} />
+          <BarPanel label="View" value={[by !== "total" ? DISPLAY_BY.find(([k]) => k === by)![1] : cash ? "Cash basis" : "Accrual", pct ? "% of income" : null].filter(Boolean).join(", ")} assist="report-view">
+            {by === "total" && <Segmented label="Basis" size="sm" className="!mb-3" items={[
+              { key: "accrual", href: link({ cash: false }), label: "Accrual", active: !cash },
+              { key: "cash", href: link({ cash: true }), label: "Cash basis", active: cash },
+            ]} />}
+            <div className={PANEL_ROW}>
+              <div>
+                <label className="field-label" htmlFor="by">Display columns by</label>
+                <select className="field" id="by" name="by" defaultValue={by}>{DISPLAY_BY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              </div>
+              <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="pct" value="1" defaultChecked={pct} className="size-4" /> % of income</label>
+            </div>
+          </BarPanel>
+        </DateRangeFilter>
+        <FindNumber />
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports", { ...periodQuery(period.picked), ...basis, ...shown }, f)}
         clear={withFilters("/reports", { ...periodQuery(period.picked), ...basis, ...shown }, {})} />
-      <FindNumber />
-      {by === "total" && <div className="mb-4 flex flex-wrap gap-x-3">
-        <Segmented label="Basis" size="sm" className="!mb-2" items={[
-          { key: "accrual", href: link({ cash: false }), label: "Accrual", active: !cash },
-          { key: "cash", href: link({ cash: true }), label: "Cash basis", active: cash },
-        ]} />
-      </div>}
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports" />
         <Card className="min-w-0 flex-[4_1_560px]" label="Profit and loss statement">
           <ReportHeader title={by !== "total" ? `Profit and loss by ${DISPLAY_BY.find(([k]) => k === by)![1].toLowerCase()}` : cash ? "Profit and loss (cash basis)" : "Profit and loss"}
             period={rangeLabel(period.picked, period.ctx)} filters={[compared.length ? `Compared with ${compared.map((c) => c.label).join(", ")}` : null, ...pf.labels]} />

@@ -10,12 +10,14 @@ import { Card, PageTitle } from "@/components/ui";
 import { getCustomReport, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { CUSTOM_COLUMNS, CUSTOM_MEASURES, CUSTOM_ROWS, CUSTOM_TYPES, columnLabel, customOptions, customTotalMeans } from "@/lib/reports";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { DrillAmount } from "@/components/DrillAmount";
 import { customHref } from "@/lib/reportDrills";
 import { periodQuery } from "@/lib/periodParams";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Custom report" };
 
@@ -62,18 +64,23 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
 
   return (
     <>
-      <PageTitle title="Custom report" actions={<ExportLink report="custom" params={{ ...choice, ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["columns", "measure", "rows", ...COMPARE_FIELDS, ...filterFields("custom")]}>
-        {select("rows", "Rows", CUSTOM_ROWS, o.rows)}
-        {select("columns", "Columns", CUSTOM_COLUMNS, o.columns)}
-        {select("measure", "Figure", CUSTOM_MEASURES, o.measure)}
-        {select("account_type", "Accounts", CUSTOM_TYPES, o.account_type, "All")}
-        <CompareFilter slots={cmp.slots} diff={diff} />
-        <FilterFields report="custom" filters={pf.filters} choices={pf.choices} hide={["account_type"]} />
-      </DateRangeFilter>
+      <PageTitle title="Custom report" actions={<ExportLink nav="/reports/custom" report="custom" params={{ ...choice, ...exportPeriod(period.picked), ...compareQuery(cmp.slots, diff), ...pf.query }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={["columns", "measure", "rows", ...COMPARE_FIELDS, ...filterFields("custom")]}>
+          <CompareFilter slots={cmp.slots} diff={diff} />
+          <FilterFields report="custom" filters={pf.filters} choices={pf.choices} hide={["account_type"]} />
+          <BarPanel label="View" value={`${CUSTOM_ROWS.find(([k]) => k === o.rows)?.[1] ?? "Account"} by ${(CUSTOM_COLUMNS.find(([k]) => k === o.columns)?.[1] ?? "total").toLowerCase()}`} assist="report-view">
+            <div className={PANEL_ROW}>
+              {select("rows", "Rows", CUSTOM_ROWS, o.rows)}
+              {select("columns", "Columns", CUSTOM_COLUMNS, o.columns)}
+              {select("measure", "Figure", CUSTOM_MEASURES, o.measure)}
+              {select("account_type", "Accounts", CUSTOM_TYPES, o.account_type, "All")}
+            </div>
+          </BarPanel>
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/custom", kept, f)} clear={withFilters("/reports/custom", kept, {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/custom" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Custom report">
             <div className="px-3 pt-3"><ReportHeader title="Custom report" period={rangeLabel(period.picked, period.ctx)} filters={[CUSTOM_MEASURES.find(([v]) => v === o.measure)?.[1], lines ? "Each row's total" : null, comparedWith, ...pf.labels]} /></div>

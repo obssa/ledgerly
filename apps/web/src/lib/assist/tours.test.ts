@@ -112,7 +112,8 @@ describe("the guided tours as written", () => {
       const menu = /^menu-(.+)$/.exec(name)?.[1];
       const there = popup ? new RegExp(`<ActionDialog[^>]*\\bname="${popup}"`).test(source) && new RegExp(`name[:=] ?"${popup}"`).test(source)
         : menu ? source.includes(`assist="menu-${menu}"`) || new RegExp(`\\bmenu\\("${menu}"`, "i").test(source)
-        : source.includes(`data-assist="${name}"`);
+        // A toolbar's panel is handed its name, and its button's (components/report/BarPanel).
+        : source.includes(`data-assist="${name}"`) || source.includes(` assist="${name}"`) || source.includes(` summaryAssist="${name}"`);
       expect(there, `data-assist="${name}" is drawn nowhere`).toBe(true);
     }
     expect(source).toContain("data-assist={`open-${name}`}");

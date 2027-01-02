@@ -8,9 +8,10 @@ import { getReportPeriod, getStockMovement, getWarehouses } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { DrillAmount } from "@/components/DrillAmount";
 import { binCardHref, oneWarehouse } from "@/lib/reportDrills";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Stock movement" };
 
@@ -29,13 +30,14 @@ export default async function StockMovementPage({ searchParams }: PageProps<"/re
 
   return (
     <>
-      <PageTitle title="Stock movement" actions={<ExportLink report="stock-movement" params={{ ...exportPeriod(period.picked), ...pf.query }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={filterFields("stock-movement")}>
-        <FilterFields report="stock-movement" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <PageTitle title="Stock movement" actions={<ExportLink nav="/reports/stock-movement" report="stock-movement" params={{ ...exportPeriod(period.picked), ...pf.query }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={filterFields("stock-movement")}>
+          <FilterFields report="stock-movement" filters={pf.filters} choices={pf.choices} />
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/stock-movement", periodQuery(period.picked), f)} clear={withFilters("/reports/stock-movement", periodQuery(period.picked), {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/stock-movement" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Stock movement">
             <div className="px-3 pt-3"><ReportHeader title="Stock movement" period={rangeLabel(period.picked, period.ctx)}

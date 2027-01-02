@@ -15,11 +15,13 @@ import { getBalanceSheet, getCompanySettings, getReportAsOf } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
 import { sheetForeign } from "@/lib/moneyPair";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
 import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainBalanceSheet } from "@/lib/assist/narrative/statements";
+import { ReportBar } from "@/components/report/ReportBar";
+import { BarPanel, PANEL_ROW } from "@/components/report/BarPanel";
 
 export const metadata = { title: "Balance sheet" };
 
@@ -65,31 +67,36 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
 
   return (
     <>
-      <PageTitle title="Balance sheet" actions={<ExportLink report="balance-sheet" params={{ ...params, collapse: collapseParam(collapse) }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("balance-sheet")]}>
-        <FoldInput initial={collapseParam(collapse)} />
-        <div>
-          <label className="field-label" htmlFor="rows">Rows</label>
-          <select className="field" id="rows" name="rows" defaultValue={show}>
-            {TB_ROWS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="field-label" htmlFor="codes">Account codes</label>
-          <select className="field" id="codes" name="codes" defaultValue={codes ? "" : "hide"}>
-            <option value="">Show</option>
-            <option value="hide">Hide</option>
-          </select>
-        </div>
-        <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
-        <CompareFilter slots={cmp.slots} diff={diff} asOf />
-        <FilterFields report="balance-sheet" filters={pf.filters} choices={pf.choices} />
-      </AsOfFilter>
+      <PageTitle title="Balance sheet" actions={<ExportLink nav="/reports/balance-sheet" report="balance-sheet" params={{ ...params, collapse: collapseParam(collapse) }} />} />
+      <ReportBar>
+        <AsOfFilter bar picked={at.picked} keep={q} fields={["compare", "pct", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("balance-sheet")]}>
+          <FoldInput initial={collapseParam(collapse)} />
+          <CompareFilter slots={cmp.slots} diff={diff} asOf />
+          <FilterFields report="balance-sheet" filters={pf.filters} choices={pf.choices} />
+          <BarPanel label="View" value={[TB_ROWS.find(([k]) => k === show)?.[1], codes ? null : "no codes", fx ? "foreign currency" : null].filter(Boolean).join(", ")} assist="report-view">
+            <div className={PANEL_ROW}>
+              <div>
+                <label className="field-label" htmlFor="rows">Rows</label>
+                <select className="field" id="rows" name="rows" defaultValue={show}>
+                  {TB_ROWS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="codes">Account codes</label>
+                <select className="field" id="codes" name="codes" defaultValue={codes ? "" : "hide"}>
+                  <option value="">Show</option>
+                  <option value="hide">Hide</option>
+                </select>
+              </div>
+              <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
+            </div>
+          </BarPanel>
+        </AsOfFilter>
+        <FindNumber />
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/balance-sheet", { ...params, collapse: collapseParam(collapse) }, f)}
         clear={withFilters("/reports/balance-sheet", { ...params, collapse: collapseParam(collapse) }, {})} />
-      <FindNumber />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/balance-sheet" />
         {!bs || !shown ? <p className="text-[14px] text-muted">Not available in the demo, or for your role.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label="Balance sheet">
             {/* The header across the whole card, the logo and names centred; the check and the folding under it. */}

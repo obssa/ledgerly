@@ -9,9 +9,10 @@ import { entryLabel, sourceHref, sourceWord } from "@/lib/journal";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
 import { filterFields, withFilters } from "@/lib/reportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Realized gains and losses" };
 
@@ -34,13 +35,14 @@ export default async function RealizedGainsPage({ searchParams }: PageProps<"/re
 
   return (
     <>
-      <PageTitle title="Realized gains and losses" actions={<ExportLink report="realized-gains" params={{ ...exportPeriod(period.picked), ...pf.query }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={filterFields("realized-gains")}>
-        <FilterFields report="realized-gains" filters={pf.filters} choices={pf.choices} />
-      </DateRangeFilter>
+      <PageTitle title="Realized gains and losses" actions={<ExportLink nav="/reports/exchange-gains" report="realized-gains" params={{ ...exportPeriod(period.picked), ...pf.query }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={q} fields={filterFields("realized-gains")}>
+          <FilterFields report="realized-gains" filters={pf.filters} choices={pf.choices} />
+        </DateRangeFilter>
+      </ReportBar>
       <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/exchange-gains", periodQuery(period.picked), f)} clear={withFilters("/reports/exchange-gains", periodQuery(period.picked), {})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/exchange-gains" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Realized gains and losses">
             <div className="px-3 pt-3"><ReportHeader title="Realized gains and losses" period={rangeLabel(period.picked, period.ctx)} filters={["A gain is positive, a loss negative", ...pf.labels]} /></div>

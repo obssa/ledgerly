@@ -15,9 +15,10 @@ import { GL_THEIRS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalE
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
 import { ALL_FILTER_FIELDS, apiQuery, customizeKeep, filterChips, pickFilters, withFilters } from "@/lib/reportFilters";
 import { FilterChips, FilterFields, filterNames } from "@/components/ReportFilters";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Journal report" };
 
@@ -70,14 +71,15 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
   return (
     <>
       <PageTitle crumbs={<>Ledger</>} title="Journal report"
-        actions={<ExportLink report="journal" params={{ ...exportPeriod(period.picked), ...apiQuery("journal", filters), cols: custom ? cols.join(",") : undefined }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={[...ALL_FILTER_FIELDS]}>
-        <FilterFields report="journal" filters={filters} choices={choices} />
-      </DateRangeFilter>
+        actions={<ExportLink nav="/reports/journal" report="journal" params={{ ...exportPeriod(period.picked), ...apiQuery("journal", filters), cols: custom ? cols.join(",") : undefined }} />} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={[...ALL_FILTER_FIELDS]}>
+          <FilterFields report="journal" filters={filters} choices={choices} />
+        </DateRangeFilter>
+        <ColumnCustomizer defs={JOURNAL_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
+      </ReportBar>
       <FilterChips chips={chips} href={(f) => withFilters("/reports/journal", here, f)} clear={withFilters("/reports/journal", here, {})} />
-      <ColumnCustomizer defs={JOURNAL_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/journal" />
         <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Journal report">
           {!report ? <p className="p-3 text-[14px] text-muted">Not available in the demo, or the period ends before it starts, or a choice of the filter is not this company&rsquo;s.</p> : (
             <>

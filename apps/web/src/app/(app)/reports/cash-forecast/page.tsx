@@ -5,7 +5,8 @@ import { getCashForecast, getDateFormatter } from "@/lib/data";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainCashForecast } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
-import { ExportLink, ReportsNav } from "../ReportsNav";
+import { ExportLink } from "../ReportsNav";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Cash forecast" };
 
@@ -32,10 +33,9 @@ export default async function CashForecastPage({ searchParams }: PageProps<"/rep
 
   return (
     <>
-      <PageTitle title="Cash forecast" actions={<ExportLink report="cash-forecast" params={{ weeks: String(span) }} />} />
-      <Segmented label="Weeks" size="sm" items={SPANS.map((w) => ({ key: String(w), href: `/reports/cash-forecast?weeks=${w}`, label: `${w} weeks`, active: span === w }))} />
+      <PageTitle title="Cash forecast" actions={<ExportLink nav="/reports/cash-forecast" report="cash-forecast" params={{ weeks: String(span) }} />} />
+      <ReportBar><Segmented label="Weeks" size="sm" className="!mb-0" items={SPANS.map((w) => ({ key: String(w), href: `/reports/cash-forecast?weeks=${w}`, label: `${w} weeks`, active: span === w }))} /></ReportBar>
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/cash-forecast" />
         {!f ? <p className="text-[14px] text-muted">Not available in the demo or for your role.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label="Cash forecast">
             <ReportHeader title="Cash forecast" period={`The next ${span} weeks, from ${fmtDate(f.as_of)}`} />

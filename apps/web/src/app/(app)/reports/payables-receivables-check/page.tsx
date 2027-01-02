@@ -14,6 +14,7 @@ import { asOfQuery } from "@/lib/periodParams";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 import { sourceHref } from "@/lib/journal";
 import { PostDifference } from "./PostDifference";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Payables and receivables check" };
 
@@ -45,10 +46,11 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
   return (
     <>
       <PageTitle title="Payables and receivables check"
-        actions={r ? <ExportLink report="payables-receivables-check" params={{ as_of: r.as_of, range: at.picked.preset }} /> : undefined} />
-      <AsOfFilter picked={at.picked} keep={q} />
+        actions={r ? <ExportLink nav="/reports/payables-receivables-check" report="payables-receivables-check" params={{ as_of: r.as_of, range: at.picked.preset }} /> : <ReportsNav current="/reports/payables-receivables-check" />} />
+      <ReportBar>
+        <AsOfFilter bar picked={at.picked} keep={q} />
+      </ReportBar>
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/payables-receivables-check" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
           <div className="min-w-0 flex-[4_1_560px] space-y-4">
             <ReportHeader title="Payables and receivables check" period={asOfLabel(r.as_of, at.ctx)} filters={[]} />

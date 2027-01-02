@@ -22,6 +22,7 @@ import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, GL_THEIRS, glRow, type GlCo
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
 import { MoneyPair } from "@/components/MoneyPair";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "General ledger" };
 
@@ -101,14 +102,16 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
   return (
     <>
       <PageTitle title="General ledger"
-        actions={<ExportLink report="general-ledger" params={{ ...exportPeriod(period.picked), ...own,
+        actions={<ExportLink nav="/reports/general-ledger" report="general-ledger" params={{ ...exportPeriod(period.picked), ...own,
           cols: custom ? cols.join(",") : undefined }} />} />
       <BackToReport back={back} />
-      <DateRangeFilter picked={period.picked} keep={{ ...q, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={[...ALL_FILTER_FIELDS]}>
-        <FilterFields report="general-ledger" filters={filters} choices={choices} accounts={chart.data.map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null }))} />
-      </DateRangeFilter>
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={{ ...q, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={[...ALL_FILTER_FIELDS]}>
+          <FilterFields report="general-ledger" filters={filters} choices={choices} accounts={chart.data.map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null }))} />
+        </DateRangeFilter>
+        <ColumnCustomizer defs={GL_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
+      </ReportBar>
       <FilterChips chips={chips} href={(f) => withFilters("/reports/general-ledger", here, f)} clear={withFilters("/reports/general-ledger", here, {})} />
-      <ColumnCustomizer defs={GL_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
       {!gl && <p className="text-[14px] text-muted">{chart.demo ? "Not available in the demo." : "Check the dates and the filter: the period ends on or after it starts, and the filter's choices are this company's."}</p>}
       {gl?.truncated && <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Only the first lines of a long period are shown: choose a shorter period or one account.</p>}
       {gl && gl.accounts.length === 0 && <p className="text-[14px] text-muted">{chips.length ? "Nothing in this period matches the filter." : "Nothing posted in this period."}</p>}

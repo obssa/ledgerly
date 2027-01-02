@@ -1,20 +1,25 @@
 import { DateInput } from "./DateInput";
+import { BarPanel } from "./report/BarPanel";
 import { AS_OF_QUICK, COMPARE_AS_OF_PRESETS, COMPARE_RANGE_PRESETS, DIFFS, RANGE_QUICK, type Diff, type Slot } from "@/lib/compare";
 
 /**
  * "Compare with": up to three other periods (or dates) beside the report's own, each a quick choice (previous period,
- * same period last year …), a preset or dates of the reader's own, and the change columns. Part of the report's
- * filter form (a plain GET form: it works without JavaScript); custom dates are typed the company's way.
+ * same period last year …), a preset or dates of the reader's own, and the change columns. A panel of the report's
+ * toolbar, closed until asked for: its button says what is compared ("Compare · Previous period"). Part of the
+ * report's form (a plain GET form: it works without JavaScript); custom dates are typed the company's way.
  */
 export function CompareFilter({ slots, diff, asOf = false, open }: { slots: Slot[]; diff: Diff; asOf?: boolean; open?: boolean }) {
   const quick = asOf ? AS_OF_QUICK : RANGE_QUICK;
   const presets = (asOf ? COMPARE_AS_OF_PRESETS : COMPARE_RANGE_PRESETS).filter((p) => p.key !== "custom");
   const groups = [...new Set(presets.map((p) => ("group" in p ? (p.group as string) : "")))];
-  const set = slots.filter((s) => s.kind && s.kind !== "none").length;
+  const chosen = slots.filter((s) => s.kind && s.kind !== "none");
+  const set = chosen.length;
+  const word = (kind: string) => kind === "custom" ? `Custom ${asOf ? "date" : "dates"}`
+    : quick.find((o) => o.key === kind)?.label ?? presets.find((p) => p.key === kind)?.label ?? kind;
+  const said = set === 0 ? "None" : set === 1 ? word(chosen[0].kind) : `${set} ${asOf ? "dates" : "periods"}`;
   return (
-    <details data-assist="compare-with" className="w-full rounded-xl border border-line bg-surface px-3 py-2" open={open ?? set > 0}>
-      <summary className="cursor-pointer text-[13.5px] font-semibold">Compare with{set > 0 ? ` · ${set} period${set === 1 ? "" : "s"}` : ""}</summary>
-      <div className="mt-3 flex flex-col gap-2.5">
+    <BarPanel label="Compare" value={said} assist="compare-with" open={open}>
+      <div className="flex flex-col gap-2.5">
         {slots.map((s, i) => {
           const n = i + 1;
           return (
@@ -51,6 +56,6 @@ export function CompareFilter({ slots, diff, asOf = false, open }: { slots: Slot
           <select className="field !w-auto" id="diff" name="diff" defaultValue={diff}>{DIFFS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </div>
       </div>
-    </details>
+    </BarPanel>
   );
 }

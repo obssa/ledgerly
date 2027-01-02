@@ -8,7 +8,8 @@ import { asOfLabel } from "@/lib/periods";
 import { DrillAmount } from "@/components/DrillAmount";
 import { unrealizedHref } from "@/lib/reportDrills";
 import { asOfQuery } from "@/lib/periodParams";
-import { ExportLink, ReportsNav } from "../../ReportsNav";
+import { ExportLink } from "../../ReportsNav";
+import { ReportBar } from "@/components/report/ReportBar";
 
 export const metadata = { title: "Unrealized gains and losses" };
 
@@ -29,10 +30,9 @@ export default async function UnrealizedGainsPage({ searchParams }: PageProps<"/
   return (
     <>
       <PageTitle title="Unrealized gains and losses"
-        actions={<><Link href={`/revaluation?as_of=${encodeURIComponent(at.asOf)}`} className="btn">Revalue foreign balances</Link><ExportLink report="unrealized-gains" params={{ as_of: at.asOf }} /></>} />
-      <AsOfFilter picked={at.picked} keep={q} />
+        actions={<><Link href={`/revaluation?as_of=${encodeURIComponent(at.asOf)}`} className="btn">Revalue foreign balances</Link><ExportLink nav="/reports/exchange-gains/unrealized" report="unrealized-gains" params={{ as_of: at.asOf }} /></>} />
+      <ReportBar><AsOfFilter bar picked={at.picked} keep={q} /></ReportBar>
       <div className="flex flex-wrap items-start gap-4">
-        <ReportsNav current="/reports/exchange-gains/unrealized" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo or for your role.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Unrealized gains and losses">
             <div className="px-3 pt-3"><ReportHeader title="Unrealized gains and losses" period={asOfLabel(at.asOf, at.ctx)}

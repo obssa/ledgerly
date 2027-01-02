@@ -2,6 +2,7 @@ import { isDateKey, isMomentKey } from "@/lib/columns";
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
+import { ReportBar } from "@/components/report/ReportBar";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import Link from "@/components/Link";
 import { SourceLink } from "@/components/SourceLink";
@@ -72,10 +73,12 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
       <PageTitle crumbs={[<Link key="item" href={`/products/${encodeURIComponent(item.id)}`} className="hover:underline">{item.name}</Link>, "Bin card"]}
         title={<>Bin card · {warehouse?.name ?? "Warehouse"}</>} />
       <BackToReport back={back} />
-      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined, back }} fields={["item", "warehouse"]}>
-        <input type="hidden" name="item" value={itemId} /><input type="hidden" name="warehouse" value={warehouseId} />
-      </DateRangeFilter>
-      <ColumnCustomizer defs={BIN_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
+      <ReportBar>
+        <DateRangeFilter bar picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined, back }} fields={["item", "warehouse"]}>
+          <input type="hidden" name="item" value={itemId} /><input type="hidden" name="warehouse" value={warehouseId} />
+        </DateRangeFilter>
+        <ColumnCustomizer defs={BIN_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
+      </ReportBar>
       <Card className="!p-2" label="Bin card">
         <div className="px-3 pt-3">
           <ReportHeader title="Bin card" period={rangeLabel(period.picked, period.ctx)} filters={[`Product: ${item.name}`, warehouse ? `Warehouse: ${warehouse.name}` : null]} />

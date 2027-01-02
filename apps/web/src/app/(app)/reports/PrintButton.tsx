@@ -22,6 +22,6 @@ export function PrintButton({ report, params }: { report: string; params: Record
         setBusy(false);
       }
       window.print();
-    }}>{busy ? "Preparing…" : "Print or save as PDF"}</button>
+    }} title="Print, or save as a PDF from the print window">{busy ? "Preparing…" : "Print"}</button>
   );
 }

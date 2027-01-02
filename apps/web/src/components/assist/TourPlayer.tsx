@@ -11,7 +11,8 @@ import { FROM_HERE, moveTour, stopTour, type TourAt } from "./tour";
 /*
  * Plays a guided tour on the real page: a ring round the field or button a step is about, and beside it a bubble
  * that says what it is for, with Back, Next and Stop. The person does the typing; the player presses nothing and
- * changes nothing. Ours, not a library's, because the app's pop-up windows are the browser's own modal dialogs: what
+ * changes nothing, save that it opens the toolbar panel a field stands in (a report's Period, View …) and shuts it
+ * when the tour moves on, which only shows what is there. Ours, not a library's, because the app's pop-up windows are the browser's own modal dialogs: what
  * is drawn outside an open one lies under it and cannot be clicked, so the ring and the bubble are drawn inside it.
  *
  * A tour may go from one page to another (from a list to the record opened from it): each step knows the page it is
@@ -36,7 +37,22 @@ function seen(selector: string): HTMLElement | null {
   return null;
 }
 
-const missing = (step: TourStep) => !step.target || seen(step.target) === null;
+/** The closed panel of a report's toolbar (components/report/BarPanel) that holds the target, on the page shown. */
+function shutPanel(selector: string): HTMLDetailsElement | null {
+  let found: NodeListOf<HTMLElement>;
+  try {
+    found = document.querySelectorAll<HTMLElement>(selector);
+  } catch {
+    return null;
+  }
+  for (const el of found) {
+    const panel = el.closest<HTMLDetailsElement>("details[data-bar-panel]:not([open])");
+    if (panel && panel.getClientRects().length > 0 && !el.closest("[hidden], [inert]")) return panel;
+  }
+  return null;
+}
+
+const missing = (step: TourStep) => !step.target || (seen(step.target) === null && shutPanel(step.target) === null);
 const there = (selector: string) => seen(selector) !== null;
 
 type Standing =
@@ -85,6 +101,7 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
   useEffect(() => {
     const began = performance.now();
     let brought = false;
+    let tidied = false;
     let bound: HTMLElement | null = null;
     let onward = 0;
 
@@ -112,7 +129,19 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
         moveTour(nextStep(tour, index, direction.current, missing, there));
         return;
       }
-      const el = step.target ? seen(step.target) : null;
+      let el = step.target ? seen(step.target) : null;
+      if (step.target && !el) {
+        const panel = shutPanel(step.target);
+        if (panel) {
+          panel.open = true;
+          el = seen(step.target);
+        }
+      }
+      // A panel the step is not about would lie over what it is about.
+      if (!tidied && (el || !step.target)) {
+        tidied = true;
+        for (const p of document.querySelectorAll<HTMLDetailsElement>("details[data-bar-panel][open]")) if (!p.contains(el)) p.open = false;
+      }
       bind(el);
       let now: Standing = "found";
       if (step.target && !el) {
