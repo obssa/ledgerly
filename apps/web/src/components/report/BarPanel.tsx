@@ -12,7 +12,7 @@ export const PANEL_ROW = "flex flex-wrap items-end gap-2.5";
  * report's settings with every panel closed.
  *
  * The panel hangs from the bar, not from its button (app/globals.css, .bar-panel): it is never wider than the bar, so
- * it cannot leave the screen, on a phone either. Inside the report's form `run` is the panel's own submit button: one
+ * it cannot leave the screen, on a phone either. A narrow one is put under its button as it opens (DismissMenus). Inside the report's form `run` is the panel's own submit button: one
  * form, and whichever panel is open runs the report with everything chosen in all of them.
  */
 export function BarPanel({ label, value, count, assist, summaryAssist, summaryLabel, filter = false, wide = false, run = "Run report", open, detailsRef, children }: {

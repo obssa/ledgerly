@@ -97,7 +97,8 @@ fieldset {
 @layer components {
   /*
    * A report's toolbar (components/report): one row of buttons, each opening its panel under the row. The panel hangs
-   * from the bar, whose width it never passes, so it stays on the screen whichever button opened it. The report's form
+   * from the bar, whose width it never passes, so it stays on the screen whichever button opened it (DismissMenus
+   * puts a narrow one under its button). The report's form
    * lays no box of its own inside a bar: its panels stand in the row beside Columns and Find a number.
    */
   .report-bar {
