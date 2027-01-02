@@ -123,8 +123,9 @@ final class BankDepositController extends Controller
             'dimensions' => Dimension::query()->where('is_active', true)->orderBy('kind')->orderBy('name')->get(['id', 'kind', 'name']),
             'tax_rates' => $taxRates->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'kind' => $r->kind, 'rate' => (string) $r->rate,
                 'effective_from' => (string) $r->effective_from, 'effective_to' => $r->effective_to === null ? null : (string) $r->effective_to])->values(),
-            // An edit keeps the deposit's own; a new one starts as the company's documents do (out of scope: before tax).
-            'amounts_are' => $editing?->amounts_are ?? (($company->settings['amounts_are'] ?? null) === 'inclusive' ? 'inclusive' : 'exclusive'),
+            // An edit keeps the deposit's own; a new one starts as the company's documents do (182: out of scope of tax too).
+            'amounts_are' => $editing?->amounts_are
+                ?? (in_array($company->settings['amounts_are'] ?? null, ['inclusive', 'out_of_scope'], true) ? $company->settings['amounts_are'] : 'exclusive'),
             'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit')],
         ]);
     }
@@ -198,9 +199,10 @@ final class BankDepositController extends Controller
             'lines.*.location_id' => ['nullable', 'uuid'],
             'lines.*.class_id' => ['nullable', 'uuid'],
             'lines.*.project_id' => ['nullable', 'uuid'],
-            // 171: a VAT or turnover tax rate on other money, and whether its amounts are before tax or include it.
+            // 171: a VAT or turnover tax rate on other money, and whether its amounts are before tax or include it; 182: or
+            // are out of scope of tax, when no line keeps a rate.
             'lines.*.tax_rate_id' => ['nullable', 'uuid'],
-            'amounts_are' => ['nullable', 'in:exclusive,inclusive'],
+            'amounts_are' => ['nullable', 'in:exclusive,inclusive,out_of_scope'],
             'cash_back_account_id' => ['nullable', 'uuid'],
             'cash_back_amount' => ['nullable', 'decimal:0,2', 'min:0'],
             'cash_back_memo' => ['nullable', 'string', 'max:255'],

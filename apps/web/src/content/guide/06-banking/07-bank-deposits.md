@@ -158,8 +158,8 @@ them, a refund from a supplier with its VAT, or a bank charge with VAT on it. A 
 because its tax was on the invoice it paid. Neither does the cash back.
 
 1. In **Amounts are**, beside **Add funds to this deposit**, choose **Exclusive of tax** (the amounts you type are
-   before tax, and the tax is added to them) or **Inclusive of tax** (they include the tax, as a till receipt does). A
-   new deposit starts as your company's invoices do.
+   before tax, and the tax is added to them), **Inclusive of tax** (they include the tax, as a till receipt does) or
+   **Out of scope of tax** (no tax on any line). A new deposit starts as your company's invoices do.
 2. On each line with tax, choose its rate in **Tax**. The VAT and turnover tax rates in force on the deposit's date are
    offered. Withholding is recorded on payments, and a reverse charge from the bill of the service bought.
 3. Under the line, the form shows its tax: **+ tax** when the amount is before tax, **of which tax** when it includes
@@ -193,11 +193,18 @@ So ETB 1,000.00 of takings plus VAT, less a bank charge of ETB 200.00 plus VAT t
 A deposit with tax is on the [VAT return](guide:tax/vat#check-the-vat-return-worksheet) as **Bank deposit DEP-2**, with
 what its lines come to before tax and their tax at each rate. Click it to open the deposit.
 
+Choose **Out of scope of tax** when nothing on the slip has to do with tax: a loan received, money the owner put in, a
+deposit refunded to you. The **Tax** column goes, no line carries a tax code, what you type is what is banked, and the
+deposit is never on the VAT return. Its page says **Out of scope of tax**. Takings that are zero-rated or exempt take
+their tax rate instead, so the return still counts them. To start every new deposit this way, choose it in
+[Accounting settings](guide:settings/accounting-settings), where new invoices and bills follow it too.
+
 In another currency, the tax is worked out in the deposit's currency, and each line and its tax are valued at the
 deposit's rate, as a journal in that currency is. USD 100.00 at VAT 15%, at 156, credits Sales ETB 15,600.00 and VAT
 payable ETB 2,340.00, and the dollar account takes USD 115.00, worth ETB 17,940.00.
 
-A draft keeps the tax codes and **Amounts are**, and the list of drafts shows its amount with the tax. An edit posts the
+A draft keeps the tax codes and **Amounts are**, and the list of drafts shows its amount with the tax (none when it is
+out of scope of tax). An edit posts the
 tax again as it now is, and a void reverses it. Once the VAT return for the deposit's period is filed, an edit that
 changes the tax in it is refused, while one that keeps it (the slip number, a description, the memo) goes through. A
 void is refused too, as a journal's is: correct the tax in a later return instead.

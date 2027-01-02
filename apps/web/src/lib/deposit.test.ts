@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bankedBad, bankedBody, blankDepositLine, cleanAmount, depositablePayments, depositInBase, depositLineTax, depositLinesBody, depositLinesFrom, depositTotals, exchangeDifference, moneyKind,
+  amountsAreOf, bankedBad, bankedBody, blankDepositLine, cleanAmount, depositablePayments, depositInBase, depositLineTax, depositLinesBody, depositLinesFrom, depositTotals, exchangeDifference, moneyKind,
   moneyLineNote, newDepositLine, paymentAmount, refusedForDeposit, rowOfSentLine, soundsLikeCapital, waitingElsewhereNote,
 } from "./deposit";
 
@@ -92,6 +92,17 @@ describe("tax codes on other money (171)", () => {
       project_id: null, tax_rate_id: "v15", tax_amount: "150.00" }];
     expect(depositLinesFrom(kept, true)[0]).toMatchObject({ amount: "1,150.00", tax_rate_id: "v15" });
     expect(depositLinesFrom(kept)[0]).toMatchObject({ amount: "1,000.00", tax_rate_id: "v15" });
+  });
+
+  it("out of scope of tax (182): no line sends or counts its tax code, and the choice is one of the three", () => {
+    const lines = [line({ account_id: "eq", amount: "1,000", tax_rate_id: "v15" }), line({ account_id: "fee", amount: "-50" })];
+    expect(depositLinesBody(lines, true)).toEqual([{ account_id: "eq", amount: "1000" }, { account_id: "fee", amount: "-50" }]);
+    expect(depositLinesBody(lines)[0]).toEqual({ account_id: "eq", amount: "1000", tax_rate_id: "v15" });
+    // The form counts with no rates: what is typed is what is banked, and in another currency too.
+    expect(depositTotals(["500.00"], lines, "", [])).toMatchObject({ other: "950.00", subtotal: "1450.00", taxes: [], tax: "0.00", total: "1450.00" });
+    expect(depositInBase([], lines, "", "156", [])).toBe("148200.00");
+    expect(["exclusive", "inclusive", "out_of_scope"].map((v) => amountsAreOf(v))).toEqual(["exclusive", "inclusive", "out_of_scope"]);
+    expect([amountsAreOf(undefined), amountsAreOf("gross", "inclusive"), amountsAreOf(null, "out_of_scope")]).toEqual(["exclusive", "inclusive", "out_of_scope"]);
   });
 
   it("values a dollar line and its tax at the rate, each rounded once, as its entry has them", () => {

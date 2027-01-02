@@ -459,6 +459,90 @@ final class BankDepositTest extends TestCase
         $this->getJson('/api/v1/bank-deposits/' . $made->json('id'), $hb)->assertNotFound();
     }
 
+    /**
+     * 182: a deposit out of scope of tax, the third choice a document has. No line keeps a tax code, whatever was sent,
+     * so its entry names no rate and the VAT return never counts it. An edit says its own, a new deposit starts as the
+     * company's documents do, a draft counts no tax for it, and another company sees none of it.
+     */
+    public function test_a_deposit_out_of_scope_of_tax_carries_no_tax_and_stays_off_the_vat_return(): void
+    {
+        $this->registerForVat();
+        $vat = $this->rate('VAT15');
+        $payable = $this->system('vat_payable');
+        $before = $this->balance($payable);
+        // Money the owner put in, less a bank charge: ETB 950.00 into the bank. The tax code sent with the line is not kept.
+        $made = $this->deposit(['amounts_are' => 'out_of_scope', 'lines' => [
+            ['account_id' => $this->c['equity'], 'amount' => '1000', 'description' => 'Money the owner put in', 'tax_rate_id' => $vat],
+            ['account_id' => $this->c['rent'], 'amount' => '-50', 'description' => 'Bank charge'],
+        ]])->assertCreated()->assertJsonPath('amounts_are', 'out_of_scope')->assertJsonPath('total', '950.00')->assertJsonPath('subtotal', '950.00')
+            ->assertJsonPath('tax_total', '0.00')->assertJsonPath('taxes', [])->assertJsonPath('lines.0.amount', '1000.00')
+            ->assertJsonPath('lines.0.tax_rate_id', null)->assertJsonPath('lines.0.tax_code', null)->assertJsonPath('lines.0.tax_amount', '0.00');
+        $entry = $made->json('journal_entry.id');
+        $this->assertEquals([
+            ['account' => $this->c['bank'], 'line' => ['950.00', '0.00', '950.00']],
+            ['account' => $this->c['equity'], 'line' => ['0.00', '1000.00', '-1000.00']],
+            ['account' => $this->c['rent'], 'line' => ['50.00', '0.00', '50.00']],
+        ], $this->entryLines($entry)->all());
+        $this->assertSame([[null, false], [null, false], [null, false]], $this->taxMarks($entry));
+        $this->assertSame($before, $this->balance($payable));
+        $this->assertSame('out_of_scope', $this->owner()->table('bank_deposits')->where('id', $made->json('id'))->value('amounts_are'));
+        $this->assertSame(0, $this->owner()->table('bank_deposit_lines')->where('deposit_id', $made->json('id'))->whereNotNull('tax_rate_id')->count());
+        // Its history says so, and names no tax code.
+        $after = json_decode((string) $this->owner()->table('audit_log')->where(['subject_id' => $made->json('id'), 'action' => 'deposit_made'])->value('after'), true);
+        $this->assertSame('Out of scope of tax', $after['amounts_are']);
+        $this->assertArrayNotHasKey('tax_code', $after['lines'][0]);
+        // The VAT return does not count it, and has nothing of it left unexplained.
+        $sheet = $this->vatSheet();
+        $this->assertSame([], collect([...$sheet['sales']['documents'], ...$sheet['purchases']['documents']])->where('type', 'deposit')->values()->all());
+        $this->assertNotContains($entry, array_column($sheet['other']['entries'], 'id'));
+
+        // An edit says its own: the same money as takings before tax, then out of scope of tax again.
+        $body = fn (array $more) => [...['date' => '2026-11-10', 'bank_account_id' => $this->c['bank'],
+            'lines' => [['account_id' => $this->c['sales'], 'amount' => '1000', 'description' => 'Takings', 'tax_rate_id' => $vat]]], ...$more];
+        $v2 = $this->putJson('/api/v1/bank-deposits/' . $made->json('id'), $body(['amounts_are' => 'exclusive', 'reason' => 'These were takings, with VAT']), $this->h)
+            ->assertOk()->assertJsonPath('version', 2)->assertJsonPath('amounts_are', 'exclusive')->assertJsonPath('total', '1150.00')->json('id');
+        $this->assertSame($this->plus($before, '-150'), $this->balance($payable));
+        $v3 = $this->putJson("/api/v1/bank-deposits/{$v2}", $body(['amounts_are' => 'out_of_scope', 'reason' => 'Not takings after all']), $this->h)
+            ->assertOk()->assertJsonPath('version', 3)->assertJsonPath('amounts_are', 'out_of_scope')->assertJsonPath('total', '1000.00')
+            ->assertJsonPath('tax_total', '0.00')->assertJsonPath('lines.0.tax_rate_id', null)->json('id');
+        $this->assertSame($this->plus($before, '0'), $this->balance($payable));
+        $audit = $this->owner()->table('audit_log')->where(['subject_id' => $v3, 'action' => 'deposit_edited'])->first();
+        $this->assertSame(['Exclusive of tax', 'Out of scope of tax'], [json_decode($audit->before, true)['amounts_are'], json_decode($audit->after, true)['amounts_are']]);
+
+        // A new deposit starts as the company's documents do; an edit opens as its deposit says.
+        $plain = $this->deposit(['date' => '2026-11-12', 'lines' => [['account_id' => $this->c['equity'], 'amount' => '500']]])->assertCreated()
+            ->assertJsonPath('amounts_are', 'exclusive')->json('id');
+        $this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->assertJsonPath('amounts_are', 'exclusive');
+        $version = $this->getJson('/api/v1/company', $this->h)->assertOk()->json('version');
+        $this->putJson('/api/v1/company', ['version' => $version, 'amounts_are' => 'out_of_scope'], $this->h)->assertOk();
+        $this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->assertJsonPath('amounts_are', 'out_of_scope');
+        $this->getJson("/api/v1/bank-deposits/options?deposit_id={$plain}", $this->h)->assertOk()->assertJsonPath('amounts_are', 'exclusive');
+        $this->getJson("/api/v1/bank-deposits/options?deposit_id={$v3}", $this->h)->assertOk()->assertJsonPath('amounts_are', 'out_of_scope');
+
+        // A saved draft counts no tax for it, and is posted as it says.
+        $draft = $this->postJson('/api/v1/transaction-drafts', ['kind' => 'deposit', 'payload' => ['date' => '2026-11-13', 'bank_account_id' => $this->c['bank'],
+            'amounts_are' => 'out_of_scope', 'lines' => [['account_id' => $this->c['sales'], 'amount' => '700', 'description' => 'A loan', 'tax_rate_id' => $vat]]]], $this->h)
+            ->assertCreated()->assertJsonPath('amount', '700.00')->json('id');
+        $this->postJson("/api/v1/transaction-drafts/{$draft}/post", [], $this->h)->assertCreated();
+        $posted = $this->owner()->table('bank_deposits')->where(['company_id' => $this->c['company'], 'deposit_date' => '2026-11-13'])->first(['total', 'amounts_are']);
+        $this->assertSame(['700.00', 'out_of_scope'], [(string) $posted->total, $posted->amounts_are]);
+        $this->assertSame($this->plus($before, '0'), $this->balance($payable));
+
+        // A viewer makes none; another company neither sees nor edits this one, and makes its own.
+        $viewer = $this->createUser('Viewer', 'viewer@example.test');
+        $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $viewer->getKey(), 'role' => 'viewer']);
+        $this->as($viewer)->deposit(['amounts_are' => 'out_of_scope', 'lines' => [['account_id' => $this->c['equity'], 'amount' => '50']]])->assertForbidden();
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $hb = ['X-Company-Id' => $b['company']];
+        $this->getJson("/api/v1/bank-deposits/{$v3}", $hb)->assertNotFound();
+        $this->putJson("/api/v1/bank-deposits/{$v3}", ['date' => '2026-11-10', 'bank_account_id' => $b['bank'], 'amounts_are' => 'out_of_scope', 'reason' => 'Taking it',
+            'lines' => [['account_id' => $b['equity'], 'amount' => '1']]], $hb)->assertNotFound();
+        $own = $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $b['bank'], 'amounts_are' => 'out_of_scope',
+            'lines' => [['account_id' => $b['equity'], 'amount' => '100']]], $hb)->assertCreated()->assertJsonPath('amounts_are', 'out_of_scope')->json('id');
+        $this->getJson("/api/v1/bank-deposits/{$own}", $hb)->assertOk()->assertJsonPath('total', '100.00');
+        $this->assertSame(['out_of_scope', '3', 'posted'], array_values(array_map('strval', (array) $this->owner()->table('bank_deposits')->where('id', $v3)->first(['amounts_are', 'version', 'status']))));
+    }
+
     public function test_a_deposit_line_takes_only_a_vat_or_turnover_tax_rate_in_force_and_never_on_a_tax_account(): void
     {
         $line = fn (array $more) => ['lines' => [['account_id' => $this->c['equity'], 'amount' => '500'], [...['account_id' => $this->c['sales'], 'amount' => '100'], ...$more]]];
@@ -472,7 +556,7 @@ final class BankDepositTest extends TestCase
             'kind' => 'vat', 'rate' => '0.10', 'effective_from' => '2020-01-01', 'effective_to' => '2026-01-01']);
         $this->assertStringContainsString('VAT10 is not in effect on', $error(['tax_rate_id' => $ended]));
         $this->deposit($line(['tax_rate_id' => 'not-a-rate']))->assertUnprocessable()->assertJsonValidationErrors('lines.1.tax_rate_id');
-        $this->deposit([...$line(['tax_rate_id' => $this->rate('VAT15')]), 'amounts_are' => 'out_of_scope'])->assertUnprocessable()->assertJsonValidationErrors('amounts_are');
+        $this->deposit([...$line(['tax_rate_id' => $this->rate('VAT15')]), 'amounts_are' => 'gross'])->assertUnprocessable()->assertJsonValidationErrors('amounts_are');
         $this->assertSame(0, $this->owner()->table('bank_deposits')->where('company_id', $this->c['company'])->count(), 'nothing refused was kept');
 
         // Not registered for VAT: the VAT on a bank charge paid out of the deposit is part of what it cost.

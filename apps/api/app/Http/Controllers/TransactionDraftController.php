@@ -278,9 +278,10 @@ final class TransactionDraftController extends Controller
                 $banked = is_array($p['banked'] ?? null) ? $p['banked'] : [];
                 $received = $payments === [] ? [] : Payment::query()->whereIn('id', array_slice($payments, 0, 500))->get(['id', 'amount', 'fee'])
                     ->map(fn ($pay) => self::decimal($banked[$pay->id] ?? null) ?? bcsub((string) $pay->amount, (string) ($pay->fee ?? '0'), 2))->all();
-                // 171: other money typed before tax counts with its tax, at its line's rate (included already otherwise).
+                // 171: other money typed before tax counts with its tax, at its line's rate (included already otherwise;
+                // 182: none out of scope of tax).
                 $inCurrency = $bank?->currency ?? $base;
-                $rates = ($p['amounts_are'] ?? null) === 'inclusive' ? collect() : LineTax::rates($this->current->get(), $lines);
+                $rates = in_array($p['amounts_are'] ?? null, ['inclusive', 'out_of_scope'], true) ? collect() : LineTax::rates($this->current->get(), $lines);
                 $taxes = [];
                 foreach ($lines as $l) {
                     $rate = is_string($l['tax_rate_id'] ?? null) ? ($rates[$l['tax_rate_id']] ?? null) : null;
